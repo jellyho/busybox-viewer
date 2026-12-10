@@ -1,0 +1,396 @@
+/* BusyBox site: pictures first. Hash routes: #/ (story), #/house, #/factory, #/connections, #/job/<ID>.
+   Everything comes from assets/data.js (window.BB), generated with the site; nothing is fetched, so the site
+   also works opened straight from disk. */
+(function () {
+  "use strict";
+  const D = window.BB;
+  const main = document.getElementById("main");
+  if (!D) { main.innerHTML = "<p style='padding:40px 16px'>assets/data.js is missing.</p>"; return; }
+
+  // ---------- helpers ----------
+  const $ = (s, r) => (r || document).querySelector(s);
+  const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const JOB = {}; D.jobs.forEach(j => { JOB[j.id] = j; });
+  const IDS = D.jobs.map(j => j.id);
+  const HIDS = IDS.filter(i => i[0] === "H"), FIDS = IDS.filter(i => i[0] === "F");
+  const SUB = D.subtasks;
+  const GROUP = {}; D.subtask_groups.forEach(g => { GROUP[g.id] = g; });
+  const subColor = id => ((GROUP[(SUB[id] || {}).group] || {}).color) || "#8b95a1";
+  const fmt = t => { t = Math.max(0, Math.round(t)); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+
+  function pill(id, opt) {
+    const j = JOB[id]; if (!j) return esc(id);
+    opt = opt || {};
+    const cls = "jp " + (id[0] === "H" ? "h" : "f") + (j.video ? " vid" : "") + (opt.cls ? " " + opt.cls : "");
+    const title = esc(id + " " + j.name);
+    return opt.span ? `<span class="${cls}" title="${title}">${id}</span>` : `<a class="${cls}" href="#/job/${id}" title="${title}">${id}</a>`;
+  }
+  const chip = id => `<span class="chip" style="--c:${subColor(id)}" title="${esc(id + " " + ((SUB[id] || {}).name || ""))}">${esc(id)}</span>`;
+  const img = (im, alt, extra) => (im ? `<img src="${im.src}" width="${im.w}" height="${im.h}" alt="${esc(alt || "")}"${extra || ""}>` : "");
+  const picOf = j => (j.video ? { src: j.video.poster } : j.still);
+
+  // a job tile: picture, id and name
+  function tile(j) {
+    const p = picOf(j);
+    return `<a class="tile ${j.side}" href="#/job/${j.id}"><span class="pic">${p ? `<img src="${p.src}" alt="" loading="lazy">` : ""}${j.video ? `<span class="dur">&#9654; ${fmt(j.video.dur)}</span>` : ""}</span>
+      <span class="nm">${pill(j.id, { span: true })}<span>${esc(j.name)}</span></span></a>`;
+  }
+
+  // ---------- links between jobs (flow.json) ----------
+  const LINKS = [];
+  (D.flow.trunks || []).forEach(t => t.to.forEach(d => LINKS.push({ a: t.from, b: d.id, label: (d.label || []).join(" "), two: false })));
+  (D.flow.edges || []).forEach(e => LINKS.push({ a: e.from, b: e.to, label: (e.label || []).join(" "), two: !!e.two_way }));
+  function linksOf(id) {
+    const gets = [], leaves = [];
+    LINKS.forEach(l => {
+      if (l.b === id) gets.push({ other: l.a, label: l.label });
+      else if (l.two && l.a === id) gets.push({ other: l.b, label: l.label });
+      if (l.a === id) leaves.push({ other: l.b, label: l.label });
+      else if (l.two && l.b === id) leaves.push({ other: l.a, label: l.label });
+    });
+    const C = D.flow.checks || null;
+    return { gets, leaves, checkedBy: C && C.to.indexOf(id) >= 0 ? C.from : null, checks: C && C.from === id ? C.to : null };
+  }
+
+  // ---------- the flow figure ----------
+  function flowBlock() {
+    const chips = D.flow_chips.map(c => `<b class="fchip" style="background:${c.color}">${esc(c.label)}</b>`).join("");
+    const C = D.flow.checks;
+    return `<div class="flowwrap"><svg class="flow" id="flowSvg" role="img" aria-label="How the jobs connect"></svg></div>
+      <div class="legend"><span><i class="lg-arrow"></i>object passed on</span>${C ? `<span><i class="lg-check"></i>checked by ${esc(C.from)}</span>` : ""}
+        <span>${chips} shared</span><span><i class="lg-vid"></i>video</span></div>`;
+  }
+  // Drawn from the flow layout (rows, columns, trunks, edges, checks, hub), the same way as the print figure.
+  function drawFlow(svg) {
+    const S = D.flow, NS = "http://www.w3.org/2000/svg", K = 1.12;   // K: text a little larger than the print figure
+    const H = { bg: "#f4eee4", box: "#fdfaf4", edge: "#a9794e", id: "#8a5a34", txt: "#3d3128", arrow: "#a9794e", lab: "#74563b" };
+    const F = { bg: "#eceef1", box: "#2e3136", stripe: "#f2c200", id: "#f5c518", txt: "#f1f2f3", arrow: "#2e3136", lab: "#2e3136", dot: "#c99700" };
+    const P = S.panels, R = S.rows, BH = R.box_h, row = i => R.y0 + (i - 1) * R.step;
+    const pal = id => (id[0] === "H" ? H : F);
+    const vx0 = P.house[0] - 6, vx1 = P.factory[1] + 6;
+    svg.setAttribute("viewBox", `${vx0} ${P.top - 6} ${vx1 - vx0} ${P.bottom - P.top + 12}`);
+    svg.innerHTML = "";
+    const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach(k => e.setAttribute(k, at[k])); (parent || svg).appendChild(e); return e; };
+    const defs = el("defs", {});
+    const mk = (id, c) => { const m = el("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 5.5, markerHeight: 5.5, orient: "auto-start-reverse" }, defs); el("path", { d: "M0,0 L10,5 L0,10 z", fill: c }, m); };
+    mk("fmH", H.arrow); mk("fmF", F.arrow); mk("fmD", F.dot);
+    const txt = (x, y, s, px, fill, o, parent) => { const t = el("text", Object.assign({ x, y, "font-size": (px * K).toFixed(1), fill }, o || {}), parent); t.textContent = s; return t; };
+    const halo = { stroke: "#ffffff", "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" };
+    el("rect", { x: P.house[0], y: P.top, width: P.house[1] - P.house[0], height: P.bottom - P.top, rx: 22, fill: H.bg });
+    el("rect", { x: P.factory[0], y: P.top, width: P.factory[1] - P.factory[0], height: P.bottom - P.top, rx: 22, fill: F.bg });
+    txt(P.house[0] + 24, P.top + 40, "House", 32, H.id, { "font-weight": 700 });
+    txt(P.factory[0] + 24, P.top + 40, "Factory", 32, F.box, { "font-weight": 700 });
+    const node = {}, links = [], edgeLayer = el("g", {}), labLayer = el("g", {}), jobLayer = el("g", {});
+    const wrap = (s, px, w) => { const out = []; let cur = ""; s.split(" ").forEach(wd => { const t = (cur + " " + wd).trim(); if (t.length * px * K * 0.53 <= w || !cur) cur = t; else { out.push(cur); cur = wd; } }); return out.concat(cur ? [cur] : []); };
+    (S.jobs || []).forEach(j => {
+      const c = S.columns[j.col], rs = j.rows || [j.row, j.row];
+      node[j.id] = { x0: c[0], x1: c[1], y0: row(rs[0]) - BH / 2, y1: row(rs[1]) + BH / 2, col: j.col, rows: rs };
+    });
+    const yc = id => (node[id].y0 + node[id].y1) / 2;
+    const line = (g, pts, c, o) => el("polyline", Object.assign({ points: pts.map(p => p.join(",")).join(" "), fill: "none", stroke: c, "stroke-width": 2.6 }, o || {}), g);
+    const label = (x, y, lines, c, lk) => { const g = el("g", { class: "fl" }, labLayer); if (lk) lk.lab = g;
+      lines.slice().reverse().forEach((ln, k) => txt(x, y - 10 - k * 26 * K, ln, 21, c, Object.assign({ "text-anchor": "middle" }, halo), g)); return g; };
+    const mkId = c => (c === H.arrow ? "fmH" : "fmF");
+    (S.trunks || []).forEach(t => {
+      const a = node[t.from], p = pal(t.from), x = t.x, ys = t.to.map(d => yc(d.id)), all = ys.concat([yc(t.from)]);
+      const stem = el("g", { class: "fe" }, edgeLayer);
+      line(stem, [[a.x1, yc(t.from)], [x, yc(t.from)]], p.arrow);
+      line(stem, [[x, Math.min.apply(null, all)], [x, Math.max.apply(null, all)]], p.arrow);
+      links.push({ g: stem, a: t.from, b: t.to.map(d => d.id), kind: "stem" });
+      t.to.forEach((d, i) => {
+        const b = node[d.id], g = el("g", { class: "fe" }, edgeLayer);
+        line(g, [[x, ys[i]], [b.x0 - 2, ys[i]]], p.arrow, { "marker-end": `url(#${mkId(p.arrow)})` });
+        const lk = { g, a: t.from, b: d.id, kind: "edge" }; links.push(lk);
+        label((x + b.x0) / 2, ys[i], d.label || [], p.lab, lk);
+      });
+    });
+    (S.edges || []).forEach(e => {
+      const a = node[e.from], b = node[e.to], p = pal(e.from), c = p.arrow, two = !!e.two_way, g = el("g", { class: "fe" }, edgeLayer);
+      const lk = { g, a: e.from, b: e.to, kind: "edge" }; links.push(lk);
+      const M = { "marker-end": `url(#${mkId(c)})` }, M2 = Object.assign({ "marker-start": `url(#${mkId(c)})` }, M);
+      const lab = e.label || [];
+      if (e.route === "vertical") {
+        const cx = (a.x0 + a.x1) / 2 + (e.dx || 0), up = a.y0 > b.y1, y0 = up ? a.y0 : a.y1, y1 = up ? b.y1 : b.y0;
+        if (two) { line(g, [[cx - 10, y0], [cx - 10, y1]], c, M); line(g, [[cx + 10, y1], [cx + 10, y0]], c, M); }
+        else line(g, [[cx, y0], [cx, y1]], c, M);
+        const ym = (y0 + y1) / 2, wmax = Math.max.apply(null, [0].concat(lab.map(s => s.length * 11 * K)));
+        const right = cx + 24 + wmax <= (e.from[0] === "H" ? P.house[1] : P.factory[1]) - 12;
+        const lg = el("g", { class: "fl" }, labLayer); lk.lab = lg;
+        lab.forEach((ln, k) => txt(right ? cx + 24 : cx - 24, ym + 7 + (k - (lab.length - 1) / 2) * 26 * K, ln, 21, p.lab, Object.assign({ "text-anchor": right ? "start" : "end" }, halo), lg));
+        return;
+      }
+      if (e.route === "lane") {
+        const ya = row(e.lane_row), xa = (a.x0 + a.x1) / 2, xb = (b.x0 + b.x1) / 2;
+        line(g, [[xa, a.y0], [xa, ya], [xb, ya], [xb, b.y0]], c, two ? M2 : M); label((xa + xb) / 2, ya, lab, p.lab, lk); return;
+      }
+      const leftIsA = a.x1 <= b.x0, L = leftIsA ? a : b, Rr = leftIsA ? b : a;
+      const shared = []; for (let r = a.rows[0]; r <= a.rows[1]; r++) if (r >= b.rows[0] && r <= b.rows[1]) shared.push(r);
+      if (shared.length) {
+        const r = shared.indexOf(a.rows[0]) >= 0 ? a.rows[0] : Math.min.apply(null, shared), y = row(r);
+        line(g, leftIsA ? [[a.x1, y], [b.x0 - 2, y]] : [[a.x0, y], [b.x1 + 2, y]], c, two ? M2 : M);
+        label((L.x1 + Rr.x0) / 2, y, lab, p.lab, lk);
+      } else {
+        const ya = yc(e.from), yb = yc(e.to), xm = (L.x1 + Rr.x0) / 2, xs = leftIsA ? a.x1 : a.x0, xe = leftIsA ? b.x0 - 2 : b.x1 + 2;
+        line(g, [[xs, ya], [xm, ya], [xm, yb], [xe, yb]], c, two ? M2 : M);
+        label((xs + xm) / 2, ya, lab, p.lab, lk);
+      }
+    });
+    const C = S.checks;
+    if (C && node[C.from]) {
+      const src = node[C.from], bx = (src.x0 + src.x1) / 2, dash = { "stroke-dasharray": "7 7", "stroke-width": 2.2, "marker-end": "url(#fmD)" };
+      const sameCol = Object.keys(node).filter(k => node[k].col === src.col), busy = {};
+      sameCol.forEach(k => { for (let r = node[k].rows[0]; r <= node[k].rows[1]; r++) busy[r] = true; });
+      let top = src.y0;
+      C.to.forEach(t => {
+        const n = node[t], g = el("g", { class: "fe" }, edgeLayer); links.push({ g, a: C.from, b: t, kind: "check" });
+        if (sameCol.indexOf(t) >= 0) { line(g, [[bx, n.y1 + 22], [bx, n.y1 + 2]], F.dot, dash); top = Math.min(top, n.y1 + 22); }
+        else if (busy[n.rows[0]]) { const y = row(n.rows[0]) + R.step / 2, tx = (n.x0 + n.x1) / 2; line(g, [[bx, y], [tx, y], [tx, n.y1 + 2]], F.dot, dash); top = Math.min(top, y); }
+        else { const y = row(n.rows[0]); line(g, [[bx, y], [n.x0 - 2, y]], F.dot, dash); top = Math.min(top, y); }
+      });
+      const stem = el("g", { class: "fe" }, edgeLayer);
+      line(stem, [[bx, src.y0], [bx, top]], F.dot, { "stroke-dasharray": "7 7", "stroke-width": 2.2 });
+      links.push({ g: stem, a: C.from, b: C.to, kind: "stem" });
+      if (C.label) {
+        const lr = C.label_rows || [src.rows[0] - 1, src.rows[0]], lg = el("g", { class: "fl" }, labLayer);
+        txt(bx - 12, (row(lr[0]) + row(lr[1])) / 2 + 8, C.label, 20, F.dot, { "text-anchor": "end", "font-weight": 700 }, lg);
+        links.push({ g: lg, a: C.from, b: C.to, kind: "stem" });
+      }
+    }
+    const hub = S.hub;
+    if (hub) {
+      const hx = (P.house[1] + P.factory[0]) / 2, y0 = row(hub.rows[0]) - 30, y1 = row(hub.rows[1]) + 30;
+      const ch = D.flow_chips.filter(c => c.label === hub.chip)[0], js = ch ? ch.jobs : [];
+      el("rect", { x: hx - 78, y: y0, width: 156, height: y1 - y0, rx: 26, fill: "#ffffff", stroke: ch ? ch.color : "#888", "stroke-width": 2.4 });
+      txt(hx, y0 + 60, hub.title, 30, "#4a4e55", { "text-anchor": "middle", "font-weight": 700 });
+      txt(hx, y0 + 92, hub.sub || "", 19, "#6b7078", { "text-anchor": "middle" });
+      const srt = p => js.filter(j => j[0] === p).sort((u, v) => +u.slice(1) - +v.slice(1));
+      const hs = srt("H"), fs = srt("F"), lines = [];
+      for (let i = 0; i < hs.length; i += 2) lines.push(hs.slice(i, i + 2).join(" "));
+      lines.push("");
+      for (let i = 0; i < fs.length; i += 2) lines.push(fs.slice(i, i + 2).join(" "));
+      const step = Math.min(34, (y1 - y0 - 130) / Math.max(1, lines.length));
+      lines.forEach((ln, k) => txt(hx, y0 + 140 + k * step, ln, 20, ln[0] === "H" ? H.id : F.box, { "text-anchor": "middle", "font-weight": 700 }));
+    }
+    (S.jobs || []).forEach(j => {
+      const n = node[j.id], p = pal(j.id), job = JOB[j.id] || {};
+      const g = el("g", { class: "fj", tabindex: 0, role: "link", "aria-label": `${j.id} ${job.name || ""}` }, jobLayer);
+      el("title", {}, g).textContent = `${j.id} ${job.name || ""}`;
+      el("rect", Object.assign({ class: "fbox", x: n.x0, y: n.y0, width: n.x1 - n.x0, height: n.y1 - n.y0, rx: 14, fill: p.box }, p === H ? { stroke: H.edge, "stroke-width": 3 } : {}), g);
+      if (p === F) el("rect", { x: n.x0 + 2, y: n.y0 + 12, width: 8, height: n.y1 - n.y0 - 24, fill: F.stripe }, g);
+      const tx = n.x0 + (p === F ? 24 : 18);
+      txt(tx, n.y0 + 37, j.id, 26, p.id, { "font-weight": 700 }, g);
+      let cx = n.x1 - 12;
+      D.flow_chips.slice().reverse().forEach(c => {
+        if (c.jobs.indexOf(j.id) < 0) return;
+        const w = c.label.length * 10 + 18;   // the print figure's chip size, so three chips still clear the job id
+        el("rect", { x: cx - w, y: n.y0 + 14, width: w, height: 26, rx: 11, fill: c.color }, g);
+        txt(cx - w / 2, n.y0 + 33, c.label, 18 / K, "#ffffff", { "text-anchor": "middle", "font-weight": 700 }, g);
+        cx -= w + 6;
+      });
+      wrap(job.name || j.id, 21, n.x1 - tx - 14 - (job.video ? 30 : 0)).slice(0, 2).forEach((ln, k) => txt(tx, n.y0 + 69 + k * 25 * K, ln, 21, p.txt, {}, g));
+      if (job.video) {
+        const bx = n.x1 - 22, by = n.y1 - 22;
+        el("circle", { cx: bx, cy: by, r: 12, fill: "#d9443a" }, g);
+        el("path", { d: `M${bx - 4},${by - 6} L${bx + 6},${by} L${bx - 4},${by + 6} z`, fill: "#ffffff" }, g);
+      }
+      n.g = g;
+    });
+    // point (or focus) to light up a job's links; click (or Enter) to open it
+    const touches = (lk, id) => lk.a === id || lk.b === id || (Array.isArray(lk.b) && lk.b.indexOf(id) >= 0);
+    function show(id) {
+      svg.classList.toggle("focus", !!id);
+      links.forEach(lk => { const on = !!id && touches(lk, id); lk.g.classList.toggle("on", on); if (lk.lab) lk.lab.classList.toggle("on", on); });
+      Object.keys(node).forEach(k => {
+        const n = node[k]; if (!n.g) return;
+        n.g.classList.toggle("on", k === id);
+        n.g.classList.toggle("near", !!id && links.some(lk => lk.kind !== "stem" && touches(lk, id) && touches(lk, k)));
+      });
+    }
+    Object.keys(node).forEach(k => {
+      const g = node[k].g; if (!g) return;
+      const open = () => { location.hash = "#/job/" + k; };
+      g.addEventListener("mouseenter", () => show(k));
+      g.addEventListener("mouseleave", () => show(null));
+      g.addEventListener("focus", () => show(k));
+      g.addEventListener("blur", () => show(null));
+      g.addEventListener("click", open);
+      g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
+    });
+  }
+  const mountFlow = () => { const svg = $("#flowSvg"); if (svg) drawFlow(svg); };
+
+  // ---------- pages ----------
+  const tiles = ids => `<div class="tiles">${ids.map(id => tile(JOB[id])).join("")}</div>`;
+
+  function renderStory() {
+    const sidePic = side => {
+      const S = D.sides[side];
+      return `<a class="sidepic ${side}" href="#/${side}">${img(S.image, S.title)}<span class="cap"><b>${esc(S.title)}</b><span>${S.jobs.length} jobs</span></span></a>`;
+    };
+    main.innerHTML = `<div class="wrap">
+      <section class="hero">
+        <div class="hero-t"><h1>One kit.<br>A house and a factory.</h1><p class="sub">${IDS.length} jobs on its two sides.</p></div>
+        ${D.kit ? `<figure class="kitpic">${img(D.kit, "The kit with the Cart and the Stool")}</figure>` : ""}
+      </section>
+      <section class="sides2">${sidePic("house")}${sidePic("factory")}</section>
+      <section class="sec"><h2>How the jobs connect</h2>${flowBlock()}</section>
+      <section class="sec"><h2>Jobs</h2>
+        <h3 class="grp h">House</h3>${tiles(HIDS)}
+        <h3 class="grp f">Factory</h3>${tiles(FIDS)}</section>
+    </div>`;
+    mountFlow();
+  }
+
+  function renderSide(side) {
+    const S = D.sides[side], nv = S.jobs.filter(id => JOB[id].video).length;
+    main.innerHTML = `<div class="wrap">
+      <div class="pagehead ${side}"><h1>${esc(S.title)}</h1><span class="count">${S.jobs.length} jobs${nv ? ` &middot; ${nv} videos` : ""}</span></div>
+      ${S.image ? `<figure class="scene">${img(S.image, S.title)}</figure>` : ""}
+      ${tiles(S.jobs)}
+    </div>`;
+  }
+
+  function matrix(groups) {
+    const sep = k => (k === HIDS.length ? ' class="sep"' : "");
+    const head = `<tr><th class="rh"></th>${IDS.map((id, k) => `<th${sep(k)}>${pill(id)}</th>`).join("")}</tr>`;
+    const body = groups.map(g => `<tr class="grp"><th colspan="${IDS.length + 1}">${esc(g.title)}</th></tr>` + g.rows.map(r =>
+      `<tr><th class="rh">${r.head}</th>${IDS.map((id, k) => `<td${sep(k)}>${r.jobs.indexOf(id) >= 0 ? `<span class="dot ${id[0] === "H" ? "h" : "f"}" title="${id}"></span>` : ""}</td>`).join("")}</tr>`).join("")).join("");
+    return `<div class="mxwrap"><table class="mx"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
+  }
+  function renderConnections() {
+    const skills = D.subtask_groups.map(g => ({ title: g.name,
+      rows: Object.keys(SUB).filter(id => SUB[id].group === g.id).map(id => ({ head: `${chip(id)} ${esc(SUB[id].name)}`, jobs: SUB[id].jobs })) })).filter(g => g.rows.length);
+    const KIND = { tool: "Tools", stock: "Stored items", fixture: "Fixtures", board: "Boards", mobile: "Cart and Stool", prop: "Props" };
+    const kinds = D.objects.map(o => o.kind).filter((k, i, a) => a.indexOf(k) === i);
+    const objs = kinds.map(k => ({ title: KIND[k] || k, rows: D.objects.filter(o => o.kind === k).map(o => ({ head: esc(o.name), jobs: o.jobs })) }));
+    main.innerHTML = `<div class="wrap wide">
+      <div class="pagehead"><h1>How the jobs connect</h1><span class="count">An arrow is an object one job leaves for another.</span></div>
+      ${flowBlock()}
+      <details class="more-box"><summary>Shared skills and objects</summary><div>
+        <h3>Skills</h3>${matrix(skills)}<h3>Objects</h3>${matrix(objs)}</div></details>
+    </div>`;
+    mountFlow();
+  }
+
+  // ---------- the job page ----------
+  function linksRow(j) {
+    const L = linksOf(j.id);
+    const item = x => `<span class="it">${pill(x.other)}<span>${esc(x.label)}</span></span>`;
+    const parts = [];
+    if (L.gets.length) parts.push(`<span class="grp"><b>Gets</b>${L.gets.map(item).join("")}</span>`);
+    if (L.leaves.length) parts.push(`<span class="grp"><b>Leaves</b>${L.leaves.map(item).join("")}</span>`);
+    if (L.checks) parts.push(`<span class="grp"><b>Checks</b>${L.checks.map(x => pill(x)).join("")}</span>`);
+    if (L.checkedBy) parts.push(`<span class="grp"><b>Checked by</b>${pill(L.checkedBy)}</span>`);
+    return parts.length ? `<div class="links">${parts.join("")}</div>` : "";
+  }
+  function extras(j) {
+    let h = "";
+    if (j.menus.length) {
+      h += `<div class="menus">${D.menus.filter(m => j.menus.indexOf(m.n) >= 0).map(m =>
+        `<figure><a href="${m.src}" target="_blank" rel="noopener"><img src="${m.src}" alt="Menu ${m.n}" loading="lazy"></a><figcaption>Menu ${m.n}</figcaption></figure>`).join("")}</div>`;
+    }
+    if (j.checks.length) {
+      h += `<div class="checkcard"><div class="cc-h">Check Card</div><ol>${j.checks.map(c => {
+        const m = /^([a-z])\.\s*(.*)$/.exec(c.point) || [null, "", c.point];
+        return `<li><b>${esc(m[1])}</b><span>${esc(m[2])}</span></li>`; }).join("")}</ol></div>`;
+    }
+    return h ? `<div class="extras">${h}</div>` : "";
+  }
+  function details(j) {
+    const kv = (k, v) => (v ? `<dt>${k}</dt><dd>${esc(v)}</dd>` : "");
+    const steps = `<ol class="dsteps">${j.steps.map(s => `<li><p>${esc(s.text)}</p><span class="chips">${s.subs.map(chip).join("")}</span></li>`).join("")}</ol>`;
+    const cols = j.deck.cols;
+    const deck = j.deck.cards.length ? `<div class="tablewrap"><table class="deck"><thead><tr><th>Card</th>${cols.map(c => `<th${c.hidden ? ' class="hid"' : ""}>${esc(c.label)}</th>`).join("")}<th>Said</th></tr></thead>
+      <tbody>${j.deck.cards.map(cd => `<tr><td class="no">${esc(cd.no)}</td>${cols.map(c => `<td${c.hidden ? ' class="hid"' : ""}>${esc(cd[c.k])}</td>`).join("")}<td>${esc(cd.say)}</td></tr>`).join("")}</tbody></table></div>` : "";
+    const checks = j.checks.length ? `<h3>Check Card</h3><dl class="kv">${j.checks.map(c => `<dt>${esc(c.point)}</dt><dd>${esc(c.ok)}<br><span class="muted">Wrong: ${esc(c.wrong)}</span><br><span class="muted">Fix: ${esc(c.fix)}</span></dd>`).join("")}</dl>` : "";
+    return `<details class="more-box details"><summary>Details</summary><div>
+      <p class="story">${esc(j.story)}</p>
+      <h3>Steps</h3>${steps}
+      <h3>Done when</h3><ul class="judge">${j.judge.map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <dl class="kv">${kv("Start", j.start)}${kv("Reset", j.reset)}${kv("Real life", j.real)}${kv("Tests", j.point)}${kv("Uses", j.uses)}</dl>
+      ${checks}
+      ${deck ? `<h3>Reset cards</h3>${deck}` : ""}
+      ${j.notes.length ? `<h3>Notes</h3><ul>${j.notes.map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      ${j.refs.length ? `<h3>References</h3><ul>${j.refs.map(r => `<li><a href="${esc(r.u)}" target="_blank" rel="noopener">${esc(r.t)}</a></li>`).join("")}</ul>` : ""}
+    </div></details>`;
+  }
+  function mediaHtml(j) {
+    const v = j.video;
+    if (!v) {
+      return `<div class="vcol"><div class="still">${j.still ? img(j.still, j.id + " " + j.name) : ""}<span class="tag">No video yet</span></div></div>
+        <div class="lcol"><ol class="list steps">${j.short.map((s, k) => `<li><span class="n">${k + 1}</span><span class="t">${esc(s)}</span></li>`).join("")}</ol></div>`;
+    }
+    const C = v.chapters;
+    const segs = C.map((c, k) => `<span data-k="${k}" style="width:${((c.t1 - c.t0) / v.dur * 100).toFixed(3)}%;--c:${c.sub ? subColor(c.sub) : "#8b95a1"}" title="${esc(fmt(c.t0) + "  " + c.text)}"></span>`).join("");
+    const list = C.length ? C.map((c, k) => `<li data-k="${k}"><img src="${c.thumb}" alt="" loading="lazy"><span class="tm">${fmt(c.t0)}</span><span class="t">${esc(c.text)}</span></li>`).join("")
+      : j.short.map((s, k) => `<li><span class="n">${k + 1}</span><span class="t">${esc(s)}</span></li>`).join("");
+    return `<div class="vcol"><div class="player"><video id="vid" controls muted playsinline preload="metadata" poster="${v.poster}"><source src="${v.src}" type="video/mp4"></video></div>
+        ${C.length ? `<div class="tl" id="tl">${segs}<i id="ph"></i></div>` : ""}
+        <div class="speed" role="group" aria-label="Playback speed"><button type="button" data-rate="1" class="on">x3</button><button type="button" data-rate="0.5">x1.5</button><button type="button" data-rate="0.3333">x1</button></div></div>
+      <div class="lcol"><ol class="list ${C.length ? "chapters" : "steps"}" id="chap">${list}</ol></div>`;
+  }
+  function renderJob(j) {
+    const i = IDS.indexOf(j.id), prev = IDS[(i + IDS.length - 1) % IDS.length], next = IDS[(i + 1) % IDS.length];
+    main.innerHTML = `<div class="wrap wide job">
+      <div class="jobbar ${j.side}"><span class="jid">${j.id}</span><h1>${esc(j.name)}</h1>
+        <nav class="nav2"><a class="btn" href="#/job/${prev}" title="${esc(JOB[prev].name)}">&larr; ${prev}</a><a class="btn" href="#/${j.side}">${j.side === "house" ? "House" : "Factory"}</a><a class="btn" href="#/job/${next}" title="${esc(JOB[next].name)}">${next} &rarr;</a></nav></div>
+      ${j.goal ? `<p class="goal">&ldquo;${esc(j.goal)}&rdquo;</p>` : ""}
+      <div class="vgrid">${mediaHtml(j)}</div>
+      ${extras(j)}
+      ${linksRow(j)}
+      ${details(j)}
+    </div>`;
+    if (j.video) wireVideo(j);
+  }
+  function wireVideo(j) {
+    const v = j.video, vid = $("#vid"), chap = $("#chap"), tl = $("#tl"), ph = $("#ph"), C = v.chapters;
+    if (!vid) return;
+    const lis = chap && C.length ? $$("li", chap) : [], segs = tl ? $$("span", tl) : [];
+    let cur = -2;
+    const seek = t => { vid.currentTime = Math.max(0, t + 0.02); const p = vid.play(); if (p && p.catch) p.catch(() => {}); };
+    function update() {
+      const t = vid.currentTime, d = vid.duration || v.dur;
+      if (ph) ph.style.left = Math.min(100, t / d * 100) + "%";
+      let k = -1;
+      for (let i = 0; i < C.length; i++) { if (t >= C[i].t0 - 0.01) k = i; else break; }
+      if (k === cur) return;
+      cur = k;
+      lis.forEach((li, i) => li.classList.toggle("on", i === k));
+      segs.forEach((s, i) => s.classList.toggle("on", i === k));
+      if (k >= 0 && chap && lis[k]) {   // keep the chapter in view inside its own list, without scrolling the page
+        const li = lis[k], top = li.offsetTop, bot = top + li.offsetHeight;
+        if (top < chap.scrollTop || bot > chap.scrollTop + chap.clientHeight) chap.scrollTop = Math.max(0, top - 6);
+      }
+    }
+    ["timeupdate", "seeked", "loadedmetadata"].forEach(ev => vid.addEventListener(ev, update));
+    if (chap && C.length) chap.addEventListener("click", e => { const li = e.target.closest("li[data-k]"); if (li) seek(C[+li.dataset.k].t0); });
+    if (tl) tl.addEventListener("click", e => { const r = tl.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * (vid.duration || v.dur)); });
+    $$(".speed button").forEach(b => b.addEventListener("click", () => {
+      vid.playbackRate = +b.dataset.rate;
+      $$(".speed button").forEach(x => x.classList.toggle("on", x === b));
+    }));
+    update();
+  }
+
+  // ---------- router ----------
+  function route() {
+    const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
+    const page = parts[0] || "story", arg = (parts[1] || "").toUpperCase();
+    let nav = page;
+    if (page === "job" && JOB[arg]) { renderJob(JOB[arg]); nav = ""; document.title = `${arg} ${JOB[arg].name} · BusyBox`; }
+    else if (page === "house" || page === "factory") { renderSide(page); document.title = `${D.sides[page].title} · BusyBox`; }
+    else if (page === "connections") { renderConnections(); document.title = "Connections · BusyBox"; }
+    else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
+    $$("nav.nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === nav));
+    $$("#jobstrip .jp").forEach(a => a.classList.toggle("cur", page === "job" && a.textContent === arg));
+    window.scrollTo(0, 0);
+  }
+  const setHdr = () => document.documentElement.style.setProperty("--hdr", $("#top").offsetHeight + "px");
+  $("#jobstrip").innerHTML = HIDS.map(id => pill(id)).join("") + '<span class="sep" aria-hidden="true"></span>' + FIDS.map(id => pill(id)).join("");
+  $("#foot").textContent = `BusyBox · kit ${D.version} · ${D.built}`;
+  setHdr();
+  window.addEventListener("resize", setHdr);
+  window.addEventListener("hashchange", route);
+  route();
+})();
