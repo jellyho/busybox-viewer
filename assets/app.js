@@ -245,10 +245,93 @@
   function renderSide(side) {
     const S = D.sides[side], nv = S.jobs.filter(id => JOB[id].video).length;
     main.innerHTML = `<div class="wrap">
-      <div class="pagehead ${side}"><h1>${esc(S.title)}</h1><span class="count">${S.jobs.length} jobs${nv ? ` &middot; ${nv} videos` : ""}</span></div>
+      <div class="pagehead ${side}"><h1>${esc(S.title)}</h1><span class="count">${S.jobs.length} jobs${nv ? ` &middot; ${nv} video${nv === 1 ? "" : "s"}` : ""}</span></div>
+      <section class="ov ${side}" id="ov" data-side="${side}" aria-label="${esc(S.title)}: the jobs in story order"></section>
       ${S.image ? `<figure class="scene">${img(S.image, S.title)}</figure>` : ""}
       ${tiles(S.jobs)}
     </div>`;
+    drawOverview();
+  }
+
+  // ---------- the task overview: a side's jobs in story order, and what each leaves for a later one ----------
+  // Cards run left to right in the day's order (overview.json). Above them, each job that leaves something for later
+  // jobs gets one line that rises from its card, runs right and drops an arrow into each of those jobs, labelled with
+  // the object (flow.json). Lines sit on stacked levels so they never overlap; F7's checks run dashed underneath.
+  function drawOverview() {
+    const box = $("#ov"); if (!box) return;
+    const side = box.dataset.side, order = D.sides[side].order, n = order.length;
+    const house = side === "house", ink = house ? "#a9794e" : "#3a3e45", labInk = house ? "#74563b" : "#2e3136";
+    const G = 26, W = Math.max(112, Math.min(176, Math.floor((box.clientWidth - 2 - (n - 1) * G) / n)));
+    const total = n * W + (n - 1) * G, picH = Math.round(W * 10 / 16);
+    const pos = {}; order.forEach((id, k) => { pos[id] = k; });
+    const cx = id => pos[id] * (W + G) + W / 2;
+    // one bus per source job, rightward to its targets on this side
+    const bus = {};
+    LINKS.forEach(l => {
+      if (pos[l.a] == null || pos[l.b] == null || pos[l.b] <= pos[l.a]) return;
+      (bus[l.a] = bus[l.a] || { src: l.a, drops: [], two: false }).drops.push({ to: l.b, label: l.label });
+      if (l.two) bus[l.a].two = true;
+    });
+    const buses = Object.keys(bus).map(k => bus[k]);
+    buses.forEach(b => { b.drops.sort((p, q) => pos[p.to] - pos[q.to]); b.x0 = cx(b.src) + 8; b.x1 = cx(b.drops[b.drops.length - 1].to) - 8; });
+    // stack: shortest lines lowest, each on the lowest level where it overlaps nothing
+    const levels = [];
+    buses.slice().sort((p, q) => (p.x1 - p.x0) - (q.x1 - q.x0)).forEach(b => {
+      let l = 0;
+      while (levels[l] && levels[l].some(o => b.x0 < o.x1 + 30 && o.x0 < b.x1 + 30)) l++;
+      (levels[l] = levels[l] || []).push(b); b.level = l;
+    });
+    // arrows into one card: the lowest line takes the leftmost slot, so a higher line's drop never cuts a lower line
+    const into = {};
+    buses.forEach(b => b.drops.forEach(d => (into[d.to] = into[d.to] || []).push({ b, d })));
+    Object.keys(into).forEach(t => {
+      const arr = into[t].sort((p, q) => p.b.level - q.b.level);
+      arr.forEach((e, i) => { e.d.x = cx(t) - 8 - (arr.length - 1 - i) * 12; });
+    });
+    buses.forEach(b => { b.x1 = b.drops[b.drops.length - 1].x; });
+    const L = Math.max(1, levels.length), Ht = 30 + (L - 1) * 24, ly = l => Ht - 12 - l * 24;
+    const C = D.flow.checks, checks = C && pos[C.from] != null ? C.to.filter(t => pos[t] != null) : [];
+    const Hb = checks.length ? 36 : 0;
+    const NS = 'xmlns="http://www.w3.org/2000/svg"';
+    const mark = (id, c) => `<marker id="${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${c}"/></marker>`;
+    const halo = 'stroke="#fff" stroke-width="6" stroke-linejoin="round" paint-order="stroke"';
+    // a label sits in the widest stretch of its own segment that no higher line's riser or drop cuts through
+    const verts = [];
+    buses.forEach(b => { verts.push({ x: b.x0, l: b.level }); b.drops.forEach(d => verts.push({ x: d.x, l: b.level })); });
+    const labelX = (a, z, l) => {
+      const cuts = verts.filter(v => v.l > l && v.x > a && v.x < z).map(v => v.x).sort((p, q) => p - q);
+      let best = [a, z], edges = [a].concat(cuts, [z]);
+      if (cuts.length) best = edges.slice(1).map((x, i) => [edges[i], x]).sort((p, q) => (q[1] - q[0]) - (p[1] - p[0]))[0];
+      return (best[0] + best[1]) / 2;
+    };
+    let top = `<svg ${NS} class="ovtop" width="${total}" height="${Ht}" viewBox="0 0 ${total} ${Ht}" aria-hidden="true"><defs>${mark("ovA", ink)}</defs>`;
+    levels.forEach((lv, l) => lv.forEach(b => {
+      const y = ly(l), d = `M${b.x0},${Ht} L${b.x0},${y} L${b.x1},${y}`;
+      top += `<path d="${d}" fill="none" stroke="#fff" stroke-width="6"/><path d="${d}" fill="none" stroke="${ink}" stroke-width="2"${b.two ? ' marker-start="url(#ovA)"' : ""}/>`;
+      let prev = b.x0;
+      b.drops.forEach(dr => {
+        top += `<path d="M${dr.x},${y} L${dr.x},${Ht - 1}" fill="none" stroke="${ink}" stroke-width="2" marker-end="url(#ovA)"/>`;
+        top += `<text x="${labelX(prev, dr.x, l)}" y="${y - 5}" text-anchor="middle" font-size="11.5" fill="${labInk}" ${halo}>${esc(dr.label)}</text>`;
+        prev = dr.x;
+      });
+    }));
+    top += "</svg>";
+    let bot = "";
+    if (checks.length) {   // the End-of-Shift Round checks earlier jobs: a dashed line under the cards
+      const xs = checks.map(cx), xf = cx(C.from), xl = Math.min.apply(null, xs);
+      bot = `<svg ${NS} class="ovbot" width="${total}" height="${Hb}" viewBox="0 0 ${total} ${Hb}" aria-hidden="true"><defs>${mark("ovC", "#c99700")}</defs>
+        <path d="M${xf},1 L${xf},24 L${xl},24" fill="none" stroke="#c99700" stroke-width="2" stroke-dasharray="6 5"/>
+        ${xs.map(x => `<path d="M${x},24 L${x},3" fill="none" stroke="#c99700" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#ovC)"/>`).join("")}
+        <text x="${xf - 8}" y="20" text-anchor="end" font-size="11.5" font-weight="700" fill="#b08600" ${halo}>${esc(C.label || "checks")}</text></svg>`;
+    }
+    const cards = order.map(id => {
+      const j = JOB[id], p = picOf(j);
+      return `<a class="ovc ${j.side}" href="#/job/${id}" style="width:${W}px" title="${esc(id + " " + j.name)}">
+        <span class="pic" style="height:${picH}px">${p ? `<img src="${p.src}" alt="" loading="lazy">` : ""}${pill(id, { span: true })}</span>
+        <span class="g">${esc(j.gist)}</span></a>`;
+    }).join("");
+    const chev = order.slice(1).map((_, k) => `<i class="chev" style="left:${(k + 1) * (W + G) - G / 2}px;top:${Ht + picH / 2}px" aria-hidden="true"></i>`).join("");
+    box.innerHTML = `<div class="ovin" style="width:${total}px">${top}<div class="ovrow" style="gap:${G}px">${cards}</div>${bot}${chev}</div>`;
   }
 
   function matrix(groups) {
@@ -390,7 +473,13 @@
   $("#jobstrip").innerHTML = HIDS.map(id => pill(id)).join("") + '<span class="sep" aria-hidden="true"></span>' + FIDS.map(id => pill(id)).join("");
   $("#foot").textContent = `BusyBox · kit ${D.version} · ${D.built}`;
   setHdr();
-  window.addEventListener("resize", setHdr);
+  let resizeQueued = false;
+  window.addEventListener("resize", () => {
+    setHdr();
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => { resizeQueued = false; drawOverview(); });   // the overview sizes its cards to the page
+  });
   window.addEventListener("hashchange", route);
   route();
 })();
