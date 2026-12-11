@@ -479,6 +479,9 @@
     const jobs = r => (r.jobs.length ? `<span class="pjobs">${r.jobs.map(id => pill(id)).join("")}</span>` : "");
     const file = r => (r.file ? `<code class="pfile">${esc(r.file)}</code>` : `<span class="pnone">No file yet</span>`);
     const stPill = r => `<span class="pst ${printState(r)}">${PST[printState(r)]}</span>`;
+    const DES = {};   // print id -> the Build page's design that covers it
+    ((D.build || {}).designs || []).forEach(d => (d.rows || []).forEach(id => { DES[id] = d; }));
+    const how = r => (DES[r.id] ? `<a class="pdes" href="#/build/${esc(DES[r.id].id)}">How it is built: ${esc(DES[r.id].name)} &rarr;</a>` : "");
     // the part's picture(s): a sculta render of the file, or the kit model's own part; a click opens it full size
     const pics = r => `<div class="ppics">${(r.pics || []).map(p => `<a class="ppic" href="${p.src}" target="_blank" rel="noopener" title="${esc(p.cap)}">
       <img src="${p.src}" width="${p.w}" height="${p.h}" alt="${esc(r.name + ": " + p.cap)}" loading="lazy"></a>`).join("") || `<span class="ppic none">No picture</span>`}
@@ -500,7 +503,7 @@
           const st = printState(r), qi = queue.indexOf(r);
           return `<div class="prow ${st}">${pics(r)}<div class="pb">
             <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
-            <div class="pfacts">${facts(r)}${jobs(r)}</div>${file(r)}
+            <div class="pfacts">${facts(r)}${jobs(r)}</div>${file(r)}${how(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
             ${r.note ? `<div class="pnote">${esc(r.note)}</div>` : ""}</div>
             <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></div>`; }).join("")}</div></section>`;
@@ -528,6 +531,58 @@
     $$(".pf", main).forEach(b => b.addEventListener("click", () => { printFilter = b.dataset.f; const y = window.scrollY; renderPrints(); window.scrollTo(0, y); }));
   }
 
+  // ---------- build page: how each part that had no print file is made (site_src/designs.json) ----------
+  function renderBuild() {
+    const B = D.build;
+    if (!B) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no design notes.</p></div>`; return; }
+    const PR = {};
+    ((D.prints || {}).prints || []).forEach(r => { PR[r.id] = r; });
+    const tbl = (head, rows) => (rows.length ? `<div class="mxwrap"><table class="deck bt"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead>
+      <tbody>${rows.join("")}</tbody></table></div>` : "");
+    const each = x => [x.g != null ? `${x.g} g` : "", x.min != null ? hm(x.min) : ""].filter(Boolean).join(" · ");
+    const one = d => {
+      const reads = tbl(["Reading", "How it shows", "Home"], (d.reads || []).map(x =>
+        `<tr><td class="bw">${esc(x.what)}</td><td>${esc(x.shows)}</td><td class="no">${esc(x.home || "")}</td></tr>`));
+      const printed = tbl(["Printed part", "Material", "Qty", "Each", "File"], (d.printed || []).map(x =>
+        `<tr><td>${esc(x.name)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}</td><td>${esc([x.mat, x.colour].filter(Boolean).join(", "))}</td>
+        <td class="no">${esc(x.qty != null ? x.qty : "")}</td><td class="no">${esc(each(x))}</td><td>${x.file ? `<code class="pfile">${esc(x.file)}</code>` : ""}</td></tr>`));
+      const bought = tbl(["Bought part", "Maker and part no", "Qty", "Note"], (d.bought || []).map(x =>
+        `<tr><td>${esc(x.name)}</td><td>${esc([x.maker, x.part].filter(Boolean).join(" "))}</td><td class="no">${esc(x.qty != null ? x.qty : "")}</td>
+        <td class="muted">${esc(x.note || "")}</td></tr>`));
+      const pics = (d.pics || []).map(p => `<figure><a href="${p.src}" target="_blank" rel="noopener"><img src="${p.src}" width="${p.w}" height="${p.h}"
+        alt="${esc(d.name + ": " + p.cap)}" loading="lazy"></a><figcaption>${esc(p.cap)}</figcaption></figure>`).join("");
+      const rows = (d.rows || []).filter(r => PR[r]).map(r => `<a class="brow" href="#/prints" title="${esc(PR[r].name)}">${esc(r)}</a>`).join("");
+      const srcs = (d.sources || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.what)}</a>`).join(" · ");
+      return `<section class="sec bd" id="b-${esc(d.id)}">
+        <div class="bhead"><h2>${esc(d.name)}</h2><span class="bmeta">${d.where ? esc(d.where) : ""}
+          ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}</span></div>
+        <p class="bsum">${esc(d.summary)}</p>
+        ${pics ? `<div class="bpics">${pics}</div>` : ""}
+        ${reads ? `<h3>How it reads</h3>${reads}` : ""}
+        ${printed ? `<h3>Printed</h3>${printed}` : ""}
+        ${bought ? `<h3>Bought</h3>${bought}` : ""}
+        <div class="bcols"><div><h3>Build it</h3><ol class="bsteps">${(d.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>
+          ${(d.checks || []).length ? `<div><h3>Check</h3><ul class="bchecks">${d.checks.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}</div>
+        ${srcs ? `<p class="bsrc">Sources: ${srcs}</p>` : ""}
+      </section>`;
+    };
+    const toc = B.groups.map(g => {
+      const ds = B.designs.filter(d => d.group === g[0]);
+      return ds.length ? `<div><b>${esc(g[1])}</b>${ds.map(d => `<a href="#/build/${esc(d.id)}">${esc(d.name)}</a>`).join("")}</div>` : "";
+    }).join("");
+    const body = B.groups.map(g => {
+      const ds = B.designs.filter(d => d.group === g[0]);
+      return ds.length ? `<h2 class="bgrp">${esc(g[1])}</h2>${ds.map(one).join("")}` : "";
+    }).join("");
+    main.innerHTML = `<div class="wrap build">
+      <div class="pagehead"><h1>Build</h1><span class="count">${B.designs.length} designs · ${esc(B.updated)}</span></div>
+      <p class="bintro">How each part that had no print file is made: the printed parts (modelled in Sculta), the parts bought for them, the steps and the checks.
+        Print counts are on the <a href="#/prints">Prints</a> page.</p>
+      <nav class="btoc" aria-label="Designs">${toc}</nav>
+      ${body}
+    </div>`;
+  }
+
   // ---------- router ----------
   function route() {
     const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
@@ -537,10 +592,12 @@
     else if (page === "house" || page === "factory") { renderSide(page); document.title = `${D.sides[page].title} · BusyBox`; }
     else if (page === "connections") { renderConnections(); document.title = "Connections · BusyBox"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
+    else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
     $$("nav.nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === nav));
     $$("#jobstrip .jp").forEach(a => a.classList.toggle("cur", page === "job" && a.textContent === arg));
-    window.scrollTo(0, 0);
+    const at = page === "build" && parts[1] ? document.getElementById("b-" + parts[1]) : null;   // #/build/<design id>
+    if (at) at.scrollIntoView(); else window.scrollTo(0, 0);
   }
   const setHdr = () => document.documentElement.style.setProperty("--hdr", $("#top").offsetHeight + "px");
   $("#jobstrip").innerHTML = HIDS.map(id => pill(id)).join("") + '<span class="sep" aria-hidden="true"></span>' + FIDS.map(id => pill(id)).join("");
