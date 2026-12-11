@@ -546,6 +546,8 @@
       const printed = tbl(["Printed part", "Material", "Qty", "Each", "File"], (d.printed || []).map(x =>
         `<tr><td>${esc(x.name)}${x.note ? `<div class="muted">${esc(x.note)}</div>` : ""}</td><td>${esc([x.mat, x.colour].filter(Boolean).join(", "))}</td>
         <td class="no">${esc(x.qty != null ? x.qty : "")}</td><td class="no">${esc(each(x))}</td><td>${x.file ? `<code class="pfile">${esc(x.file)}</code>` : ""}</td></tr>`));
+      const verify = tbl(["Checked", "Result", ""], (d.verify || []).map(x =>
+        `<tr><td class="bw">${esc(x.what)}</td><td>${esc(x.result)}</td><td><span class="vst ${x.ok ? "ok" : "bad"}">${x.ok ? "Pass" : "Fail"}</span></td></tr>`));
       const bought = tbl(["Bought part", "Maker and part no", "Qty", "Note"], (d.bought || []).map(x =>
         `<tr><td>${esc(x.name)}</td><td>${esc([x.maker, x.part].filter(Boolean).join(" "))}</td><td class="no">${esc(x.qty != null ? x.qty : "")}</td>
         <td class="muted">${esc(x.note || "")}</td></tr>`));
@@ -559,6 +561,7 @@
         <p class="bsum">${esc(d.summary)}</p>
         ${pics ? `<div class="bpics">${pics}</div>` : ""}
         ${reads ? `<h3>How it reads</h3>${reads}` : ""}
+        ${verify ? `<h3>Checked in Sculta</h3>${verify}` : ""}
         ${printed ? `<h3>Printed</h3>${printed}` : ""}
         ${bought ? `<h3>Bought</h3>${bought}` : ""}
         <div class="bcols"><div><h3>Build it</h3><ol class="bsteps">${(d.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>
