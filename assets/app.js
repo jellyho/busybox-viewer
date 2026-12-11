@@ -479,9 +479,13 @@
     const jobs = r => (r.jobs.length ? `<span class="pjobs">${r.jobs.map(id => pill(id)).join("")}</span>` : "");
     const file = r => (r.file ? `<code class="pfile">${esc(r.file)}</code>` : `<span class="pnone">No file yet</span>`);
     const stPill = r => `<span class="pst ${printState(r)}">${PST[printState(r)]}</span>`;
+    // the part's picture(s): a sculta render of the file, or the kit model's own part; a click opens it full size
+    const pics = r => `<div class="ppics">${(r.pics || []).map(p => `<a class="ppic" href="${p.src}" target="_blank" rel="noopener" title="${esc(p.cap)}">
+      <img src="${p.src}" width="${p.w}" height="${p.h}" alt="${esc(r.name + ": " + p.cap)}" loading="lazy"></a>`).join("") || `<span class="ppic none">No picture</span>`}
+      ${r.pics && r.pics.length ? `<span class="pcap">${esc(r.pics.map(p => p.cap).join(" / "))}</span>` : ""}</div>`;
     const facts = r => [`× ${r.qty}`, r.size, r.mat, r.g != null ? `${r.g} g each` : "", r.min != null ? `${hm(r.min)} each (${r.est})` : ""]
       .filter(Boolean).map(esc).join(" &middot; ");
-    const qHtml = queue.map((r, k) => `<li class="pq ${printState(r)}"><span class="pn">${k + 1}</span>
+    const qHtml = queue.map((r, k) => `<li class="pq ${printState(r)}"><span class="pn">${k + 1}</span>${pics(r)}
       <div class="pb"><div class="pname">${esc(r.name)}</div>
         <div class="pfacts">${esc(left(r) + " to print")}${r.min != null ? " &middot; " + esc(hm(r.min * left(r))) : ""} &middot; ${esc(r.mat)}${jobs(r)}</div>
         ${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}</div>
@@ -494,7 +498,7 @@
       return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>
         <div class="prows">${shown.map(r => {
           const st = printState(r), qi = queue.indexOf(r);
-          return `<div class="prow ${st}"><div class="pb">
+          return `<div class="prow ${st}">${pics(r)}<div class="pb">
             <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
             <div class="pfacts">${facts(r)}${jobs(r)}</div>${file(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
