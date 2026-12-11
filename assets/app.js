@@ -1,4 +1,4 @@
-/* BusyBox site: pictures first. Hash routes: #/ (story), #/house, #/factory, #/connections, #/job/<ID>.
+/* BusyBox site: pictures first. Hash routes: #/ (story), #/house, #/factory, #/connections, #/prints, #/job/<ID>.
    Everything comes from assets/data.js (window.BB), generated with the site; nothing is fetched, so the site
    also works opened straight from disk. */
 (function () {
@@ -456,6 +456,74 @@
     update();
   }
 
+  // ---------- the Prints page: the kit's 3D prints, what can go on the printer now, and what is bought with them ----------
+  // Read only: the counts come from viewer/site_src/prints.json and change with the next site build.
+  const PST = { done: "Printed", printing: "On the printer", missing: "Needs a file", stale: "Remake the file", partial: "Partly printed", ready: "Ready" };
+  const SUP = { need: "To buy", check: "Check stock", ordered: "Ordered", have: "In stock" };
+  function printState(r) {
+    if (r.qty > 0 && r.done >= r.qty) return "done";
+    if (r.printing) return "printing";
+    if (r.state === "missing" || r.state === "stale") return r.state;
+    return r.done > 0 ? "partial" : "ready";
+  }
+  const hm = m => { m = Math.round(m); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
+  let printFilter = "all";
+  function renderPrints() {
+    const P = D.prints;
+    if (!P) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no prints list.</p></div>`; return; }
+    const rows = P.prints, left = r => Math.max(0, r.qty - r.done);
+    const queue = rows.filter(r => r.start === "now" && printState(r) !== "done").sort((a, b) => (a.prio || 99) - (b.prio || 99));
+    const tot = rows.reduce((s, r) => s + r.qty, 0), done = rows.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
+    const qMin = queue.reduce((s, r) => s + (r.min || 0) * left(r), 0), qG = queue.reduce((s, r) => s + (r.g || 0) * left(r), 0);
+    const n = st => rows.filter(r => printState(r) === st).length;
+    const jobs = r => (r.jobs.length ? `<span class="pjobs">${r.jobs.map(id => pill(id)).join("")}</span>` : "");
+    const file = r => (r.file ? `<code class="pfile">${esc(r.file)}</code>` : `<span class="pnone">No file yet</span>`);
+    const stPill = r => `<span class="pst ${printState(r)}">${PST[printState(r)]}</span>`;
+    const facts = r => [`× ${r.qty}`, r.size, r.mat, r.g != null ? `${r.g} g each` : "", r.min != null ? `${hm(r.min)} each (${r.est})` : ""]
+      .filter(Boolean).map(esc).join(" &middot; ");
+    const qHtml = queue.map((r, k) => `<li class="pq ${printState(r)}"><span class="pn">${k + 1}</span>
+      <div class="pb"><div class="pname">${esc(r.name)}</div>
+        <div class="pfacts">${esc(left(r) + " to print")}${r.min != null ? " &middot; " + esc(hm(r.min * left(r))) : ""} &middot; ${esc(r.mat)}${jobs(r)}</div>
+        ${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}</div>
+      <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></li>`).join("");
+    const keep = r => printFilter === "all" || (printFilter === "now" ? queue.indexOf(r) >= 0 : printState(r) === printFilter);
+    const groups = P.areas.map(a => {
+      const all = rows.filter(r => r.area === a[0]), shown = all.filter(keep);
+      if (!shown.length) return "";
+      const q = all.reduce((s, r) => s + r.qty, 0), d = all.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
+      return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>
+        <div class="prows">${shown.map(r => {
+          const st = printState(r), qi = queue.indexOf(r);
+          return `<div class="prow ${st}"><div class="pb">
+            <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
+            <div class="pfacts">${facts(r)}${jobs(r)}</div>${file(r)}
+            ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
+            ${r.note ? `<div class="pnote">${esc(r.note)}</div>` : ""}</div>
+            <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></div>`; }).join("")}</div></section>`;
+    }).join("");
+    const chipsF = [["all", "All", rows.length], ["now", "Print now", queue.length], ["missing", "Needs a file", n("missing")],
+      ["stale", "Remake the file", n("stale")], ["printing", "On the printer", n("printing")], ["done", "Printed", n("done")]]
+      .filter(c => c[0] === "all" || c[2] || c[0] === printFilter)
+      .map(c => `<button type="button" class="pf${printFilter === c[0] ? " on" : ""}" data-f="${c[0]}">${c[1]} <span>${c[2]}</span></button>`).join("");
+    const sup = P.supplies.map(x => `<tr><td>${esc(x.name)}${x.spec ? `<div class="muted">${esc(x.spec)}</div>` : ""}</td><td class="no">${esc(x.qty)}</td>
+      <td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td><td class="muted">${esc(x.note)}</td></tr>`).join("");
+    main.innerHTML = `<div class="wrap prints">
+      <div class="pagehead"><h1>Prints</h1><span class="count">${rows.length} printed parts in the kit · list of ${esc(P.updated)}</span></div>
+      <div class="pstats">
+        <div><b>${done} / ${tot}</b><span>pieces printed</span><i class="pbar"><i style="width:${tot ? (done / tot * 100).toFixed(1) : 0}%"></i></i></div>
+        <div class="now"><b>${hm(qMin)}</b><span>ready to print now, ${queue.length} lines, about ${qG >= 1000 ? (qG / 1000).toFixed(1) + " kg" : Math.round(qG) + " g"}</span></div>
+        <div class="missing"><b>${n("missing")}</b><span>need a file first</span></div>
+        <div class="stale"><b>${n("stale")}</b><span>need the file remade</span></div>
+      </div>
+      ${queue.length ? `<section class="sec"><h2>Print now, in this order</h2><ol class="pqueue">${qHtml}</ol></section>` : ""}
+      <section class="sec"><h2>All prints</h2><div class="pfilters" role="group" aria-label="Show">${chipsF}</div></section>
+      ${groups || `<p class="muted">Nothing matches.</p>`}
+      <section class="sec"><h2>Bought with the prints</h2><div class="mxwrap"><table class="deck psupt"><thead><tr><th>Item</th><th>Qty</th><th>For</th><th>State</th><th>Note</th></tr></thead><tbody>${sup}</tbody></table></div></section>
+      <p class="muted pfoot">Times and grams are per piece: 'slicer' is Bambu Studio on the H2D (0.4 nozzle, 0.20 mm, 10 % gyroid, supports on); 'sculta-print' is its H2D estimate without supports, so real prints take a little longer. The counts come from viewer/site_src/prints.json and change with the next site build.</p>
+    </div>`;
+    $$(".pf", main).forEach(b => b.addEventListener("click", () => { printFilter = b.dataset.f; const y = window.scrollY; renderPrints(); window.scrollTo(0, y); }));
+  }
+
   // ---------- router ----------
   function route() {
     const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
@@ -464,6 +532,7 @@
     if (page === "job" && JOB[arg]) { renderJob(JOB[arg]); nav = ""; document.title = `${arg} ${JOB[arg].name} · BusyBox`; }
     else if (page === "house" || page === "factory") { renderSide(page); document.title = `${D.sides[page].title} · BusyBox`; }
     else if (page === "connections") { renderConnections(); document.title = "Connections · BusyBox"; }
+    else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
     $$("nav.nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === nav));
     $$("#jobstrip .jp").forEach(a => a.classList.toggle("cur", page === "job" && a.textContent === arg));
