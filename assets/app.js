@@ -607,20 +607,24 @@
 
   // ---------- the Survey page: other humanoid benchmarks and datasets (benchmarks.json), filterable ----------
   const COV = { loco: "Locomotion", wb: "Whole-body", lm: "Loco-manip", manip: "Manipulation", track: "Tracking", nav: "Navigation" };
-  const SV = { q: "", group: "", sr: "", cov: "", recent: false, sort: "date" };
+  const SV = { kind: "robot", q: "", group: "", sr: "", cov: "", recent: false, sort: "date" };
   function renderSurvey() {
     const V = D.survey;
     if (!V) { main.innerHTML = `<div class="wrap"><p class="muted">No survey data in this build.</p></div>`; return; }
     const GN = {}; V.groups.forEach(g => { GN[g.id] = g.name; });
-    const count = f => V.items.filter(f).length;
+    const KN = {}; V.kinds.forEach(k => { KN[k.id] = k.name; });
+    const inKind = i => !SV.kind || i.hum === SV.kind;   // the group, sim/real and coverage counts are within the chosen kind
+    const count = f => V.items.filter(i => inKind(i) && f(i)).length;
     const chipBtn = (k, v, label, n) => `<button type="button" class="sfb${SV[k] === v ? " on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(label)}${n != null ? ` <i>${n}</i>` : ""}</button>`;
+    const nRobot = V.items.filter(i => i.hum === "robot").length;
     main.innerHTML = `<div class="wrap wide survey">
-      <div class="pagehead"><h1>Humanoid benchmarks</h1><span class="count">${V.items.length} benchmarks, datasets and challenges · ${esc(V.updated)}</span></div>
+      <div class="pagehead"><h1>Humanoid benchmarks</h1><span class="count">${nRobot} on humanoid robots · ${V.items.length} surveyed · ${esc(V.updated)}</span></div>
       <p class="sintro">${esc(V.scope)}</p>
       <section class="sfind"><h2>What the landscape shows</h2><ol>${V.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ol></section>
       <section class="sctl" aria-label="Filters">
+        <div class="sfrow skind">${V.kinds.map(k => chipBtn("kind", k.id, k.name, V.items.filter(i => i.hum === k.id).length)).join("")}${chipBtn("kind", "", "All surveyed", V.items.length)}</div>
         <input type="search" id="sq" placeholder="Search name, robot, org…" value="${esc(SV.q)}" aria-label="Search">
-        <div class="sfrow">${chipBtn("group", "", "All", V.items.length)}${V.groups.map(g => chipBtn("group", g.id, g.name, count(i => i.group === g.id))).join("")}</div>
+        <div class="sfrow">${chipBtn("group", "", "All", count(() => true))}${V.groups.map(g => chipBtn("group", g.id, g.name, count(i => i.group === g.id))).join("")}</div>
         <div class="sfrow">${chipBtn("sr", "", "Sim and real")}${["sim", "real", "sim+real"].map(s => chipBtn("sr", s, s === "sim+real" ? "Both" : s[0].toUpperCase() + s.slice(1), count(i => i.sim_real === s))).join("")}
           <span class="sfsep"></span>${chipBtn("cov", "", "Any coverage")}${Object.keys(COV).map(c => chipBtn("cov", c, COV[c], count(i => (i.coverage || []).indexOf(c) >= 0))).join("")}</div>
         <div class="sfrow"><label class="sfchk"><input type="checkbox" id="srecent"${SV.recent ? " checked" : ""}> Jul–Dec 2026 only</label>
@@ -637,7 +641,7 @@
         <div class="sm">${esc(i.date || "date n/r")}${i.org ? ` · ${esc(i.org)}` : ""}</div>${i.note ? `<div class="snote">${esc(i.note)}</div>` : ""}</td>
       <td>${esc(i.type)}<div class="sm">${esc(GN[i.group] || "")}</div></td>
       <td>${i.sim_real ? `<span class="ssr ${i.sim_real === "sim" ? "s" : i.sim_real === "real" ? "r" : "b"}">${esc(i.sim_real)}</span>` : "&ndash;"}${i.simulator ? `<div class="sm">${esc(i.simulator)}</div>` : ""}</td>
-      <td>${esc(i.robot)}${i.body ? `<div class="sm">${esc(i.body)}</div>` : ""}</td>
+      <td>${esc(i.robot)}${i.body ? `<div class="sm">${esc(i.body)}</div>` : ""}${i.hum !== "robot" ? `<div class="shum ${esc(i.hum)}">${esc(KN[i.hum] || i.hum)}: ${esc(i.hum_why || "")}</div>` : ""}</td>
       <td class="snum">${esc(i.tasks)}</td>
       <td>${esc(i.data)}${i.collection ? `<div class="sm">${esc(i.collection)}</div>` : ""}${i.modalities ? `<div class="sm">${esc(i.modalities)}</div>` : ""}</td>
       <td>${esc(i.eval)}${i.headline ? `<div class="shl">${esc(i.headline)}</div>` : ""}${i.real_eval ? `<div class="sm">Real: ${esc(i.real_eval)}</div>` : ""}</td>
@@ -645,14 +649,18 @@
       <td>${open(i)}</td></tr>`;
     function fill() {
       const q = SV.q.trim().toLowerCase();
-      const hit = i => (!SV.group || i.group === SV.group) && (!SV.sr || i.sim_real === SV.sr) && (!SV.cov || (i.coverage || []).indexOf(SV.cov) >= 0)
+      const hit = i => inKind(i) && (!SV.group || i.group === SV.group) && (!SV.sr || i.sim_real === SV.sr) && (!SV.cov || (i.coverage || []).indexOf(SV.cov) >= 0)
         && (!SV.recent || i.date >= "2026-07") && (!q || [i.name, i.org, i.robot, i.note, i.simulator, i.collection].join(" ").toLowerCase().indexOf(q) >= 0);
       const key = { date: i => i.date, hours: i => (i.hours == null ? -1 : i.hours), episodes: i => (i.episodes == null ? -1 : i.episodes), tasks: i => num(i.tasks) }[SV.sort];
       const rows = V.items.filter(hit).sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
       $("#sbody").innerHTML = rows.map(row).join("") || `<tr><td colspan="9" class="muted">Nothing matches.</td></tr>`;
       $("#sn").textContent = `${rows.length} shown`;
     }
-    $$(".sfb").forEach(b => b.addEventListener("click", () => { SV[b.dataset.k] = b.dataset.v; $$(`.sfb[data-k="${b.dataset.k}"]`).forEach(o => o.classList.toggle("on", o === b)); fill(); }));
+    $$(".sfb").forEach(b => b.addEventListener("click", () => {
+      SV[b.dataset.k] = b.dataset.v;
+      if (b.dataset.k === "kind") { const y = window.scrollY; renderSurvey(); window.scrollTo(0, y); return; }   // redraw so the other chips count within the kind
+      $$(`.sfb[data-k="${b.dataset.k}"]`).forEach(o => o.classList.toggle("on", o === b)); fill();
+    }));
     $("#sq").addEventListener("input", e => { SV.q = e.target.value; fill(); });
     $("#srecent").addEventListener("change", e => { SV.recent = e.target.checked; fill(); });
     $("#ssort").addEventListener("change", e => { SV.sort = e.target.value; fill(); });
