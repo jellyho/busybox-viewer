@@ -605,43 +605,78 @@
     </div>`;
   }
 
-  // ---------- the Survey page: other humanoid benchmarks and datasets (benchmarks.json), filterable ----------
-  const COV = { loco: "Locomotion", wb: "Whole-body", lm: "Loco-manip", manip: "Manipulation", track: "Tracking", nav: "Navigation" };
-  const SV = { kind: "robot", q: "", group: "", sr: "", cov: "", recent: false, sort: "date" };
+  // ---------- the Survey page: humanoid benchmarks and datasets (benchmarks.json), placed along the pipeline ----------
+  const COV = { loco: "Locomotion", track: "Tracking", wb: "Whole-body", lm: "Loco-manip", manip: "Manipulation", nav: "Navigation" };
+  const SRS = [["sim", "Sim", "s"], ["sim+real", "Sim + real", "b"], ["real", "Real", "r"]];
+  // the arrow into each stage, read left to right; low-bench -> high-data is the bracket between the two rows
+  const FLOW_IN = { "low-data": "retarget", "low-bench": "train trackers", "high-bench": "train policies", event: "take to the real world" };
+  const SV = { q: "", group: "", sr: "", cov: "", data: false, recent: false, sort: "date" };
   function renderSurvey() {
     const V = D.survey;
     if (!V) { main.innerHTML = `<div class="wrap"><p class="muted">No survey data in this build.</p></div>`; return; }
-    const GN = {}; V.groups.forEach(g => { GN[g.id] = g.name; });
-    const KN = {}; V.kinds.forEach(k => { KN[k.id] = k.name; });
-    const inKind = i => !SV.kind || i.hum === SV.kind;   // the group, sim/real and coverage counts are within the chosen kind
-    const count = f => V.items.filter(i => inKind(i) && f(i)).length;
+    const GN = {}, G = {}; V.groups.forEach(g => { GN[g.id] = g.name; G[g.id] = g; });
+    const items = V.items, robot = items.filter(i => i.group !== "capture");
+    const count = f => items.filter(f).length;
+    const hasData = i => /dataset/.test(i.type) || i.group === "capture" || /-data$/.test(i.group);
     const chipBtn = (k, v, label, n) => `<button type="button" class="sfb${SV[k] === v ? " on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(label)}${n != null ? ` <i>${n}</i>` : ""}</button>`;
-    const nRobot = V.items.filter(i => i.hum === "robot").length;
+    const card = id => {
+      const g = G[id], xs = items.filter(i => i.group === id);
+      return `<div class="pcard ${g.level}">
+        <div class="phd"><span class="prole">${esc(g.role)}</span><span class="pn">${xs.length}</span></div>
+        <h3>${esc(g.name)}</h3>
+        <div class="psr">${SRS.map(s => `<span class="ssr ${s[2]}">${s[1]} ${xs.filter(i => i.sim_real === s[0]).length}</span>`).join("")}</div>
+        <p>${esc(g.note)}</p>
+        <button type="button" class="plist" data-g="${id}">List these ${xs.length} ↓</button></div>`;
+    };
+    const arrow = id => `<div class="parr" aria-hidden="true"><span>→</span><small>${esc(FLOW_IN[id])}</small></div>`;
+    const row = ids => ids.map((id, n) => (n ? arrow(id) : "") + card(id)).join("");
+    // tasks x sim/real over every listed item, so a cell's count is what clicking it lists
+    const cell = (c, s) => items.filter(i => (i.coverage || []).indexOf(c) >= 0 && (!s || i.sim_real === s));
+    const hmax = Math.max(1, ...Object.keys(COV).map(c => Math.max(...SRS.map(s => cell(c, s[0]).length))));
+    const heat = `<table class="sheat"><thead><tr><th>Task covered</th>${SRS.map(s => `<th>${s[1]}</th>`).join("")}<th>All</th></tr></thead><tbody>
+      ${Object.keys(COV).map(c => `<tr><th>${COV[c]}</th>${SRS.map(s => {
+        const xs = cell(c, s[0]), n = xs.length, p = Math.round(6 + 54 * n / hmax);   // 60% at most, so ink text stays readable
+        return `<td><button type="button" class="hc" style="--p:${p}%" data-cov="${c}" data-sr="${s[0]}"
+          title="${COV[c]} · ${s[1]}: ${n} (${xs.filter(hasData).length} with a dataset)">${n}</button></td>`;
+      }).join("")}<td><button type="button" class="hc tot" data-cov="${c}" data-sr="">${cell(c, "").length}</button></td></tr>`).join("")}
+      </tbody></table>`;
     main.innerHTML = `<div class="wrap wide survey">
-      <div class="pagehead"><h1>Humanoid benchmarks</h1><span class="count">${nRobot} on humanoid robots · ${V.items.length} surveyed · ${esc(V.updated)}</span></div>
+      <div class="pagehead"><h1>Humanoid benchmarks</h1><span class="count">${robot.length} on humanoid robots · ${items.length - robot.length} human-capture sets · ${esc(V.updated)}</span></div>
       <p class="sintro">${esc(V.scope)}</p>
-      <section class="sfind"><h2>What the landscape shows</h2><ol>${V.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ol></section>
-      <section class="sctl" aria-label="Filters">
-        <div class="sfrow skind">${V.kinds.map(k => chipBtn("kind", k.id, k.name, V.items.filter(i => i.hum === k.id).length)).join("")}${chipBtn("kind", "", "All surveyed", V.items.length)}</div>
+      <section class="pflow" aria-label="Pipeline">
+        <div class="plev"><b>Low level</b> whole-body control: follow a reference motion or a velocity command</div>
+        <div class="pline">${row(["capture", "low-data", "low-bench"])}</div>
+        <div class="pconn"><span>the controller is what teleoperators drive to record robot demos</span><i></i></div>
+        <div class="plev"><b>High level</b> tasks: decide what to do from cameras and language, through a low-level controller</div>
+        <div class="pline">${row(["high-data", "high-bench", "event"])}</div>
+        <p class="pother">Also listed: ${esc(G.other.name)} (${count(i => i.group === "other")}). ${esc(G.other.note)}</p>
+      </section>
+      <div class="sover">
+        <section class="sfind"><h2>Across the field</h2><ol>${V.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ol></section>
+        <section class="sheatw"><h2>Tasks, sim or real</h2>${heat}
+          <p class="muted">Listed items by the tasks they cover (one item can cover several). Click a cell to list them.</p></section>
+      </div>
+      <section class="sctl" id="sctl" aria-label="Filters">
         <input type="search" id="sq" placeholder="Search name, robot, org…" value="${esc(SV.q)}" aria-label="Search">
-        <div class="sfrow">${chipBtn("group", "", "All", count(() => true))}${V.groups.map(g => chipBtn("group", g.id, g.name, count(i => i.group === g.id))).join("")}</div>
-        <div class="sfrow">${chipBtn("sr", "", "Sim and real")}${["sim", "real", "sim+real"].map(s => chipBtn("sr", s, s === "sim+real" ? "Both" : s[0].toUpperCase() + s.slice(1), count(i => i.sim_real === s))).join("")}
-          <span class="sfsep"></span>${chipBtn("cov", "", "Any coverage")}${Object.keys(COV).map(c => chipBtn("cov", c, COV[c], count(i => (i.coverage || []).indexOf(c) >= 0))).join("")}</div>
-        <div class="sfrow"><label class="sfchk"><input type="checkbox" id="srecent"${SV.recent ? " checked" : ""}> Jul–Dec 2026 only</label>
+        <div class="sfrow">${chipBtn("group", "", "All stages", items.length)}${V.groups.map(g => chipBtn("group", g.id, g.name, count(i => i.group === g.id))).join("")}</div>
+        <div class="sfrow">${chipBtn("sr", "", "Sim and real")}${SRS.map(s => chipBtn("sr", s[0], s[1], count(i => i.sim_real === s[0]))).join("")}
+          <span class="sfsep"></span>${chipBtn("cov", "", "Any task")}${Object.keys(COV).map(c => chipBtn("cov", c, COV[c], count(i => (i.coverage || []).indexOf(c) >= 0))).join("")}</div>
+        <div class="sfrow"><label class="sfchk"><input type="checkbox" id="sdata"${SV.data ? " checked" : ""}> With a dataset</label>
+          <label class="sfchk"><input type="checkbox" id="srecent"${SV.recent ? " checked" : ""}> Jul–Dec 2026 only</label>
           <label class="sfchk">Sort <select id="ssort">${[["date", "Newest"], ["hours", "Most hours"], ["episodes", "Most episodes"], ["tasks", "Most tasks"]].map(o => `<option value="${o[0]}"${SV.sort === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select></label>
           <span class="muted" id="sn"></span></div>
       </section>
-      <div class="stwrap"><table class="stab"><thead><tr><th>Name</th><th>Type</th><th>Sim / real</th><th>Robot</th><th>Tasks</th><th>Data</th><th>Evaluation</th><th>Coverage</th><th>Open</th></tr></thead><tbody id="sbody"></tbody></table></div>
+      <div class="stwrap"><table class="stab"><thead><tr><th>Name</th><th>Stage</th><th>Sim / real</th><th>Robot</th><th>Tasks</th><th>Data</th><th>Evaluation</th><th>Tasks covered</th><th>Open</th></tr></thead><tbody id="sbody"></tbody></table></div>
     </div>`;
     const num = s => { const m = String(s || "").replace(/,/g, "").match(/\d+(\.\d+)?/); return m ? +m[0] : -1; };
     const open = i => [["code", i.code], ["data", i.data_release]].map(p => `<span class="sop ${p[1] === "yes" ? "y" : p[1] === "announced" ? "a" : "n"}">${p[0]}</span>`).join("")
       + (i.kit === "yes" ? `<span class="sop y">kit</span>` : "") + (i.license && i.license !== "n/r" ? `<div class="sl">${esc(i.license)}</div>` : "");
-    const row = i => `<tr>
+    const tr = i => `<tr>
       <td class="sn">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.name)}</a>` : `<b>${esc(i.name)}</b>`}
-        <div class="sm">${esc(i.date || "date n/r")}${i.org ? ` · ${esc(i.org)}` : ""}</div>${i.note ? `<div class="snote">${esc(i.note)}</div>` : ""}</td>
-      <td>${esc(i.type)}<div class="sm">${esc(GN[i.group] || "")}</div></td>
+        <div class="sm">${esc(i.date || "date n/r")}${i.org ? ` · ${esc(i.org)}` : ""}${i.paper ? ` · <a href="${esc(i.paper)}" target="_blank" rel="noopener">paper</a>` : ""}</div>${i.note ? `<div class="snote">${esc(i.note)}</div>` : ""}</td>
+      <td>${esc(GN[i.group] || "")}<div class="sm">${esc(i.type)}</div></td>
       <td>${i.sim_real ? `<span class="ssr ${i.sim_real === "sim" ? "s" : i.sim_real === "real" ? "r" : "b"}">${esc(i.sim_real)}</span>` : "&ndash;"}${i.simulator ? `<div class="sm">${esc(i.simulator)}</div>` : ""}</td>
-      <td>${esc(i.robot)}${i.body ? `<div class="sm">${esc(i.body)}</div>` : ""}${i.hum !== "robot" ? `<div class="shum ${esc(i.hum)}">${esc(KN[i.hum] || i.hum)}: ${esc(i.hum_why || "")}</div>` : ""}</td>
+      <td>${esc(i.robot)}${i.body ? `<div class="sm">${esc(i.body)}</div>` : ""}</td>
       <td class="snum">${esc(i.tasks)}</td>
       <td>${esc(i.data)}${i.collection ? `<div class="sm">${esc(i.collection)}</div>` : ""}${i.modalities ? `<div class="sm">${esc(i.modalities)}</div>` : ""}</td>
       <td>${esc(i.eval)}${i.headline ? `<div class="shl">${esc(i.headline)}</div>` : ""}${i.real_eval ? `<div class="sm">Real: ${esc(i.real_eval)}</div>` : ""}</td>
@@ -649,19 +684,22 @@
       <td>${open(i)}</td></tr>`;
     function fill() {
       const q = SV.q.trim().toLowerCase();
-      const hit = i => inKind(i) && (!SV.group || i.group === SV.group) && (!SV.sr || i.sim_real === SV.sr) && (!SV.cov || (i.coverage || []).indexOf(SV.cov) >= 0)
-        && (!SV.recent || i.date >= "2026-07") && (!q || [i.name, i.org, i.robot, i.note, i.simulator, i.collection].join(" ").toLowerCase().indexOf(q) >= 0);
+      const hit = i => (!SV.group || i.group === SV.group) && (!SV.sr || i.sim_real === SV.sr) && (!SV.cov || (i.coverage || []).indexOf(SV.cov) >= 0)
+        && (!SV.data || hasData(i)) && (!SV.recent || i.date >= "2026-07")
+        && (!q || [i.name, i.org, i.robot, i.note, i.simulator, i.collection].join(" ").toLowerCase().indexOf(q) >= 0);
       const key = { date: i => i.date, hours: i => (i.hours == null ? -1 : i.hours), episodes: i => (i.episodes == null ? -1 : i.episodes), tasks: i => num(i.tasks) }[SV.sort];
-      const rows = V.items.filter(hit).sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
-      $("#sbody").innerHTML = rows.map(row).join("") || `<tr><td colspan="9" class="muted">Nothing matches.</td></tr>`;
+      const rows = items.filter(hit).sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
+      $("#sbody").innerHTML = rows.map(tr).join("") || `<tr><td colspan="9" class="muted">Nothing matches.</td></tr>`;
       $("#sn").textContent = `${rows.length} shown`;
+      $$(".sfb").forEach(b => b.classList.toggle("on", SV[b.dataset.k] === b.dataset.v));
     }
-    $$(".sfb").forEach(b => b.addEventListener("click", () => {
-      SV[b.dataset.k] = b.dataset.v;
-      if (b.dataset.k === "kind") { const y = window.scrollY; renderSurvey(); window.scrollTo(0, y); return; }   // redraw so the other chips count within the kind
-      $$(`.sfb[data-k="${b.dataset.k}"]`).forEach(o => o.classList.toggle("on", o === b)); fill();
-    }));
+    // the figure's buttons set the filters and jump to the table
+    const show = f => { Object.assign(SV, { group: "", sr: "", cov: "" }, f); fill(); $("#sctl").scrollIntoView({ behavior: "smooth", block: "start" }); };
+    $$(".plist").forEach(b => b.addEventListener("click", () => show({ group: b.dataset.g })));
+    $$(".hc").forEach(b => b.addEventListener("click", () => show({ cov: b.dataset.cov, sr: b.dataset.sr })));
+    $$(".sfb").forEach(b => b.addEventListener("click", () => { SV[b.dataset.k] = b.dataset.v; fill(); }));
     $("#sq").addEventListener("input", e => { SV.q = e.target.value; fill(); });
+    $("#sdata").addEventListener("change", e => { SV.data = e.target.checked; fill(); });
     $("#srecent").addEventListener("change", e => { SV.recent = e.target.checked; fill(); });
     $("#ssort").addEventListener("change", e => { SV.sort = e.target.value; fill(); });
     fill();
