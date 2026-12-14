@@ -610,7 +610,10 @@
   const SRS = [["sim", "Sim", "s"], ["sim+real", "Sim + real", "b"], ["real", "Real", "r"]];
   // the arrow into each stage, read left to right; low-bench -> high-data is the bracket between the two rows
   const FLOW_IN = { "low-data": "retarget", "low-bench": "train trackers", "high-bench": "train policies", event: "take to the real world" };
-  const SV = { q: "", group: "", sr: "", cov: "", data: false, recent: false, sort: "date" };
+  // task counts each work defines itself; the chart uses a log scale because they run from 1 to over 1,000
+  const TS = [["tasks_sim", "Sim", "s"], ["tasks_real", "Real robot", "r"], ["tasks_human", "Human", "h"]];
+  const TMAX = 2000, TTICKS = [1, 10, 100, 1000];
+  const SV = { q: "", group: "", sr: "", cov: "", data: false, recent: false, sort: "date", tstage: "high-bench" };
   function renderSurvey() {
     const V = D.survey;
     if (!V) { main.innerHTML = `<div class="wrap"><p class="muted">No survey data in this build.</p></div>`; return; }
@@ -618,28 +621,42 @@
     const items = V.items, robot = items.filter(i => i.group !== "capture");
     const count = f => items.filter(f).length;
     const hasData = i => /dataset/.test(i.type) || i.group === "capture" || /-data$/.test(i.group);
+    const tcount = i => Math.max(0, ...TS.map(t => i[t[0]] || 0));
+    const fmtH = h => (h >= 100 ? Math.round(h).toLocaleString("en-US") : String(+h.toFixed(2))) + " h";
+    const median = v => { v = v.slice().sort((a, b) => a - b); return v.length ? (v[(v.length - 1) >> 1] + v[v.length >> 1]) / 2 : null; };
     const chipBtn = (k, v, label, n) => `<button type="button" class="sfb${SV[k] === v ? " on" : ""}" data-k="${k}" data-v="${esc(v)}">${esc(label)}${n != null ? ` <i>${n}</i>` : ""}</button>`;
+    // a stage's own data (what its works provide, pretraining and re-processed sets left out) and its median task counts
+    const stat = xs => {
+      const own = xs.filter(i => i.own_h), sum = own.reduce((a, i) => a + i.own_h, 0);
+      const med = TS.map(t => [t[1].toLowerCase(), median(xs.map(i => i[t[0]]).filter(Boolean))]).filter(m => m[1] != null);
+      return (sum ? `<b>${fmtH(sum)}</b> of their own data, from ${own.length}` : "No new data of their own")
+        + (med.length ? ` · median tasks: ${med.map(m => `${m[0]} <b>${m[1]}</b>`).join(", ")}` : "");
+    };
     const card = id => {
       const g = G[id], xs = items.filter(i => i.group === id);
       return `<div class="pcard ${g.level}">
         <div class="phd"><span class="prole">${esc(g.role)}</span><span class="pn">${xs.length}</span></div>
         <h3>${esc(g.name)}</h3>
         <div class="psr">${SRS.map(s => `<span class="ssr ${s[2]}">${s[1]} ${xs.filter(i => i.sim_real === s[0]).length}</span>`).join("")}</div>
+        <div class="pstat">${stat(xs)}</div>
         <p>${esc(g.note)}</p>
         <button type="button" class="plist" data-g="${id}">List these ${xs.length} ↓</button></div>`;
     };
     const arrow = id => `<div class="parr" aria-hidden="true"><span>→</span><small>${esc(FLOW_IN[id])}</small></div>`;
     const row = ids => ids.map((id, n) => (n ? arrow(id) : "") + card(id)).join("");
-    // tasks x sim/real over every listed item, so a cell's count is what clicking it lists
-    const cell = (c, s) => items.filter(i => (i.coverage || []).indexOf(c) >= 0 && (!s || i.sim_real === s));
-    const hmax = Math.max(1, ...Object.keys(COV).map(c => Math.max(...SRS.map(s => cell(c, s[0]).length))));
-    const heat = `<table class="sheat"><thead><tr><th>Task covered</th>${SRS.map(s => `<th>${s[1]}</th>`).join("")}<th>All</th></tr></thead><tbody>
-      ${Object.keys(COV).map(c => `<tr><th>${COV[c]}</th>${SRS.map(s => {
-        const xs = cell(c, s[0]), n = xs.length, p = Math.round(6 + 54 * n / hmax);   // 60% at most, so ink text stays readable
-        return `<td><button type="button" class="hc" style="--p:${p}%" data-cov="${c}" data-sr="${s[0]}"
-          title="${COV[c]} · ${s[1]}: ${n} (${xs.filter(hasData).length} with a dataset)">${n}</button></td>`;
-      }).join("")}<td><button type="button" class="hc tot" data-cov="${c}" data-sr="">${cell(c, "").length}</button></td></tr>`).join("")}
-      </tbody></table>`;
+    // the tasks chart: one row per work with a task count, in the chosen stage, sorted by count
+    const lx = v => 88 * Math.log10(1 + v) / Math.log10(1 + TMAX);   // leaves room for the value label
+    const grid = TTICKS.map(t => `linear-gradient(90deg, transparent calc(${lx(t)}% - 1px), var(--line) calc(${lx(t)}% - 1px), var(--line) ${lx(t)}%, transparent ${lx(t)}%)`).join(",");
+    const tstages = V.groups.filter(g => items.some(i => i.group === g.id && tcount(i)));
+    if (!tstages.some(g => g.id === SV.tstage)) SV.tstage = tstages[0].id;
+    const tchart = () => {
+      const all = items.filter(i => i.group === SV.tstage), rows = all.filter(tcount).sort((a, b) => tcount(b) - tcount(a));
+      return `<div class="trow tax"><span></span><div class="tbars">${TTICKS.map(t => `<span style="left:${lx(t)}%">${t.toLocaleString("en-US")}</span>`).join("")}</div></div>`
+        + rows.map(i => `<div class="trow"><span class="tname">${i.link ? `<a href="${esc(i.link)}" target="_blank" rel="noopener">${esc(i.name)}</a>` : esc(i.name)}</span>
+          <div class="tbars" style="background:${grid}">${TS.filter(t => i[t[0]]).map(t => `<div class="tline"><i class="tb ${t[2]}" style="width:${lx(i[t[0]]).toFixed(1)}%"
+            title="${esc(i.name)} · ${t[1]}: ${i[t[0]]} tasks"></i><span>${i[t[0]].toLocaleString("en-US")}</span></div>`).join("")}</div></div>`).join("")
+        + `<p class="muted tfoot">${rows.length} of ${all.length} works in this stage give a task count; the rest are left out.</p>`;
+    };
     main.innerHTML = `<div class="wrap wide survey">
       <div class="pagehead"><h1>Humanoid benchmarks</h1><span class="count">${robot.length} on humanoid robots · ${items.length - robot.length} human-capture sets · ${esc(V.updated)}</span></div>
       <p class="sintro">${esc(V.scope)}</p>
@@ -651,11 +668,12 @@
         <div class="pline">${row(["high-data", "high-bench", "event"])}</div>
         <p class="pother">Also listed: ${esc(G.other.name)} (${count(i => i.group === "other")}). ${esc(G.other.note)}</p>
       </section>
-      <div class="sover">
-        <section class="sfind"><h2>Across the field</h2><ol>${V.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ol></section>
-        <section class="sheatw"><h2>Tasks, sim or real</h2>${heat}
-          <p class="muted">Listed items by the tasks they cover (one item can cover several). Click a cell to list them.</p></section>
-      </div>
+      <section class="stask"><h2>Tasks per work</h2>
+        <p class="muted">The tasks each work defines itself: in simulation, on a real robot, or done by people in a human-capture set. Log scale; the number is the count.</p>
+        <div class="sfrow">${tstages.map(g => chipBtn("tstage", g.id, g.name, items.filter(i => i.group === g.id && tcount(i)).length)).join("")}
+          <span class="tleg">${TS.map(t => `<span><i class="tb ${t[2]}"></i>${t[1]}</span>`).join("")}</span></div>
+        <div class="tchart" id="tchart">${tchart()}</div></section>
+      <section class="sfind"><h2>Across the field</h2><ol>${V.findings.map(f => `<li>${esc(f)}</li>`).join("")}</ol></section>
       <section class="sctl" id="sctl" aria-label="Filters">
         <input type="search" id="sq" placeholder="Search name, robot, org…" value="${esc(SV.q)}" aria-label="Search">
         <div class="sfrow">${chipBtn("group", "", "All stages", items.length)}${V.groups.map(g => chipBtn("group", g.id, g.name, count(i => i.group === g.id))).join("")}</div>
@@ -663,12 +681,11 @@
           <span class="sfsep"></span>${chipBtn("cov", "", "Any task")}${Object.keys(COV).map(c => chipBtn("cov", c, COV[c], count(i => (i.coverage || []).indexOf(c) >= 0))).join("")}</div>
         <div class="sfrow"><label class="sfchk"><input type="checkbox" id="sdata"${SV.data ? " checked" : ""}> With a dataset</label>
           <label class="sfchk"><input type="checkbox" id="srecent"${SV.recent ? " checked" : ""}> Jul–Dec 2026 only</label>
-          <label class="sfchk">Sort <select id="ssort">${[["date", "Newest"], ["hours", "Most hours"], ["episodes", "Most episodes"], ["tasks", "Most tasks"]].map(o => `<option value="${o[0]}"${SV.sort === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select></label>
+          <label class="sfchk">Sort <select id="ssort">${[["date", "Newest"], ["hours", "Most own data (h)"], ["episodes", "Most own episodes"], ["tasks", "Most tasks"]].map(o => `<option value="${o[0]}"${SV.sort === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select></label>
           <span class="muted" id="sn"></span></div>
       </section>
       <div class="stwrap"><table class="stab"><thead><tr><th>Name</th><th>Stage</th><th>Sim / real</th><th>Robot</th><th>Tasks</th><th>Data</th><th>Evaluation</th><th>Tasks covered</th><th>Open</th></tr></thead><tbody id="sbody"></tbody></table></div>
     </div>`;
-    const num = s => { const m = String(s || "").replace(/,/g, "").match(/\d+(\.\d+)?/); return m ? +m[0] : -1; };
     const open = i => [["code", i.code], ["data", i.data_release]].map(p => `<span class="sop ${p[1] === "yes" ? "y" : p[1] === "announced" ? "a" : "n"}">${p[0]}</span>`).join("")
       + (i.kit === "yes" ? `<span class="sop y">kit</span>` : "") + (i.license && i.license !== "n/r" ? `<div class="sl">${esc(i.license)}</div>` : "");
     const tr = i => `<tr>
@@ -677,8 +694,9 @@
       <td>${esc(GN[i.group] || "")}<div class="sm">${esc(i.type)}</div></td>
       <td>${i.sim_real ? `<span class="ssr ${i.sim_real === "sim" ? "s" : i.sim_real === "real" ? "r" : "b"}">${esc(i.sim_real)}</span>` : "&ndash;"}${i.simulator ? `<div class="sm">${esc(i.simulator)}</div>` : ""}</td>
       <td>${esc(i.robot)}${i.body ? `<div class="sm">${esc(i.body)}</div>` : ""}</td>
-      <td class="snum">${esc(i.tasks)}</td>
-      <td>${esc(i.data)}${i.collection ? `<div class="sm">${esc(i.collection)}</div>` : ""}${i.modalities ? `<div class="sm">${esc(i.modalities)}</div>` : ""}</td>
+      <td class="snum">${TS.filter(t => i[t[0]]).map(t => `<span class="tcn ${t[2]}">${t[1]} ${i[t[0]].toLocaleString("en-US")}</span>`).join("")}<div${tcount(i) ? ' class="sm"' : ""}>${esc(i.tasks)}</div></td>
+      <td>${i.own_h || i.own_ep ? `<div class="sown">Provides ${[i.own_h && fmtH(i.own_h), i.own_ep && `${i.own_ep.toLocaleString("en-US")} eps`].filter(Boolean).join(" · ")}</div>` : ""}${esc(i.data)}
+        ${i.reuse ? `<div class="sreu">Not counted: ${esc(i.reuse)}</div>` : ""}${i.collection ? `<div class="sm">${esc(i.collection)}</div>` : ""}${i.modalities ? `<div class="sm">${esc(i.modalities)}</div>` : ""}</td>
       <td>${esc(i.eval)}${i.headline ? `<div class="shl">${esc(i.headline)}</div>` : ""}${i.real_eval ? `<div class="sm">Real: ${esc(i.real_eval)}</div>` : ""}</td>
       <td>${(i.coverage || []).map(c => `<span class="scov">${esc(COV[c] || c)}</span>`).join("")}</td>
       <td>${open(i)}</td></tr>`;
@@ -687,7 +705,7 @@
       const hit = i => (!SV.group || i.group === SV.group) && (!SV.sr || i.sim_real === SV.sr) && (!SV.cov || (i.coverage || []).indexOf(SV.cov) >= 0)
         && (!SV.data || hasData(i)) && (!SV.recent || i.date >= "2026-07")
         && (!q || [i.name, i.org, i.robot, i.note, i.simulator, i.collection].join(" ").toLowerCase().indexOf(q) >= 0);
-      const key = { date: i => i.date, hours: i => (i.hours == null ? -1 : i.hours), episodes: i => (i.episodes == null ? -1 : i.episodes), tasks: i => num(i.tasks) }[SV.sort];
+      const key = { date: i => i.date, hours: i => i.own_h || -1, episodes: i => i.own_ep || -1, tasks: i => tcount(i) || -1 }[SV.sort];
       const rows = items.filter(hit).sort((a, b) => (key(a) < key(b) ? 1 : key(a) > key(b) ? -1 : 0));
       $("#sbody").innerHTML = rows.map(tr).join("") || `<tr><td colspan="9" class="muted">Nothing matches.</td></tr>`;
       $("#sn").textContent = `${rows.length} shown`;
@@ -696,8 +714,11 @@
     // the figure's buttons set the filters and jump to the table
     const show = f => { Object.assign(SV, { group: "", sr: "", cov: "" }, f); fill(); $("#sctl").scrollIntoView({ behavior: "smooth", block: "start" }); };
     $$(".plist").forEach(b => b.addEventListener("click", () => show({ group: b.dataset.g })));
-    $$(".hc").forEach(b => b.addEventListener("click", () => show({ cov: b.dataset.cov, sr: b.dataset.sr })));
-    $$(".sfb").forEach(b => b.addEventListener("click", () => { SV[b.dataset.k] = b.dataset.v; fill(); }));
+    $$(".sfb").forEach(b => b.addEventListener("click", () => {
+      SV[b.dataset.k] = b.dataset.v;
+      if (b.dataset.k === "tstage") $("#tchart").innerHTML = tchart();
+      fill();
+    }));
     $("#sq").addEventListener("input", e => { SV.q = e.target.value; fill(); });
     $("#sdata").addEventListener("change", e => { SV.data = e.target.checked; fill(); });
     $("#srecent").addEventListener("change", e => { SV.recent = e.target.checked; fill(); });
