@@ -238,18 +238,45 @@
   }
   const mountFlow = () => { const svg = $("#flowSvg"); if (svg) drawFlow(svg); };
 
+  // ---------- the rack switch (v145e): the scene pictures as the kit (Penn rack) or the IKEA furniture study ----------
+  const IKEA_NOTE = "IKEA study (v145b): kitchen and workshop cabinets (IKEA METOD: drawers, side doors, a glass-door dish "
+    + "cabinet and a lift-up flap) in place of the Penn rack, and a white SKÅDIS roof. Picture only: the jobs and their "
+    + "videos still use the Penn rack.";
+  let RACK = "penn";
+  try { if (localStorage.getItem("bbRack") === "ikea") RACK = "ikea"; } catch (e) { /* storage blocked: Penn */ }
+  const sceneOf = key => (key === "kit" ? { penn: D.kit, ikea: D.kit_ikea } : { penn: D.sides[key].image, ikea: D.sides[key].image_ikea });
+  const sceneImg = (key, alt) => { const s = sceneOf(key); return img((RACK === "ikea" && s.ikea) || s.penn, alt, ` data-scene="${key}"`); };
+  const rackSwitch = key => (sceneOf(key).ikea ? `<div class="rackbar"><div class="racksw" role="group" aria-label="Which rack the pictures show">`
+    + `<span>Rack</span><button type="button" data-rack="penn">Penn</button><button type="button" data-rack="ikea">IKEA study (v145b)</button></div>`
+    + `<p class="racknote">${esc(IKEA_NOTE)}</p></div>` : "");
+  function applyRack() {
+    $$("img[data-scene]", main).forEach(im => {
+      const s = sceneOf(im.dataset.scene), p = (RACK === "ikea" && s.ikea) || s.penn;
+      if (p && im.getAttribute("src") !== p.src) { im.src = p.src; im.width = p.w; im.height = p.h; }
+    });
+    $$(".racksw button", main).forEach(b => b.setAttribute("aria-pressed", b.dataset.rack === RACK ? "true" : "false"));
+    $$(".racknote", main).forEach(n => { n.hidden = RACK !== "ikea"; });
+  }
+  main.addEventListener("click", e => {
+    const b = e.target.closest(".racksw button");
+    if (!b || b.dataset.rack === RACK) return;
+    RACK = b.dataset.rack;
+    try { localStorage.setItem("bbRack", RACK); } catch (err) { /* not kept */ }
+    applyRack();
+  });
+
   // ---------- pages ----------
   const tiles = ids => `<div class="tiles">${ids.map(id => tile(JOB[id])).join("")}</div>`;
 
   function renderStory() {
     const sidePic = side => {
       const S = D.sides[side];
-      return `<a class="sidepic ${side}" href="#/${side}">${img(S.image, S.title)}<span class="cap"><b>${esc(S.title)}</b><span>${S.jobs.length} jobs</span></span></a>`;
+      return `<a class="sidepic ${side}" href="#/${side}">${sceneImg(side, S.title)}<span class="cap"><b>${esc(S.title)}</b><span>${S.jobs.length} jobs</span></span></a>`;
     };
     main.innerHTML = `<div class="wrap">
       <section class="hero">
         <div class="hero-t"><h1>One kit.<br>A house and a factory.</h1><p class="sub">${IDS.length} jobs on its two sides.</p></div>
-        ${D.kit ? `<figure class="kitpic">${img(D.kit, "The kit with the Cart and the Stool")}</figure>` : ""}
+        ${D.kit ? `<figure class="kitpic">${sceneImg("kit", "The kit with the Cart and the Stool")}${rackSwitch("kit")}</figure>` : ""}
       </section>
       <section class="sides2">${sidePic("house")}${sidePic("factory")}</section>
       <section class="sec"><h2>How the jobs connect</h2>${flowBlock()}</section>
@@ -265,7 +292,7 @@
     main.innerHTML = `<div class="wrap">
       <div class="pagehead ${side}"><h1>${esc(S.title)}</h1><span class="count">${S.jobs.length} jobs${nv ? ` &middot; ${nv} video${nv === 1 ? "" : "s"}` : ""}</span></div>
       <section class="ov ${side}" id="ov" data-side="${side}" aria-label="${esc(S.title)}: the jobs in story order"></section>
-      ${S.image ? `<figure class="scene">${img(S.image, S.title)}</figure>` : ""}
+      ${S.image ? `<figure class="scene">${sceneImg(side, S.title)}${rackSwitch(side)}</figure>` : ""}
       ${tiles(S.jobs)}
     </div>`;
     drawOverview();
@@ -717,6 +744,7 @@
     else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
+    applyRack();                                                       // v145e: the switch's state on the new page
     $$("nav.nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === nav));
     $$("#jobstrip .jp").forEach(a => a.classList.toggle("cur", page === "job" && a.textContent === arg));
     const at = page === "build" && parts[1] ? document.getElementById("b-" + parts[1]) : null;   // #/build/<design id>
