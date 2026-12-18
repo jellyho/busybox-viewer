@@ -301,7 +301,7 @@
   // ---------- the task overview: a side's jobs in story order, and what each leaves for a later one ----------
   // Cards run left to right in the day's order (overview.json). Above them, each job that leaves something for later
   // jobs gets one line that rises from its card, runs right and drops an arrow into each of those jobs, labelled with
-  // the object (flow.json). Lines sit on stacked levels so they never overlap; F7's checks run dashed underneath.
+  // the object (flow.json). Lines sit on stacked levels so they never overlap; the round's checks (F8 since v146a) run dashed underneath.
   function drawOverview() {
     const box = $("#ov"); if (!box) return;
     const side = box.dataset.side, order = D.sides[side].order, n = order.length;
