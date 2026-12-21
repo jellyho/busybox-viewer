@@ -566,7 +566,7 @@
       return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>
         <div class="prows">${shown.map(r => {
           const st = printState(r), qi = queue.indexOf(r);
-          return `<div class="prow ${st}">${pics(r)}<div class="pb">
+          return `<div class="prow ${st}" id="p-${esc(r.id)}">${pics(r)}<div class="pb">
             <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
             <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${pieces(r)}${file(r)}${how(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
@@ -596,6 +596,7 @@
       <td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td><td class="muted">${esc(x.note)}</td></tr>`).join("");
     main.innerHTML = `<div class="wrap prints">
       <div class="pagehead"><h1>Prints</h1><span class="count">${rows.length} printed parts in the kit · list of ${esc(P.updated)}</span></div>
+      ${ptabs("list")}
       <div class="pstats">
         <div><b>${done} / ${tot}</b><span>pieces printed</span><i class="pbar"><i style="width:${tot ? (done / tot * 100).toFixed(1) : 0}%"></i></i></div>
         <div class="now"><b>${hm(qMin)}</b><span>ready to print now, ${queue.length} lines, about ${qG >= 1000 ? (qG / 1000).toFixed(1) + " kg" : Math.round(qG) + " g"}</span></div>
@@ -615,6 +616,85 @@
     $$(".pf", main).forEach(b => b.addEventListener("click", () => {
       if (b.dataset.c) printColor = b.dataset.c; else printFilter = b.dataset.f;
       const y = window.scrollY; renderPrints(); window.scrollTo(0, y); }));
+  }
+
+  // ---------- the Prints page's Build order tab: prints, fit checks and assembly in one sequence (site_src/build_order.json)
+  // v146q. The assembly and check text is the Build page's (designs.json steps and checks), shown as it stands there.
+  const SUPN = { need: "need", check: "check", ordered: "ordered", have: "have" };
+  const ptabs = cur => `<div class="ptabs" role="tablist"><a href="#/prints" class="${cur === "list" ? "on" : ""}">All prints</a>${D.order ? `<a href="#/prints/order" class="${cur === "order" ? "on" : ""}">Build order</a>` : ""}</div>`;
+  function renderOrder(areaKey) {
+    const O = D.order;
+    if (!O) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no build order.</p></div>`; return; }
+    const keys = Object.keys(O.areas), area = keys.indexOf(areaKey) >= 0 ? areaKey : keys[0], A = O.areas[area];
+    const PR = {}, SU = {}, DS = {}, ST = {};
+    ((D.prints || {}).prints || []).forEach(r => { PR[r.id] = r; });
+    ((D.prints || {}).supplies || []).forEach(s => { if (s.id) SU[s.id] = s; });
+    ((D.build || {}).designs || []).forEach(d => { DS[d.id] = d; });
+    A.steps.forEach((s, i) => { ST[s.id] = Object.assign({ n: i + 1 }, s); });
+    const left = r => Math.max(0, r.qty - r.done);
+    const printed = ids => (ids || []).every(id => PR[id] && left(PR[id]) === 0);
+    const waitOn = s => (s.after || []).filter(c => ST[c] && !ST[c].passed);
+    const status = s => {
+      if (s.kind === "print") return printed(s.prints) ? "done" : waitOn(s).length ? "waiting" : "ready";
+      if (s.kind === "check") return s.passed ? "done" : !printed([s.print].filter(Boolean).concat(s.uses || [])) ? "needprint" : waitOn(s).length ? "waiting" : "ready";
+      return s.done ? "done" : waitOn(s).length ? "waiting" : !printed(s.uses) ? "needprint" : "ready";
+    };
+    const SL = { done: "Done", ready: "Can start", waiting: "Waiting", needprint: "Prints first" };
+    const ref = s => `<a class="oref" href="#/prints/order/${esc(area)}" data-to="o-${esc(s.id)}">${s.n}. ${esc(s.name)}</a>`;
+    const unlocks = id => A.steps.filter(x => (x.after || []).indexOf(id) >= 0).map(x => ST[x.id]);
+    const fromText = f => {
+      const d = DS[f.design]; if (!d) return "";
+      const k = f.step ? "step" : "check", t = (k === "step" ? d.steps : d.checks)[(f[k] || 0) - 1];
+      return t ? `<li>${esc(t)} <a class="osrc" href="#/build/${esc(d.id)}">${esc(d.name)}, ${k} ${f[k]}</a></li>` : "";
+    };
+    const need = n => {
+      if (typeof n !== "string") return `<li><span class="psup kit">kit</span>${esc(n.name)}${n.note ? ` <span class="muted">(${esc(n.note)})</span>` : ""}</li>`;
+      const s = SU[n]; if (!s) return "";
+      return `<li><span class="psup ${esc(s.state)}">${esc(SUPN[s.state] || s.state)}</span>${esc(s.name)}${s.qty ? ` <span class="muted">· ${esc(s.qty)}</span>` : ""}</li>`;
+    };
+    const prow = id => { const r = PR[id]; if (!r) return "";
+      return `<li><a href="#/prints/${esc(id)}" class="oprint">${swatch(pcols(r))}${esc(r.name)}</a>
+        <span class="muted">${esc([`× ${r.qty}`, r.g != null ? `${r.g} g` : "", r.min != null ? hm(r.min) : ""].filter(Boolean).join(" · "))} each</span>
+        <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span></li>`; };
+    const pics = s => (s.pics || []).map(p => { const d = DS[p.design], q = d && d.pics[p.pic]; return q ? `<a class="opic" href="${q.src}" target="_blank" rel="noopener" title="${esc(q.cap)}"><img src="${q.src}" alt="${esc(q.cap)}" loading="lazy"></a>` : ""; }).join("");
+    const step = s0 => {
+      const s = ST[s0.id], st = status(s), w = waitOn(s), un = s.kind === "check" ? unlocks(s.id) : [];
+      const from = (s.from || []).map(fromText).join("");
+      const kindL = { print: "Print", check: "Check", assemble: "Assemble" }[s.kind];
+      return `<li class="ostep ${s.kind} ${st}" id="o-${esc(s.id)}"><span class="onum">${s.n}</span><div class="ob">
+        <div class="ohead"><span class="okind ${s.kind}">${kindL}</span><b>${esc(s.name)}</b><span class="ost ${st}">${SL[st]}</span></div>
+        ${w.length && st !== "done" ? `<div class="owait">Waiting on ${w.map(c => ref(ST[c])).join(", ")}</div>` : ""}
+        ${s.kind === "print" ? `<ul class="oprints">${s.prints.map(prow).join("")}</ul>${s.plate ? `<div class="oplate"><code class="pfile">${esc(s.plate)}</code></div>` : ""}${s.note ? `<div class="pnote">${esc(s.note)}</div>` : ""}` : ""}
+        ${s.kind !== "print" && (s.uses || s.print) ? `<div class="ouses">Uses ${[s.print].filter(Boolean).concat(s.uses || []).filter((x, i, a) => a.indexOf(x) === i).map(id => PR[id] ? `<a href="#/prints/${esc(id)}" class="${left(PR[id]) ? "" : "ok"}">${swatch(pcols(PR[id]))}${esc(id)}</a>` : "").join(" ")}</div>` : ""}
+        ${s.doc ? `<div class="odoc">${s.kind === "check" ? "<b>Pass:</b> " : ""}${esc(s.doc.text)} <span class="osrc">${esc(s.doc.src)}</span></div>` : ""}
+        ${from ? `<${s.kind === "check" ? "ul" : "ol"} class="ofrom">${from}</${s.kind === "check" ? "ul" : "ol"}>` : ""}
+        ${s.gap ? `<div class="ogap">${esc(s.gap)}</div>` : ""}
+        ${(s.needs || []).length ? `<div class="oneeds"><span>Needs</span><ul>${s.needs.map(need).join("")}</ul></div>` : ""}
+        ${un.length ? `<div class="ounl">Unlocks ${un.map(ref).join(", ")}</div>` : ""}
+        ${pics(s) ? `<div class="opics">${pics(s)}</div>` : ""}</div></li>`;
+    };
+    // what is left to print in this area: grams and hours by colour (a print of several colours counts as mixed)
+    const ids = [];
+    A.steps.forEach(s => (s.prints || []).forEach(id => { if (ids.indexOf(id) < 0 && PR[id]) ids.push(id); }));
+    const bucket = {};
+    ids.forEach(id => { const r = PR[id], k = pkind(r) === "multi" ? "mixed" : pkind(r), b = bucket[k] || (bucket[k] = { g: 0, min: 0, n: 0, cols: [] });
+      b.g += (r.g || 0) * left(r); b.min += (r.min || 0) * left(r); if (left(r)) b.n++; pcols(r).forEach(c => { if (b.cols.indexOf(c) < 0) b.cols.push(c); }); });
+    const kg = g => (g >= 1000 ? (g / 1000).toFixed(2) + " kg" : Math.round(g) + " g");
+    const tg = Object.values(bucket).reduce((s, b) => s + b.g, 0), tm = Object.values(bucket).reduce((s, b) => s + b.min, 0);
+    const order = ["black", "white", "red", "green", "blue", "mixed", "any"];
+    const split = order.filter(k => bucket[k] && bucket[k].g > 0).map(k => `<span>${swatch(k === "mixed" ? bucket[k].cols : [k])}${k === "mixed" ? "mixed" : PCOLN[k].toLowerCase()} <b>${kg(bucket[k].g)}</b> · ${hm(bucket[k].min)}</span>`).join("");
+    const nChk = A.steps.filter(s => s.kind === "check"), nPass = nChk.filter(s => s.passed).length;
+    const tabs = keys.length > 1 ? `<div class="pfilters">${keys.map(k => `<a class="pf${k === area ? " on" : ""}" href="#/prints/order/${esc(k)}">${esc(O.areas[k].title)}</a>`).join("")}</div>` : "";
+    main.innerHTML = `<div class="wrap prints order">
+      <div class="pagehead"><h1>Prints</h1><span class="count">Build order · ${esc(A.title)} · list of ${esc(O.updated)}</span></div>
+      ${ptabs("order")}${tabs}
+      <p class="ointro">${esc(A.intro || "")}</p>
+      <div class="osum"><div><b>${kg(tg)}</b> · <b>${hm(tm)}</b> left to print in ${ids.filter(id => left(PR[id])).length} lines</div><div class="osplit">${split}</div>
+        <div class="muted">${A.steps.length} steps · ${nPass} / ${nChk.length} checks passed · times and grams per the Prints page (sculta-print or slicer)</div></div>
+      <ol class="osteps">${A.steps.map(step).join("")}</ol>
+      <p class="muted pfoot">Sources: ${(A.sources || []).map(esc).join(" · ")}. The steps marked "to be written" are where the sources say nothing yet. Progress comes from viewer/site_src/prints.json (done) and build_order.json (passed, done) at the next site build.</p>
+    </div>`;
+    $$(".oref", main).forEach(a => a.addEventListener("click", e => { const t = document.getElementById(a.dataset.to); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: "smooth", block: "start" }); } }));
   }
 
   // ---------- build page: how each part that had no print file is made (site_src/designs.json) ----------
@@ -639,12 +719,14 @@
         <td class="muted">${esc(x.note || "")}</td></tr>`));
       const pics = (d.pics || []).map(p => `<figure><a href="${p.src}" target="_blank" rel="noopener"><img src="${p.src}" width="${p.w}" height="${p.h}"
         alt="${esc(d.name + ": " + p.cap)}" loading="lazy"></a><figcaption>${esc(p.cap)}</figcaption></figure>`).join("");
-      const rows = (d.rows || []).filter(r => PR[r]).map(r => `<a class="brow" href="#/prints" title="${esc(PR[r].name)}">${esc(r)}</a>`).join("");
+      const rows = (d.rows || []).filter(r => PR[r]).map(r => `<a class="brow" href="#/prints/${esc(r)}" title="${esc(PR[r].name)}">${esc(r)}</a>`).join("");
+      const ord = Object.keys((D.order || {}).areas || {}).filter(k => D.order.areas[k].steps.some(x => (x.from || []).concat(x.pics || []).some(f => f.design === d.id)));
       const srcs = (d.sources || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.what)}</a>`).join(" · ");
       return `<section class="sec bd" id="b-${esc(d.id)}">
         <div class="bhead"><h2>${esc(d.name)}</h2><span class="bmeta">${d.where ? esc(d.where) : ""}
           ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}</span></div>
         <p class="bsum">${esc(d.summary)}</p>
+        ${ord.length ? `<p class="bord">${ord.map(k => `<a href="#/prints/order/${esc(k)}">Build order: ${esc(D.order.areas[k].title)}, with its prints and fit checks &rarr;</a>`).join(" ")}</p>` : ""}
         ${pics ? `<div class="bpics">${pics}</div>` : ""}
         ${reads ? `<h3>How it reads</h3>${reads}` : ""}
         ${verify ? `<h3>Checked in Sculta</h3>${verify}` : ""}
@@ -666,7 +748,7 @@
     main.innerHTML = `<div class="wrap build">
       <div class="pagehead"><h1>Build</h1><span class="count">${B.designs.length} designs · ${esc(B.updated)}</span></div>
       <p class="bintro">How each part that had no print file is made: the printed parts (modelled in Sculta), the parts bought for them, the steps and the checks.
-        Print counts are on the <a href="#/prints">Prints</a> page.</p>
+        Print counts are on the <a href="#/prints">Prints</a> page${D.order ? `; the <a href="#/prints/order">Build order</a> puts the Twister Drive's prints, fit checks and these steps in one sequence` : ""}.</p>
       <nav class="btoc" aria-label="Designs">${toc}</nav>
       ${body}
     </div>`;
@@ -780,6 +862,7 @@
     if (page === "job" && JOB[arg]) { renderJob(JOB[arg]); nav = ""; document.title = `${arg} ${JOB[arg].name} · BusyBox`; }
     else if (page === "house" || page === "factory") { renderSide(page); document.title = `${D.sides[page].title} · BusyBox`; }
     else if (page === "connections") { renderConnections(); document.title = "Connections · BusyBox"; }
+    else if (page === "prints" && parts[1] === "order") { renderOrder(parts[2] || ""); document.title = "Build order · BusyBox"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
     else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
@@ -787,7 +870,8 @@
     applyRack();                                                       // v145e: the switch's state on the new page
     $$("nav.nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === nav));
     $$("#jobstrip .jp").forEach(a => a.classList.toggle("cur", page === "job" && a.textContent === arg));
-    const at = page === "build" && parts[1] ? document.getElementById("b-" + parts[1]) : null;   // #/build/<design id>
+    const at = page === "build" && parts[1] ? document.getElementById("b-" + parts[1])      // #/build/<design id>
+      : page === "prints" && parts[1] && parts[1] !== "order" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
     if (at) at.scrollIntoView(); else window.scrollTo(0, 0);
   }
   const setHdr = () => document.documentElement.style.setProperty("--hdr", $("#top").offsetHeight + "px");
