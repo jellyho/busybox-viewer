@@ -746,7 +746,8 @@
       });
       const nHi = pl.obj.filter(o => hi.has(o[0])).length;
       leg.innerHTML = `<b>Plate ${pl.n}</b> <span class="muted">${esc(pl.name)}</span> · ${pl.obj.length} objects · ${Object.keys(used).map(k => `${swatch([k])}${esc(k)}`).join(" ")}
-        ${r ? ` · <span class="mfhi">${nHi ? `${nHi} highlighted: ${esc(r.name)}` : `none of ${esc(r.name)} on this plate`}</span>` : ""}
+        ${r ? ` · <span class="mfhi">${ref && ref.nohi ? `${esc(r.name)}: its files could not be matched to this project's objects with confidence, so the whole plate is shown without a highlight`
+          : nHi ? `${nHi} highlighted: ${esc(r.name)}` : `none of ${esc(r.name)} on this plate`}</span>` : ""}
         <span class="muted mfhint">drag to turn · scroll or pinch to zoom${P.plates.length > 1 ? " · ← → plates" : ""}</span>`;
     }
     try { await show(plateN || (ref && ref.plates[0]) || P.plates[0].n); }
