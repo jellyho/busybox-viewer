@@ -723,3 +723,4 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .jolh a b { color: var(--ink); }
 .jio { margin: 14px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
 @media (max-width: 640px) { .io { grid-template-columns: minmax(0, 1fr); } }
+.klim { margin: 0; font-size: 13.5px; color: var(--muted); background: var(--panel); border: 1px solid var(--line); border-left: 4px solid #8b95a1; border-radius: 9px; padding: 7px 12px; }

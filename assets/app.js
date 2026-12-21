@@ -543,6 +543,7 @@
         <nav class="nav2"><a class="btn" href="#/job/${prev}" title="${esc(JOB[prev].name)}">&larr; ${prev}</a><a class="btn" href="#/${j.side}">${j.side === "house" ? "House" : "Factory"}</a><a class="btn" href="#/job/${next}" title="${esc(JOB[next].name)}">${next} &rarr;</a></nav></div>
       ${j.goal ? `<p class="goal">&ldquo;${esc(j.goal)}&rdquo;</p>` : ""}
       <div class="vgrid">${mediaHtml(j)}</div>
+      ${(D.limits || {})[j.id] && j.video ? `<p class="klim"><b>Known limits:</b> ${esc(D.limits[j.id])}</p>` : ""}
       ${extras(j)}
       ${j.connects ? `<div class="jio">${ioLists(j)}${j.length ? `<p class="muted">Length: ${esc(j.length)}</p>` : ""}</div>` : linksRow(j)}
       ${details(j)}
