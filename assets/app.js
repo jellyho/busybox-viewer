@@ -34,14 +34,17 @@
   // a job tile: picture, id and name
   function tile(j) {
     const p = picOf(j);
-    return `<a class="tile ${j.side}" href="#/job/${j.id}"><span class="pic">${p ? `<img src="${p.src}" alt="" loading="lazy">` : ""}${j.video ? `<span class="dur">&#9654; ${fmt(j.video.dur)}</span>` : ""}</span>
+    return `<a class="tile ${j.side}" href="#/job/${j.id}"><span class="pic">${p ? `<img src="${p.src}" alt="" loading="lazy">` : ""}${j.video ? `<span class="dur">&#9654; ${fmt(j.video.dur)}</span>` : j.coming ? `<span class="dur coming">video coming</span>` : ""}</span>
       <span class="nm">${pill(j.id, { span: true })}<span>${esc(j.name)}</span></span></a>`;
   }
 
+  const FF = FIDS.some(id => JOB[id].connects);
+  const houseOnly = f => (FF ? Object.assign({}, f, { jobs: (f.jobs || []).filter(j => j.id[0] === "H"), edges: (f.edges || []).filter(e => e.from[0] === "H" && e.to[0] === "H"),
+    trunks: (f.trunks || []).filter(t => t.from[0] === "H"), checks: null, hub: null, stack: null, _house_bottom: f.stack ? f.stack.house_bottom : f.panels.bottom }) : f);
   // ---------- links between jobs (flow.json) ----------
   const LINKS = [];
-  (D.flow.trunks || []).forEach(t => t.to.forEach(d => LINKS.push({ a: t.from, b: d.id, label: (d.label || []).join(" "), two: false })));
-  (D.flow.edges || []).forEach(e => LINKS.push({ a: e.from, b: e.to, label: (e.label || []).join(" "), two: !!e.two_way }));
+  (houseOnly(D.flow).trunks || []).forEach(t => t.to.forEach(d => LINKS.push({ a: t.from, b: d.id, label: (d.label || []).join(" "), two: false })));
+  (houseOnly(D.flow).edges || []).forEach(e => LINKS.push({ a: e.from, b: e.to, label: (e.label || []).join(" "), two: !!e.two_way }));
   function linksOf(id) {
     const gets = [], leaves = [];
     LINKS.forEach(l => {
@@ -50,21 +53,23 @@
       if (l.a === id) leaves.push({ other: l.b, label: l.label });
       else if (l.two && l.b === id) leaves.push({ other: l.a, label: l.label });
     });
-    const C = D.flow.checks || null;
+    const C = houseOnly(D.flow).checks || null;
     return { gets, leaves, checkedBy: C && C.to.indexOf(id) >= 0 ? C.from : null, checks: C && C.from === id ? C.to : null };
   }
 
   // ---------- the flow figure ----------
   function flowBlock() {
     const chips = D.flow_chips.map(c => `<b class="fchip" style="background:${c.color}">${esc(c.label)}</b>`).join("");
-    const C = D.flow.checks;
+    const C = houseOnly(D.flow).checks;
     return `<div class="flowwrap"><svg class="flow" id="flowSvg" role="img" aria-label="How the jobs connect"></svg></div>
       <div class="legend"><span><i class="lg-arrow"></i>object passed on</span>${C ? `<span><i class="lg-check"></i>checked by ${esc(C.from)}</span>` : ""}
-        <span>${chips} shared</span><span><i class="lg-vid"></i>video</span></div>`;
+        <span>${chips} shared</span><span><i class="lg-vid"></i>video</span></div>${FF ? ffBlock() : ""}`;
   }
   // Drawn from the flow layout (rows, columns, trunks, edges, checks, hub), the same way as the print figure.
+  // v147: the factory jobs carry their own connects (catalog.json); then this figure is the house only and the factory
+  // gets its own diagram drawn from the connects (drawFF), since the hand layout of flow.json predates the 14 jobs
   function drawFlow(svg) {
-    const S = D.flow, NS = "http://www.w3.org/2000/svg", K = 1.12;   // K: text a little larger than the print figure
+    const S = houseOnly(D.flow), NS = "http://www.w3.org/2000/svg", K = 1.12;   // K: text a little larger than the print figure
     const H = { bg: "#f4eee4", box: "#fdfaf4", edge: "#a9794e", id: "#8a5a34", txt: "#3d3128", arrow: "#a9794e", lab: "#74563b" };
     const F = { bg: "#eceef1", box: "#2e3136", stripe: "#f2c200", id: "#f5c518", txt: "#f1f2f3", arrow: "#2e3136", lab: "#2e3136", dot: "#c99700" };
     const P = S.panels, R = S.rows, BH = R.box_h, row = i => R.y0 + (i - 1) * R.step;
@@ -72,9 +77,9 @@
     // stack: the factory panel under the house panel, as wide as it, its content centred (dx, dy move the factory)
     const ST = S.stack ? Object.assign({}, S.stack) : null;
     if (ST) { ST.dx = P.house[0] - P.factory[0] + ((P.house[1] - P.house[0]) - (P.factory[1] - P.factory[0])) / 2; ST.dy = ST.house_bottom + ST.gap - P.top; }
-    const hb = ST ? ST.house_bottom : P.bottom, fb = ST ? ST.factory_bottom : P.bottom;
+    const hb = ST ? ST.house_bottom : S._house_bottom || P.bottom, fb = ST ? ST.factory_bottom : P.bottom;
     const fx = ST ? [P.house[0] - ST.dx, P.house[1] - ST.dx] : P.factory;
-    const vx0 = P.house[0] - 6, vx1 = (ST ? P.house[1] : P.factory[1]) + 6, vy1 = ST ? fb + ST.dy : P.bottom;
+    const vx0 = P.house[0] - 6, vx1 = (ST || FF ? P.house[1] : P.factory[1]) + 6, vy1 = ST ? fb + ST.dy : FF ? hb + 6 : P.bottom;
     svg.setAttribute("viewBox", `${vx0} ${P.top - 6} ${vx1 - vx0} ${vy1 - P.top + 12}`);
     svg.innerHTML = "";
     const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach(k => e.setAttribute(k, at[k])); (parent || svg).appendChild(e); return e; };
@@ -85,9 +90,9 @@
     const halo = { stroke: "#ffffff", "stroke-width": 5, "paint-order": "stroke", "stroke-linejoin": "round" };
     const side = { H: el("g", {}), F: el("g", ST ? { transform: `translate(${ST.dx},${ST.dy})` } : {}) };
     el("rect", { x: P.house[0], y: P.top, width: P.house[1] - P.house[0], height: hb - P.top, rx: 22, fill: H.bg }, side.H);
-    el("rect", { x: fx[0], y: P.top, width: fx[1] - fx[0], height: fb - P.top, rx: 22, fill: F.bg }, side.F);
+    if (!FF) el("rect", { x: fx[0], y: P.top, width: fx[1] - fx[0], height: fb - P.top, rx: 22, fill: F.bg }, side.F);
     txt(P.house[0] + 24, P.top + 40, "House", 32, H.id, { "font-weight": 700 }, side.H);
-    txt(fx[0] + 24, P.top + 40, "Factory", 32, F.box, { "font-weight": 700 }, side.F);
+    if (!FF) txt(fx[0] + 24, P.top + 40, "Factory", 32, F.box, { "font-weight": 700 }, side.F);
     // per side: edges under labels under job boxes
     const layer = {}; ["H", "F"].forEach(k => { layer[k] = { edge: el("g", {}, side[k]), lab: el("g", {}, side[k]), job: el("g", {}, side[k]) }; });
     const lay = id => layer[id[0] === "H" ? "H" : "F"];
@@ -236,7 +241,78 @@
       g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(); } });
     });
   }
-  const mountFlow = () => { const svg = $("#flowSvg"); if (svg) drawFlow(svg); };
+  const mountFlow = () => { const svg = $("#flowSvg"); if (svg) drawFlow(svg); $$(".ffsvg").forEach(drawFF); };
+  // ---------- v147: the factory's job order and what each job takes and leaves (catalog.json connects) ----------
+  const fids = t => (String(t || "").match(/\bF\d+\b/g) || []).filter(id => JOB[id]);
+  const linkF = t => esc(t).replace(/\bF\d+\b/g, m => (JOB[m] ? `<a class="fref" href="#/job/${m}" title="${esc(JOB[m].name)}">${m}</a>` : m));
+  const STATE = /count|Selector|board in|Stool|setting|record/i;           // dashed: a state or a record, not material
+  function ffEdges() {                    // from the outputs only: an input may name the jobs that used a thing up (a loop)
+    const E = [], seen = {};
+    FIDS.forEach(a => ((JOB[a].connects || {}).outputs || []).forEach(o => fids(o.to).forEach(b => {
+      if (b === a || seen[a + ">" + b]) return; seen[a + ">" + b] = 1; E.push({ a, b, what: o.what, dash: STATE.test(o.what) }); })));
+    return E;
+  }
+  function ffBlock() {
+    return `<div class="ffwrap"><div class="ffhead"><b>Factory</b><span>Left to right in the order their inputs need them; within a column, in shift order. Click a job to see what it takes and leaves.</span></div>
+      <div class="ffscroll"><svg class="ffsvg" role="img" aria-label="Factory flow: which job leaves what for which"></svg></div>
+      <div class="ffinfo" aria-live="polite"></div>
+      <div class="fflegend"><span><i class="lg-arrow"></i>material passed on</span><span><i class="lg-dash"></i>a state or record (a count, a selector, the board in the slot, the Stool)</span><span>&#9654; has a video</span></div></div>`;
+  }
+  function drawFF(svg) {
+    const NS = "http://www.w3.org/2000/svg", E = ffEdges(), rank = {};
+    FIDS.forEach(id => { rank[id] = 0; });
+    for (let k = 0; k < FIDS.length; k++) E.forEach(e => { if (rank[e.b] < rank[e.a] + 1) rank[e.b] = Math.min(FIDS.length, rank[e.a] + 1); });
+    const nc = Math.max.apply(null, FIDS.map(id => rank[id])) + 1, cols = [];
+    for (let c = 0; c < nc; c++) cols.push(FIDS.filter(id => rank[id] === c));
+    const BW = 178, BH = 62, GX = 92, GY = 16, PAD = 14, nr = Math.max.apply(null, cols.map(c => c.length));
+    const W = PAD * 2 + nc * BW + (nc - 1) * GX, Hh = PAD * 2 + nr * BH + (nr - 1) * GY, pos = {};
+    cols.forEach((c, ci) => { const off = (Hh - PAD * 2 - (c.length * BH + (c.length - 1) * GY)) / 2;
+      c.forEach((id, ri) => { pos[id] = { x: PAD + ci * (BW + GX), y: PAD + off + ri * (BH + GY) }; }); });
+    svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`); svg.style.minWidth = Math.min(W, 900) + "px"; svg.innerHTML = "";
+    const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach(k => e.setAttribute(k, at[k])); (parent || svg).appendChild(e); return e; };
+    const defs = el("defs", {}), mk = el("marker", { id: "ffm", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: "#4a4f57" }, mk);
+    const eg = el("g", {}), ng = el("g", {});
+    // a box's in and out ports spread over its height, in the order of the other ends
+    const outs = {}, ins = {};
+    E.forEach(e => { (outs[e.a] = outs[e.a] || []).push(e); (ins[e.b] = ins[e.b] || []).push(e); });
+    Object.keys(outs).forEach(id => outs[id].sort((p, q) => pos[p.b].y - pos[q.b].y));
+    Object.keys(ins).forEach(id => ins[id].sort((p, q) => pos[p.a].y - pos[q.a].y));
+    const port = (list, e, id) => { const i = list.indexOf(e), n = list.length; return pos[id].y + BH * (i + 1) / (n + 1); };
+    E.forEach(e => {
+      const a = pos[e.a], b = pos[e.b], x0 = a.x + BW, y0 = port(outs[e.a], e, e.a), x1 = b.x - 2, y1 = port(ins[e.b], e, e.b), dx = Math.max(40, (x1 - x0) * 0.45);
+      const g = el("g", { class: "ffe" + (e.dash ? " dash" : ""), "data-a": e.a, "data-b": e.b }, eg);
+      el("path", { d: `M${x0},${y0} C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`, fill: "none", "marker-end": "url(#ffm)" }, g);
+      el("title", {}, g).textContent = `${e.a} → ${e.b}: ${e.what}`;
+    });
+    FIDS.forEach(id => {
+      const p = pos[id], j = JOB[id], g = el("g", { class: "ffn", "data-id": id, tabindex: 0, role: "button" }, ng);
+      el("rect", { x: p.x, y: p.y, width: BW, height: BH, rx: 9 }, g);
+      el("rect", { x: p.x, y: p.y, width: 5, height: BH, class: "ffstripe" }, g);
+      const t = el("text", { x: p.x + 14, y: p.y + 22, class: "ffid" }, g); t.textContent = id + (j.video ? "  ▶" : "");
+      const lines = [""];
+      j.name.split(" ").forEach(w => { const l = lines[lines.length - 1]; if ((l + " " + w).trim().length > 21 && l) lines.push(w); else lines[lines.length - 1] = (l + " " + w).trim(); });
+      lines.slice(0, 2).forEach((l, k) => { const tt = el("text", { x: p.x + 14, y: p.y + 39 + k * 15, class: "ffnm" }, g); tt.textContent = l; });
+      el("title", {}, g).textContent = id + " " + j.name;
+    });
+    const info = svg.closest(".ffwrap").querySelector(".ffinfo");
+    const pick = id => {
+      $$(".ffe", svg).forEach(g => { const on = id && (g.dataset.a === id || g.dataset.b === id); g.classList.toggle("on", !!on); g.classList.toggle("off", !!id && !on); });
+      $$(".ffn", svg).forEach(g => g.classList.toggle("on", g.dataset.id === id));
+      info.innerHTML = id ? `<div class="ffi"><div class="ffih">${pill(id)} <b>${esc(JOB[id].name)}</b> ${vidState(JOB[id])} <a href="#/job/${id}">open the job &rarr;</a></div>${ioLists(JOB[id])}</div>` : "";
+    };
+    $$(".ffn", svg).forEach(g => { g.addEventListener("click", () => pick(g.classList.contains("on") ? null : g.dataset.id));
+      g.addEventListener("keydown", ev => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); pick(g.dataset.id); } }); });
+  }
+  const ioLists = j => { const C = j.connects || {};
+    const li = (xs, k) => (xs || []).map(x => `<li>${esc(x.what)} <span class="muted">${k === "from" ? "from" : "to"}</span> ${linkF(x[k])}</li>`).join("");
+    return `<div class="io"><div><h4>Takes</h4><ul>${li(C.inputs, "from") || "<li class='muted'>nothing</li>"}</ul></div><div><h4>Leaves</h4><ul>${li(C.outputs, "to") || "<li class='muted'>nothing</li>"}</ul></div></div>`; };
+  const vidState = j => (j.video ? `<span class="vst on">&#9654; video ${fmt(j.video.dur)}</span>` : j.coming ? `<span class="vst coming">video coming</span>` : `<span class="vst">no video</span>`);
+  function jobOrder() {
+    if (!FF) return "";
+    return `<section class="sec jorder"><h2>The shift, job by job</h2><p class="muted">F1 to F14 in shift order: what each job takes and what it leaves for the next. Lengths are estimates until a job's video is made.</p>
+      <ol class="jol">${FIDS.map(id => { const j = JOB[id]; return `<li><div class="jolh">${pill(id)}<a href="#/job/${id}"><b>${esc(j.name)}</b></a>${vidState(j)}${j.length ? `<span class="muted">${esc(j.length)}</span>` : ""}</div>${ioLists(j)}</li>`; }).join("")}</ol></section>`;
+  }
 
   // ---------- the rack switch (v145e): the scene pictures as the kit (Penn rack) or the IKEA furniture study ----------
   const IKEA_NOTE = "IKEA study (v145b): kitchen and workshop cabinets (IKEA METOD: drawers, side doors, a glass-door dish "
@@ -294,8 +370,9 @@
       <section class="ov ${side}" id="ov" data-side="${side}" aria-label="${esc(S.title)}: the jobs in story order"></section>
       ${S.image ? `<figure class="scene">${sceneImg(side, S.title)}${rackSwitch(side)}</figure>` : ""}
       ${tiles(S.jobs)}
+      ${side === "factory" && FF ? `<section class="sec"><h2>How the factory jobs connect</h2>${ffBlock()}</section>${jobOrder()}` : ""}
     </div>`;
-    drawOverview();
+    drawOverview(); mountFlow();
   }
 
   // ---------- the task overview: a side's jobs in story order, and what each leaves for a later one ----------
@@ -446,7 +523,7 @@
   function mediaHtml(j) {
     const v = j.video;
     if (!v) {
-      return `<div class="vcol"><div class="still">${j.still ? img(j.still, j.id + " " + j.name) : ""}<span class="tag">No video yet</span></div></div>
+      return `<div class="vcol"><div class="still">${j.still ? img(j.still, j.id + " " + j.name) : ""}<span class="tag">${j.coming ? "Video coming" : "No video yet"}</span></div></div>
         <div class="lcol"><ol class="list steps">${j.short.map((s, k) => `<li><span class="n">${k + 1}</span><span class="t">${esc(s)}</span></li>`).join("")}</ol></div>`;
     }
     const C = v.chapters;
@@ -467,7 +544,7 @@
       ${j.goal ? `<p class="goal">&ldquo;${esc(j.goal)}&rdquo;</p>` : ""}
       <div class="vgrid">${mediaHtml(j)}</div>
       ${extras(j)}
-      ${linksRow(j)}
+      ${j.connects ? `<div class="jio">${ioLists(j)}${j.length ? `<p class="muted">Length: ${esc(j.length)}</p>` : ""}</div>` : linksRow(j)}
       ${details(j)}
     </div>`;
     if (j.video) wireVideo(j);
@@ -555,7 +632,7 @@
     const qHtml = qShown.map(r => `<li class="pq ${printState(r)}"><span class="pn">${queue.indexOf(r) + 1}</span>${pics(r)}
       <div class="pb"><div class="pname">${esc(r.name)}</div>
         <div class="pfacts">${colTag(r)} &middot; ${esc(left(r) + " to print")}${r.min != null ? " &middot; " + esc(hm(r.min * left(r))) : ""} &middot; ${esc(r.mat)}${jobs(r)}</div>
-        ${pieces(r)}${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}${mfLinks(r)}</div>
+        ${holdTag(r)}${pieces(r)}${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}${mfLinks(r)}</div>
       <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></li>`).join("");
     const keepS = r => printFilter === "all" || (printFilter === "now" ? queue.indexOf(r) >= 0 : printState(r) === printFilter);
     const keep = r => keepS(r) && keepC(r);
@@ -563,12 +640,13 @@
       const all = rows.filter(r => r.area === a[0]), shown = all.filter(keep);
       if (!shown.length) return "";
       const q = all.reduce((s, r) => s + r.qty, 0), d = all.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
-      return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>
-        <div class="prows">${shown.map(r => {
+      const rk = r => ({ final: 0, printed: 1, pending: 3 }[(tierOf(r) || {}).t] ?? 2);
+      return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>${splitBox(a[0])}
+        <div class="prows">${shown.slice().sort((x, y) => rk(x) - rk(y)).map(r => {
           const st = printState(r), qi = queue.indexOf(r);
           return `<div class="prow ${st}" id="p-${esc(r.id)}">${pics(r)}<div class="pb">
             <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
-            <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${pieces(r)}${file(r)}${mfLinks(r)}${how(r)}
+            <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${holdTag(r)}${pieces(r)}${file(r)}${mfLinks(r)}${how(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
             ${r.note ? `<div class="pnote">${esc(r.note)}</div>` : ""}</div>
             <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></div>`; }).join("")}</div></section>`;
@@ -631,9 +709,22 @@
     const xs = (r.mf || []).filter(x => M[x.p]);
     if (!xs.length) return "";
     return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
+      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">pending redesign: not ready</span></span>`;
       const old = mfOld(P, x.plates);
       return `<span class="mfitem${old ? " old" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
         ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}</span>`; }).join("")}</div>`;
+  }
+  // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
+  // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
+  const TIERL = { final: "final, printed", printed: "printed, may change", pending: "pending redesign" };
+  const tierOf = r => (D.tiers || {})[r.id] || null;
+  const tierB = t => `<span class="tier ${esc(t)}">${esc(TIERL[t] || t)}</span>`;
+  const holdTag = r => { const t = tierOf(r); return t ? `<div class="phold">${tierB(t.t)} ${esc(t.note || "")}</div>` : ""; };
+  const withheld = (r, name) => { const t = tierOf(r); return !!t && t.t === "pending" && (t.keep || []).indexOf(name) < 0; };
+  function splitBox(area) {
+    const X = (D.split || {})[area]; if (!X) return "";
+    return `<div class="split"><p><b>${esc(X.date)}.</b> ${esc(X.note)}</p><div class="splitg">${X.groups.map(g => { const P = g.file ? (D.mf || {})[g.file] : null;
+      return `<div class="sg ${esc(g.t)}"><div class="sgh">${tierB(g.t)}<b>${esc(g.label)}</b></div>${g.file ? `<code class="pfile">${esc(g.file)}</code>` : ""}<p>${esc(g.text)}</p>${P && g.t !== "pending" ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a>` : ""}</div>`; }).join("")}</div></div>`;
   }
   // v146t: a project's superseded plates (site_src/mf_notes.json): the note, when the plates shown include one
   const mfOld = (P, plates) => (P.superseded && (plates || []).some(n => P.superseded.plates.indexOf(n) >= 0) ? P.superseded.note : "");
@@ -761,7 +852,7 @@
   // ---------- the Prints page's Build order tab: prints, fit checks and assembly in one sequence (site_src/build_order.json)
   // v146q. The assembly and check text is the Build page's (designs.json steps and checks), shown as it stands there.
   const SUPN = { need: "need", check: "check", ordered: "ordered", have: "have" };
-  const ptabs = cur => `<div class="ptabs" role="tablist"><a href="#/prints" class="${cur === "list" ? "on" : ""}">All prints</a>${D.order ? `<a href="#/prints/order" class="${cur === "order" ? "on" : ""}">Build order</a>` : ""}${D.instr && Object.keys(D.instr).length ? `<a href="#/prints/instructions" class="${cur === "instr" ? "on" : ""}">Instructions</a>` : ""}</div>`;
+  const ptabs = cur => `<div class="ptabs" role="tablist"><a href="#/prints" class="${cur === "list" ? "on" : ""}">All prints</a>${D.order ? `<a href="#/prints/order" class="${cur === "order" ? "on" : ""}">Build order</a>` : ""}${D.instr && Object.keys(D.instr).length ? `<a href="#/prints/instructions" class="${cur === "instr" ? "on" : ""}">Instructions</a>` : ""}${D.asm && Object.keys(D.asm).length ? `<a href="#/prints/assembly" class="${cur === "asm" ? "on" : ""}">Assembly</a>` : ""}</div>`;
   // v146u: the instruction steps that belong to a build order step (instructions_<area>.json by_build_order)
   const instrFor = (area, id) => (((D.instr || {})[area] || {}).by_build_order || {})[id] || [];
   const instrLink = (area, ns) => (ns.length ? `<a class="oinstr" href="#/prints/instructions/${esc(area)}/${ns[0]}">Instructions: step${ns.length > 1 ? "s" : ""} ${runs(ns.slice().sort((a, b) => a - b))} &rarr;</a>` : "");
@@ -803,12 +894,14 @@
         <span class="muted">${esc([`× ${r.qty}`, r.g != null ? `${r.g} g` : "", r.min != null ? hm(r.min) : ""].filter(Boolean).join(" · "))} each</span>
         <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span>${mfLinks(r)}</li>`; };
     const pics = s => (s.pics || []).map(p => { const d = DS[p.design], q = d && d.pics[p.pic]; return q ? `<a class="opic" href="${q.src}" target="_blank" rel="noopener" title="${esc(q.cap)}"><img src="${q.src}" alt="${esc(q.cap)}" loading="lazy"></a>` : ""; }).join("");
+    const stepTier = s => { const ts = [s.print].concat(s.prints || [], s.uses || []).filter(id => id && PR[id] && tierOf(PR[id])).map(id => tierOf(PR[id]).t);
+      return ts.length ? tierB(ts.indexOf("pending") >= 0 ? "pending" : ts.indexOf("printed") >= 0 ? "printed" : "final") : ""; };
     const step = s0 => {
       const s = ST[s0.id], st = status(s), w = waitOn(s), un = s.kind === "check" ? unlocks(s.id) : [];
       const from = (s.from || []).map(fromText).join("");
       const kindL = (s.optional ? "Optional " : "") + { print: "print", check: "check", assemble: "assemble" }[s.kind];
       return `<li class="ostep ${s.kind} ${st}" id="o-${esc(s.id)}"><span class="onum">${s.n}</span><div class="ob">
-        <div class="ohead"><span class="okind ${s.kind}">${kindL}</span><b>${esc(s.name)}</b><span class="ost ${st}">${SL[st]}</span></div>
+        <div class="ohead"><span class="okind ${s.kind}">${kindL}</span><b>${esc(s.name)}</b>${stepTier(s)}<span class="ost ${st}">${SL[st]}</span></div>
         ${w.length && st !== "done" ? `<div class="owait">Waiting on ${w.map(c => ref(ST[c])).join(", ")}</div>` : ""}
         ${optOn(s).length && st !== "done" ? `<div class="oopt">Optional fit test before it: ${optOn(s).map(c => ref(ST[c])).join(", ")}</div>` : ""}
         ${s.optional ? `<div class="oopt">Optional fit test: skip it if you like; nothing waits for it.</div>` : ""}
@@ -837,7 +930,7 @@
     main.innerHTML = `<div class="wrap prints order">
       <div class="pagehead"><h1>Prints</h1><span class="count">Build order · ${esc(A.title)} · list of ${esc(O.updated)}</span></div>
       ${ptabs("order")}${tabs}
-      <p class="ointro">${esc(A.intro || "")}</p>
+      <p class="ointro">${esc(A.intro || "")}</p>${splitBox(area)}
       <div class="osum"><div><b>${kg(tg)}</b> · <b>${hm(tm)}</b> left to print in ${ids.filter(id => left(PR[id])).length} lines</div><div class="osplit">${split}</div>
         <div class="muted">${A.steps.length} steps · ${nPass} / ${nChk.length} checks passed${nOpt ? ` · ${nOpt} optional fit-test steps, not counted` : ""} · times and grams per the Prints page (sculta-print or slicer)</div></div>
       <ol class="osteps">${A.steps.map(step).join("")}</ol>
@@ -1056,8 +1149,172 @@
     fill();
   }
 
+  // ---------- v146v: Assembly (#/prints/assembly/<module>) ----------
+  // A module as built (site_src/assembly/<module>.json + .bin, viewer/make_assembly.py): every printed and bought part in
+  // place. Tick a print file's plate ("printed") or a supply ("have"); the parts they cover turn green, in 3D and in the
+  // list. Ticks stay in this browser only (localStorage; the page works without it).
+  const ASM = { stop: null, bins: {} };
+  const asmKey = m => "bb-asm-" + m;
+  const asmLoad = m => { try { const t = JSON.parse(localStorage.getItem(asmKey(m)) || "{}"); return { f: t.f || {}, s: t.s || {} }; } catch (e) { return { f: {}, s: {} }; } };
+  const asmSave = (m, t) => { try { localStorage.setItem(asmKey(m), JSON.stringify(t)); } catch (e) { /* private window: ticks last until reload */ } };
+  const ACOL = { own: 0x35a852, print: 0xd9dce1, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0xf0a020, board: 0xf3f3f1 };
+  const fkey = x => x.file + "#" + x.plate + (x.status === "pending redesign" ? "#pending" : "");   // a file's superseded parts apart
+  function renderAsm(modKey) {
+    const A = D.asm || {}, keys = Object.keys(A);
+    if (!keys.length) { main.innerHTML = `<div class="wrap"><p class="muted">No module has an assembly yet.</p></div>`; return; }
+    const mod = keys.indexOf(modKey) >= 0 ? modKey : keys[0], M = A[mod];
+    const SU = {}; ((D.prints || {}).supplies || []).forEach(x => { if (x.id) SU[x.id] = x; });
+    const PR = {}; ((D.prints || {}).prints || []).forEach(r => { PR[r.id] = r; });
+    const parts = M.parts.filter(x => x.kind !== "board");
+    // groups: one per print file plate, one per supply; inside, the parts by name (without the "(where)" suffix)
+    const G = {}, order = [];
+    parts.forEach(x => {
+      const k = x.kind === "print" ? "f:" + fkey(x) : "s:" + x.supply;
+      if (!G[k]) { G[k] = { k, kind: x.kind, x, items: {}, ids: [] }; order.push(k); }
+      const nm = x.name.replace(/\s*\([^)]*\)\s*$/, "");
+      (G[k].items[nm] = G[k].items[nm] || []).push(x.id); G[k].ids.push(x.id); x.g = k; x.nm = nm;
+    });
+    const srk = k => ({ "final, printed": 0, "printed, may change": 1 }[G[k].x.status] ?? 2);
+    const files = order.filter(k => G[k].kind === "print").sort((a, b) => srk(a) - srk(b) || a.localeCompare(b, "en", { numeric: true }));
+    const sups = order.filter(k => G[k].kind === "supply");
+    let T = asmLoad(mod), sel = null;
+    const owned = k => (k[0] === "f" ? !!T.f[k.slice(2)] : !!T.s[k.slice(2)]);
+    const pid = id => M.parts[id];
+    const row = k => {
+      const g = G[k], x = g.x, isF = g.kind === "print";
+      const ttl = isF ? x.file.replace(/^h2d_v146_drive_|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
+      const P = isF ? (D.mf || {})[x.file] : null, hold = isF && x.status === "pending redesign", tk = { "final, printed": "final", "printed, may change": "printed", "pending redesign": "pending" }[x.status];
+      const its = Object.keys(g.items).map(nm => { const ids = g.items[nm], c = isF ? (PR[pid(ids[0]).print] ? pcols(PR[pid(ids[0]).print]) : []) : [];
+        return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
+      return `<div class="arow${hold ? " hold" : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
+        <label class="atick"><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}><span>${isF ? "printed" : "have"}</span></label>
+        <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}${isF ? ` <span class="muted">· plate ${x.plate}</span>` : ""}</button>
+          <span class="acount" data-c="${esc(k)}"></span>
+          ${isF ? tierB(tk || x.status) : ""}
+          ${isF && P && !hold ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a><button type="button" class="mfpv sm" data-p="${esc(x.file)}" data-r="${esc(x.print)}" data-n="${x.plate}">Preview</button>` : ""}
+          ${isF && hold ? `<span class="mfdl sm dis" title="Pending redesign: not ready to print">no download: pending redesign</span><div class="aholdn">${esc(x.note || (tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
+          <ul class="aitems">${its}</ul></div></div>`;
+    };
+    const tabs = keys.length > 1 ? `<div class="pfilters">${keys.map(k => `<a class="pf${k === mod ? " on" : ""}" href="#/prints/assembly/${esc(k)}">${esc(A[k].title)}</a>`).join("")}</div>` : "";
+    main.innerHTML = `<div class="wrap prints asm">
+      <div class="pagehead"><h1>Prints</h1><span class="count">Assembly · ${esc(M.title)} · ${parts.length} parts</span></div>
+      ${ptabs("asm")}${tabs}${splitBox(mod)}
+      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Tick a print file when its plate is printed and a supply when you have it: the parts they cover turn <b class="agreen">green</b>. Grey parts are still to print; darker outlined ones are bought. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
+      <div class="aprog"><div class="abar"><i></i></div><span class="atot"></span></div>
+      <div class="agrid">
+        <div class="aview"><div class="mfmsg">Loading the viewer…</div><div class="atools"><label><input type="checkbox" class="acover" checked> cover</label><label><input type="checkbox" class="aboard" checked> board</label><button type="button" class="btn sm areset">Reset view</button></div><div class="apick" aria-live="polite"></div></div>
+        <div class="alist">
+          <section><h3 class="pgrp">Print files<span class="asub" data-sub="f"></span></h3>${files.map(row).join("")}</section>
+          <section><h3 class="pgrp">Bought<span class="asub" data-sub="s"></span></h3>${sups.map(row).join("")}</section>
+        </div></div></div>`;
+    const view = $(".aview"), pick = $(".apick");
+    let paint = () => {}, focus = () => {};
+    const counts = () => {
+      let own = 0; const sub = { f: [0, 0], s: [0, 0] };
+      order.forEach(k => { const n = G[k].ids.length, o = owned(k); if (o) own += n; sub[k[0]][0] += o ? n : 0; sub[k[0]][1] += n;
+        const c = $(`.acount[data-c="${CSS.escape(k)}"]`); if (c) c.textContent = `${n} part${n > 1 ? "s" : ""}`;
+        const r = $(`.arow[data-k="${CSS.escape(k)}"]`); if (r) r.classList.toggle("own", o); });
+      $(".atot").textContent = `${own} / ${parts.length} parts owned · ${Math.round(100 * own / parts.length)}%`;
+      $(".abar i").style.width = (100 * own / parts.length) + "%";
+      ["f", "s"].forEach(t => { $(`.asub[data-sub="${t}"]`).textContent = `${sub[t][0]} / ${sub[t][1]} parts`; });
+    };
+    const select = (ids, from3d) => {
+      sel = ids && ids.length ? new Set(ids) : null;
+      $$(".aitem.on, .arow.on").forEach(e => e.classList.remove("on"));
+      if (sel) {
+        const p0 = pid(ids[0]), r = $(`.arow[data-k="${CSS.escape(p0.g)}"]`);
+        if (r) { r.classList.add("on"); const it = $$(".aitem", r).filter(b => b.dataset.ids.split(",").map(Number).some(i => sel.has(i)))[0]; if (it) it.classList.add("on");
+          if (from3d) r.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+        pick.textContent = p0.name + (p0.kind === "print" ? " · " + p0.file + " plate " + p0.plate : " · bought");
+        if (!from3d) focus(ids);
+      } else pick.textContent = "";
+      paint();
+    };
+    $$(".atick input").forEach(c => c.addEventListener("change", () => {
+      const k = c.dataset.k; (k[0] === "f" ? T.f : T.s)[k.slice(2)] = c.checked ? 1 : undefined;
+      if (!c.checked) delete (k[0] === "f" ? T.f : T.s)[k.slice(2)];
+      asmSave(mod, T); counts(); paint(); }));
+    $$(".aname").forEach(b => b.addEventListener("click", () => select(G[b.dataset.k].ids)));
+    $$(".aitem").forEach(b => b.addEventListener("click", () => select(b.dataset.ids.split(",").map(Number))));
+    $$(".asm .mfpv").forEach(b => b.addEventListener("click", () => openPreview(b.dataset.p, b.dataset.r, +b.dataset.n)));
+    counts();
+    // the 3D view
+    let alive = true, raf = 0, ren = null, scene = null, ro = null;
+    ASM.stop = () => { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect();
+      if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      if (ren) { ren.dispose(); ren.forceContextLoss && ren.forceContextLoss(); } };
+    (async () => {
+      let L, buf;
+      try {
+        L = await mfLibs();
+        if (!ASM.bins[M.bin]) { $(".mfmsg", view).textContent = `Loading ${M.title} (${nfmt(M.size)})…`; const res = await fetch(M.bin); if (!res.ok) throw new Error("HTTP " + res.status); ASM.bins[M.bin] = await res.arrayBuffer(); }
+        buf = ASM.bins[M.bin];
+      } catch (e) { if (alive) $(".mfmsg", view).textContent = "The 3D view could not load: " + (e && e.message || e) + ". The list still works."; console.warn(e); return; }
+      if (!alive) return;
+      const { THREE, OrbitControls } = L;
+      const pos = new Float32Array(buf, 0, M.nverts * 3), idx = new Uint32Array(buf, M.nverts * 12, M.nidx);
+      ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      $(".mfmsg", view).remove(); view.insertBefore(ren.domElement, view.firstChild);
+      scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef1f5);
+      const cam = new THREE.PerspectiveCamera(30, 1, 5, 20000);
+      scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.5));
+      const sun = new THREE.DirectionalLight(0xffffff, 1.3); sun.position.set(300, 500, 900); scene.add(sun);
+      const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-600, -200, 400); scene.add(fill);
+      const meshes = [], box = new THREE.Box3();
+      M.parts.forEach(x => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute("position", new THREE.BufferAttribute(pos.slice(x.v[0] * 3, (x.v[0] + x.v[1]) * 3), 3));
+        g.setIndex(new THREE.BufferAttribute(idx.slice(x.i[0], x.i[0] + x.i[1]), 1));
+        g.computeVertexNormals();
+        const glass = x.mat === "acrylic", brd = x.kind === "board";
+        const m = new THREE.MeshStandardMaterial({ flatShading: true, roughness: x.kind === "supply" ? 0.45 : 0.8, metalness: x.kind === "supply" && !glass ? 0.35 : 0,
+          transparent: glass || brd, opacity: glass ? 0.22 : brd ? 0.55 : 1, depthWrite: !glass,
+          polygonOffset: x.kind === "supply", polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
+        const o = new THREE.Mesh(g, m); o.userData.p = x; scene.add(o); meshes[x.id] = o;
+        if (x.kind === "supply" && !glass) {                           // bought parts: outlined
+          const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 35), new THREE.LineBasicMaterial({ color: 0x2a2f36 })); o.add(e); o.userData.edge = e; }
+        if (!brd) box.expandByObject(o);
+      });
+      const cover = M.parts.filter(x => x.mat === "acrylic" || /cover_bar/.test(x.stem || "")).map(x => meshes[x.id]);
+      const board = M.parts.filter(x => x.kind === "board").map(x => meshes[x.id]);
+      $(".acover").addEventListener("change", e => { cover.forEach(o => { o.visible = e.target.checked; }); });
+      $(".aboard").addEventListener("change", e => { board.forEach(o => { o.visible = e.target.checked; }); });
+      paint = () => M.parts.forEach(x => {
+        const o = meshes[x.id]; if (!o || x.kind === "board") return;
+        const own = owned(x.g), on = sel && sel.has(x.id), glass = x.mat === "acrylic";
+        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? ACOL.print : (ACOL[x.mat] || ACOL.steel));
+        if (glass) o.material.opacity = on ? 0.5 : own ? 0.35 : 0.22;
+        o.material.emissive.setHex(on ? 0x5a3500 : 0x000000);
+        if (o.userData.edge) o.userData.edge.material.color.setHex(own ? 0x1d5c2c : 0x2a2f36);
+      });
+      const ctr = box.getCenter(new THREE.Vector3()), size = box.getSize(new THREE.Vector3()).length();
+      const ctl = new OrbitControls(cam, ren.domElement); ctl.enableDamping = true;
+      const home = () => { ctl.target.copy(ctr); cam.position.copy(ctr).add(new THREE.Vector3(0.45, 0.32, 1).normalize().multiplyScalar(size * 1.4 * Math.max(1, 1.15 / cam.aspect))); cam.up.set(0, 1, 0); ctl.update(); };
+      focus = ids => { const b = new THREE.Box3(); ids.forEach(i => { if (meshes[i]) b.expandByObject(meshes[i]); });
+        if (b.isEmpty()) return; const c = b.getCenter(new THREE.Vector3()), d = Math.max(b.getSize(new THREE.Vector3()).length() * 2.4, 140);
+        const dir = cam.position.clone().sub(ctl.target).normalize(); ctl.target.copy(c); cam.position.copy(c).add(dir.multiplyScalar(d)); ctl.update(); };
+      $(".areset").addEventListener("click", () => { home(); select(null); });
+      const rc = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+      ren.domElement.addEventListener("pointerdown", e => { down = [e.clientX, e.clientY]; });
+      ren.domElement.addEventListener("pointerup", e => {
+        if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+        const r = ren.domElement.getBoundingClientRect(); ndc.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+        rc.setFromCamera(ndc, cam);
+        const hit = rc.intersectObjects(meshes.filter(o => o && o.visible && o.userData.p.kind !== "board"), false);
+        const solid = hit.filter(h => h.object.userData.p.mat !== "acrylic")[0] || hit[0];
+        select(solid ? [solid.object.userData.p.id] : null, true);
+      });
+      const size2 = () => { const w = view.clientWidth, h = view.clientHeight; ren.setSize(w, h, false); cam.aspect = w / Math.max(1, h); cam.updateProjectionMatrix(); };
+      ro = new ResizeObserver(size2); ro.observe(view); size2(); home(); paint();
+      const tick = () => { if (!alive) return; ctl.update(); ren.render(scene, cam); raf = requestAnimationFrame(tick); };
+      tick();
+      window.__asm = { meshes, paint, select, owned };                // for the site's own headless checks
+    })();
+  }
+
   // ---------- router ----------
   function route() {
+    if (ASM.stop) { ASM.stop(); ASM.stop = null; }                    // v146v: the Assembly tab's viewer, when leaving it
     const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
     const page = parts[0] || "story", arg = (parts[1] || "").toUpperCase();
     let nav = page;
@@ -1066,6 +1323,7 @@
     else if (page === "connections") { renderConnections(); document.title = "Connections · BusyBox"; }
     else if (page === "prints" && parts[1] === "order") { renderOrder(parts[2] || ""); document.title = "Build order · BusyBox"; }
     else if (page === "prints" && parts[1] === "instructions") { renderInstr(parts[2] || ""); document.title = "Instructions · BusyBox"; }
+    else if (page === "prints" && parts[1] === "assembly") { renderAsm(parts[2] || ""); document.title = "Assembly · BusyBox"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
     else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
@@ -1076,7 +1334,7 @@
     const at = page === "build" && parts[1] ? document.getElementById("b-" + parts[1])      // #/build/<design id>
       : page === "prints" && parts[1] === "order" && parts[3] ? document.getElementById("o-" + parts[3])      // #/prints/order/<area>/<step>
       : page === "prints" && parts[1] === "instructions" && parts[3] ? document.getElementById("i-" + parts[3])
-      : page === "prints" && parts[1] && parts[1] !== "order" && parts[1] !== "instructions" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
+      : page === "prints" && parts[1] && parts[1] !== "order" && parts[1] !== "instructions" && parts[1] !== "assembly" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
     if (at) at.scrollIntoView(); else window.scrollTo(0, 0);
   }
   const setHdr = () => document.documentElement.style.setProperty("--hdr", $("#top").offsetHeight + "px");
