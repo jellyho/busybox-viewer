@@ -513,7 +513,20 @@
     return r.done > 0 ? "partial" : "ready";
   }
   const hm = m => { m = Math.round(m); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
-  let printFilter = "all";
+  // v146p: each print's filament colours (prints.json 'colors', 'pieces'): a swatch per print, split for several colours,
+  // and a filament filter that combines with the state filter ("Black" + "Print now": what can go on in black now)
+  const PCOL = { black: "#1e1f23", white: "#f7f7f3", red: "#c8322b", green: "#2f9a4a", blue: "#2c5fb2" };
+  const PCOLN = { black: "Black", white: "White", red: "Red", green: "Green", blue: "Blue", multi: "Multi", any: "Any" };
+  const pcols = r => (r.colors && r.colors.length ? r.colors : ["any"]);
+  const pkind = r => { const c = pcols(r); return c.indexOf("any") >= 0 ? "any" : c.length > 1 ? "multi" : c[0]; };
+  function swatch(cols, title) {
+    const c = cols.filter(x => PCOL[x]);
+    if (!c.length) return `<span class="psw any" title="${esc(title || "any colour")}">?</span>`;
+    const bg = c.length === 1 ? PCOL[c[0]] : `linear-gradient(90deg, ${c.map((x, i) => `${PCOL[x]} ${(i / c.length * 100).toFixed(1)}% ${((i + 1) / c.length * 100).toFixed(1)}%`).join(", ")})`;
+    return `<span class="psw" style="background:${bg}" title="${esc(title || c.join(" + "))}"></span>`;
+  }
+  const colWords = r => pcols(r).map(c => (PCOLN[c] || c).toLowerCase()).join(" + ");
+  let printFilter = "all", printColor = "all";
   function renderPrints() {
     const P = D.prints;
     if (!P) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no prints list.</p></div>`; return; }
@@ -534,12 +547,18 @@
       ${r.pics && r.pics.length ? `<span class="pcap">${esc(r.pics.map(p => p.cap).join(" / "))}</span>` : ""}</div>`;
     const facts = r => [`× ${r.qty}`, r.size, r.mat, r.g != null ? `${r.g} g each` : "", r.min != null ? `${hm(r.min)} each (${r.est})` : ""]
       .filter(Boolean).map(esc).join(" &middot; ");
-    const qHtml = queue.map((r, k) => `<li class="pq ${printState(r)}"><span class="pn">${k + 1}</span>${pics(r)}
+    const colTag = r => `<span class="pcol">${swatch(pcols(r))}${esc(colWords(r))}</span>`;
+    const pieces = r => (r.pieces && r.pieces.length ? `<div class="ppcs">${r.pieces.map(p =>
+      `<span>${swatch(p.colors)}${esc(p.what)}</span>`).join("")}</div>` : "");
+    const keepC = r => printColor === "all" || pkind(r) === printColor;
+    const qShown = queue.filter(keepC);
+    const qHtml = qShown.map(r => `<li class="pq ${printState(r)}"><span class="pn">${queue.indexOf(r) + 1}</span>${pics(r)}
       <div class="pb"><div class="pname">${esc(r.name)}</div>
-        <div class="pfacts">${esc(left(r) + " to print")}${r.min != null ? " &middot; " + esc(hm(r.min * left(r))) : ""} &middot; ${esc(r.mat)}${jobs(r)}</div>
-        ${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}</div>
+        <div class="pfacts">${colTag(r)} &middot; ${esc(left(r) + " to print")}${r.min != null ? " &middot; " + esc(hm(r.min * left(r))) : ""} &middot; ${esc(r.mat)}${jobs(r)}</div>
+        ${pieces(r)}${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}</div>
       <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></li>`).join("");
-    const keep = r => printFilter === "all" || (printFilter === "now" ? queue.indexOf(r) >= 0 : printState(r) === printFilter);
+    const keepS = r => printFilter === "all" || (printFilter === "now" ? queue.indexOf(r) >= 0 : printState(r) === printFilter);
+    const keep = r => keepS(r) && keepC(r);
     const groups = P.areas.map(a => {
       const all = rows.filter(r => r.area === a[0]), shown = all.filter(keep);
       if (!shown.length) return "";
@@ -549,7 +568,7 @@
           const st = printState(r), qi = queue.indexOf(r);
           return `<div class="prow ${st}">${pics(r)}<div class="pb">
             <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
-            <div class="pfacts">${facts(r)}${jobs(r)}</div>${file(r)}${how(r)}
+            <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${pieces(r)}${file(r)}${how(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
             ${r.note ? `<div class="pnote">${esc(r.note)}</div>` : ""}</div>
             <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></div>`; }).join("")}</div></section>`;
@@ -558,6 +577,21 @@
       ["stale", "Remake the file", n("stale")], ["printing", "On the printer", n("printing")], ["done", "Printed", n("done")]]
       .filter(c => c[0] === "all" || c[2] || c[0] === printFilter)
       .map(c => `<button type="button" class="pf${printFilter === c[0] ? " on" : ""}" data-f="${c[0]}">${c[1]} <span>${c[2]}</span></button>`).join("");
+    // the filament filter: its counts follow the state filter, and the set both filters leave is summed below them
+    const STW = { now: "print now", missing: "needs a file", stale: "remake the file", printing: "on the printer", done: "printed" };
+    const inS = rows.filter(keepS), sel = inS.filter(keepC);
+    const chipsC = ["all", "black", "white", "red", "green", "blue", "multi", "any"].map(k => {
+      const cnt = k === "all" ? inS.length : inS.filter(r => pkind(r) === k).length;
+      if (!cnt && k !== "all" && k !== printColor) return "";
+      const sw = PCOL[k] ? swatch([k]) : k === "multi" ? swatch(["black", "white", "red", "green", "blue"], "several colours") : k === "any" ? swatch(["any"]) : "";
+      return `<button type="button" class="pf pc${printColor === k ? " on" : ""}" data-c="${k}">${sw}${k === "all" ? "All colours" : PCOLN[k]} <span>${cnt}</span></button>`;
+    }).join("");
+    const sLeft = sel.reduce((s, r) => s + left(r), 0), sG = sel.reduce((s, r) => s + (r.g || 0) * left(r), 0), sMin = sel.reduce((s, r) => s + (r.min || 0) * left(r), 0);
+    const kg = g => (g >= 1000 ? (g / 1000).toFixed(2) + " kg" : Math.round(g) + " g");
+    const withBW = PCOL[printColor] ? inS.filter(r => pkind(r) === "multi" && pcols(r).indexOf(printColor) >= 0) : [];
+    const sumLine = `<p class="psum"><b>${sel.length}</b> lines · <b>${sLeft}</b> pieces to print · about <b>${kg(sG)}</b> · <b>${hm(sMin)}</b>
+      ${printFilter !== "all" || printColor !== "all" ? ` <span class="muted">(${esc([printFilter !== "all" ? STW[printFilter] : "", printColor !== "all" ? PCOLN[printColor].toLowerCase() + (PCOL[printColor] ? " only" : "") : ""].filter(Boolean).join(", "))})</span>` : ""}
+      ${withBW.length ? `<span class="muted"> · ${withBW.length} more use ${PCOLN[printColor].toLowerCase()} with other colours: see Multi</span>` : ""}</p>`;
     const sup = P.supplies.map(x => `<tr><td>${esc(x.name)}${x.spec ? `<div class="muted">${esc(x.spec)}</div>` : ""}</td><td class="no">${esc(x.qty)}</td>
       <td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td><td class="muted">${esc(x.note)}</td></tr>`).join("");
     main.innerHTML = `<div class="wrap prints">
@@ -568,13 +602,19 @@
         <div class="missing"><b>${n("missing")}</b><span>need a file first</span></div>
         <div class="stale"><b>${n("stale")}</b><span>need the file remade</span></div>
       </div>
-      ${queue.length ? `<section class="sec"><h2>Print now, in this order</h2><ol class="pqueue">${qHtml}</ol></section>` : ""}
-      <section class="sec"><h2>All prints</h2><div class="pfilters" role="group" aria-label="Show">${chipsF}</div></section>
+      <section class="sec pfsec"><h2>Show</h2>
+        <div class="pfilters" role="group" aria-label="Filament colour">${chipsC}</div>
+        <div class="pfilters" role="group" aria-label="State">${chipsF}</div>${sumLine}</section>
+      ${(printFilter === "all" || printFilter === "now") && queue.length ? `<section class="sec"><h2>Print now, in this order${printColor !== "all" ? ` <span class="muted">· ${esc(PCOLN[printColor].toLowerCase())}</span>` : ""}</h2>
+        ${qShown.length ? `<ol class="pqueue">${qHtml}</ol>` : `<p class="muted">Nothing to print now in ${esc(PCOLN[printColor].toLowerCase())}.</p>`}</section>` : ""}
+      <section class="sec"><h2>All prints</h2></section>
       ${groups || `<p class="muted">Nothing matches.</p>`}
       <section class="sec"><h2>Bought with the prints</h2><div class="mxwrap"><table class="deck psupt"><thead><tr><th>Item</th><th>Qty</th><th>For</th><th>State</th><th>Note</th></tr></thead><tbody>${sup}</tbody></table></div></section>
       <p class="muted pfoot">Times and grams are per piece: 'slicer' is Bambu Studio on the H2D (0.4 nozzle, 0.20 mm, 10 % gyroid, supports on); 'sculta-print' is its H2D estimate without supports, so real prints take a little longer. The counts come from viewer/site_src/prints.json and change with the next site build.</p>
     </div>`;
-    $$(".pf", main).forEach(b => b.addEventListener("click", () => { printFilter = b.dataset.f; const y = window.scrollY; renderPrints(); window.scrollTo(0, y); }));
+    $$(".pf", main).forEach(b => b.addEventListener("click", () => {
+      if (b.dataset.c) printColor = b.dataset.c; else printFilter = b.dataset.f;
+      const y = window.scrollY; renderPrints(); window.scrollTo(0, y); }));
   }
 
   // ---------- build page: how each part that had no print file is made (site_src/designs.json) ----------

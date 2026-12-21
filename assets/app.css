@@ -270,6 +270,25 @@ code.pfile { font: 12px var(--mono); background: var(--soft); border: 1px solid 
 .pf span { font: 600 11.5px var(--mono); color: var(--faint); }
 .pf.on { background: var(--ink); border-color: var(--ink); color: #fff; }
 .pf.on span { color: #c9cfd6; }
+/* v146p: filament colour swatches (prints.json 'colors'); each swatch carries its own outline so white and black both read
+   on light and dark backgrounds */
+.psw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; vertical-align: -2px; margin-right: 5px; flex: none;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.35), inset 0 0 0 1px rgba(255,255,255,.25); }
+.psw.any { background: repeating-linear-gradient(45deg, #d9dde3 0 3px, #f4f5f7 3px 6px); color: #66717f; font: 700 10px/14px var(--mono); text-align: center; }
+.pcol { display: inline-flex; align-items: center; font-weight: 600; color: var(--ink); white-space: nowrap; }
+.pf.pc { display: inline-flex; align-items: center; }
+.pf.pc .psw { margin-right: 6px; }
+.pf.pc > span { margin-left: 5px; }
+.pfsec { gap: 8px; }
+.pfsec .pfilters + .pfilters { margin-top: 2px; }
+.psum { margin: 4px 0 0; font-size: 13.5px; color: var(--ink); }
+.psum b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.ppcs { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--muted); }
+.ppcs > span { display: inline-flex; align-items: center; }
+.ppcs .psw { width: 11px; height: 11px; vertical-align: -1px; margin-right: 4px; }
+@media (prefers-color-scheme: dark) {
+  .psw { box-shadow: 0 0 0 1px rgba(255,255,255,.55), inset 0 0 0 1px rgba(0,0,0,.25); }
+}
 h3.pgrp { font-size: 17px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 h3.pgrp span { font: 500 12.5px var(--mono); color: var(--muted); }
 .prows { display: grid; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
