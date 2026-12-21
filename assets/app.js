@@ -38,7 +38,8 @@
       <span class="nm">${pill(j.id, { span: true })}<span>${esc(j.name)}</span></span></a>`;
   }
 
-  const FF = FIDS.some(id => JOB[id].connects);
+  const hasConn = ids => ids.some(id => JOB[id].connects);
+  const FF = hasConn(FIDS), NOFLOW = FF && hasConn(HIDS);           // v147: both sides drawn from their connects
   const houseOnly = f => (FF ? Object.assign({}, f, { jobs: (f.jobs || []).filter(j => j.id[0] === "H"), edges: (f.edges || []).filter(e => e.from[0] === "H" && e.to[0] === "H"),
     trunks: (f.trunks || []).filter(t => t.from[0] === "H"), checks: null, hub: null, stack: null, _house_bottom: f.stack ? f.stack.house_bottom : f.panels.bottom }) : f);
   // ---------- links between jobs (flow.json) ----------
@@ -59,11 +60,12 @@
 
   // ---------- the flow figure ----------
   function flowBlock() {
+    if (NOFLOW) return ffBlock("house") + ffBlock("factory");
     const chips = D.flow_chips.map(c => `<b class="fchip" style="background:${c.color}">${esc(c.label)}</b>`).join("");
     const C = houseOnly(D.flow).checks;
     return `<div class="flowwrap"><svg class="flow" id="flowSvg" role="img" aria-label="How the jobs connect"></svg></div>
       <div class="legend"><span><i class="lg-arrow"></i>object passed on</span>${C ? `<span><i class="lg-check"></i>checked by ${esc(C.from)}</span>` : ""}
-        <span>${chips} shared</span><span><i class="lg-vid"></i>video</span></div>${FF ? ffBlock() : ""}`;
+        <span>${chips} shared</span><span><i class="lg-vid"></i>video</span></div>${FF ? ffBlock("factory") : ""}`;
   }
   // Drawn from the flow layout (rows, columns, trunks, edges, checks, hub), the same way as the print figure.
   // v147: the factory jobs carry their own connects (catalog.json); then this figure is the house only and the factory
@@ -242,50 +244,65 @@
     });
   }
   const mountFlow = () => { const svg = $("#flowSvg"); if (svg) drawFlow(svg); $$(".ffsvg").forEach(drawFF); };
-  // ---------- v147: the factory's job order and what each job takes and leaves (catalog.json connects) ----------
-  const fids = t => (String(t || "").match(/\bF\d+\b/g) || []).filter(id => JOB[id]);
-  const linkF = t => esc(t).replace(/\bF\d+\b/g, m => (JOB[m] ? `<a class="fref" href="#/job/${m}" title="${esc(JOB[m].name)}">${m}</a>` : m));
-  const STATE = /count|Selector|board in|Stool|setting|record/i;           // dashed: a state or a record, not material
-  function ffEdges() {                    // from the outputs only: an input may name the jobs that used a thing up (a loop)
+  // ---------- v147: each side's job order and what each job takes and leaves (catalog.json connects) ----------
+  const SIDE_IDS = { house: HIDS, factory: FIDS };
+  const num = id => +id.slice(1);
+  const jref = /\b[HF]\d+\b/g;
+  const refIds = t => (String(t || "").match(jref) || []).filter(id => JOB[id]);
+  const linkF = t => esc(t).replace(jref, m => (JOB[m] ? `<a class="fref" href="#/job/${m}" title="${esc(JOB[m].name)}">${m}</a>` : m));
+  const STATE = /count|Selector|board in|Stool|setting|record|card|lit|until|next season/i;   // dashed: a state or a record, not material
+  function ffEdges(ids) {                 // from the outputs only: an input may name the jobs that used a thing up (a loop)
     const E = [], seen = {};
-    FIDS.forEach(a => ((JOB[a].connects || {}).outputs || []).forEach(o => fids(o.to).forEach(b => {
-      if (b === a || seen[a + ">" + b]) return; seen[a + ">" + b] = 1; E.push({ a, b, what: o.what, dash: STATE.test(o.what) }); })));
+    ids.forEach(a => ((JOB[a].connects || {}).outputs || []).forEach(o => refIds(o.to).filter(b => ids.indexOf(b) >= 0).forEach(b => {
+      if (b === a || seen[a + ">" + b]) return; seen[a + ">" + b] = 1;
+      E.push({ a, b, what: o.what, dash: STATE.test(o.what), back: num(b) < num(a) }); })));
     return E;
   }
-  function ffBlock() {
-    return `<div class="ffwrap"><div class="ffhead"><b>Factory</b><span>Left to right in the order their inputs need them; within a column, in shift order. Click a job to see what it takes and leaves.</span></div>
-      <div class="ffscroll"><svg class="ffsvg" role="img" aria-label="Factory flow: which job leaves what for which"></svg></div>
+  function ffBlock(side) {
+    const T = { house: ["House", "the day"], factory: ["Factory", "the shift"] }[side];
+    return `<div class="ffwrap ${side}"><div class="ffhead"><b>${T[0]}</b><span>Left to right in the order their inputs need them; within a column, in ${T[1]}'s order. Click a job to see what it takes and leaves.</span></div>
+      <div class="ffscroll"><svg class="ffsvg" data-side="${side}" role="img" aria-label="${T[0]} flow: which job leaves what for which"></svg></div>
       <div class="ffinfo" aria-live="polite"></div>
-      <div class="fflegend"><span><i class="lg-arrow"></i>material passed on</span><span><i class="lg-dash"></i>a state or record (a count, a selector, the board in the slot, the Stool)</span><span>&#9654; has a video</span></div></div>`;
+      <div class="fflegend"><span><i class="lg-arrow"></i>a thing passed on</span><span><i class="lg-dash"></i>a state or record (a count, a setting, a card, the Stool)</span><span><i class="lg-back"></i>loops back to an earlier job (the next round)</span><span>&#9654; has a video</span></div></div>`;
   }
   function drawFF(svg) {
-    const NS = "http://www.w3.org/2000/svg", E = ffEdges(), rank = {};
-    FIDS.forEach(id => { rank[id] = 0; });
-    for (let k = 0; k < FIDS.length; k++) E.forEach(e => { if (rank[e.b] < rank[e.a] + 1) rank[e.b] = Math.min(FIDS.length, rank[e.a] + 1); });
-    const nc = Math.max.apply(null, FIDS.map(id => rank[id])) + 1, cols = [];
-    for (let c = 0; c < nc; c++) cols.push(FIDS.filter(id => rank[id] === c));
-    const BW = 178, BH = 62, GX = 92, GY = 16, PAD = 14, nr = Math.max.apply(null, cols.map(c => c.length));
-    const W = PAD * 2 + nc * BW + (nc - 1) * GX, Hh = PAD * 2 + nr * BH + (nr - 1) * GY, pos = {};
-    cols.forEach((c, ci) => { const off = (Hh - PAD * 2 - (c.length * BH + (c.length - 1) * GY)) / 2;
+    const ids = SIDE_IDS[svg.dataset.side] || FIDS;
+    const NS = "http://www.w3.org/2000/svg", E = ffEdges(ids), rank = {};
+    ids.forEach(id => { rank[id] = 0; });
+    const fwd = E.filter(e => !e.back);                                  // the ranks follow the forward edges only (no loops)
+    for (let k = 0; k < ids.length; k++) fwd.forEach(e => { if (rank[e.b] < rank[e.a] + 1) rank[e.b] = rank[e.a] + 1; });
+    const nc = Math.max.apply(null, ids.map(id => rank[id])) + 1, cols = [];
+    for (let c = 0; c < nc; c++) cols.push(ids.filter(id => rank[id] === c));
+    const BW = 178, BH = 62, GX = 92, GY = 16, PAD = 14, LOOP = E.some(e => e.back) ? 46 : 0, nr = Math.max.apply(null, cols.map(c => c.length));
+    const W = PAD * 2 + nc * BW + (nc - 1) * GX, Hh = PAD * 2 + nr * BH + (nr - 1) * GY + LOOP, pos = {};
+    cols.forEach((c, ci) => { const off = (Hh - LOOP - PAD * 2 - (c.length * BH + (c.length - 1) * GY)) / 2;
       c.forEach((id, ri) => { pos[id] = { x: PAD + ci * (BW + GX), y: PAD + off + ri * (BH + GY) }; }); });
     svg.setAttribute("viewBox", `0 0 ${W} ${Hh}`); svg.style.minWidth = Math.min(W, 900) + "px"; svg.innerHTML = "";
     const el = (tag, at, parent) => { const e = document.createElementNS(NS, tag); Object.keys(at).forEach(k => e.setAttribute(k, at[k])); (parent || svg).appendChild(e); return e; };
-    const defs = el("defs", {}), mk = el("marker", { id: "ffm", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
+    const mid = "ffm-" + svg.dataset.side, defs = el("defs", {}), mk = el("marker", { id: mid, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 6, markerHeight: 6, orient: "auto" }, defs);
     el("path", { d: "M0,0 L10,5 L0,10 z", fill: "#4a4f57" }, mk);
     const eg = el("g", {}), ng = el("g", {});
     // a box's in and out ports spread over its height, in the order of the other ends
     const outs = {}, ins = {};
-    E.forEach(e => { (outs[e.a] = outs[e.a] || []).push(e); (ins[e.b] = ins[e.b] || []).push(e); });
+    fwd.forEach(e => { (outs[e.a] = outs[e.a] || []).push(e); (ins[e.b] = ins[e.b] || []).push(e); });
     Object.keys(outs).forEach(id => outs[id].sort((p, q) => pos[p.b].y - pos[q.b].y));
     Object.keys(ins).forEach(id => ins[id].sort((p, q) => pos[p.a].y - pos[q.a].y));
     const port = (list, e, id) => { const i = list.indexOf(e), n = list.length; return pos[id].y + BH * (i + 1) / (n + 1); };
-    E.forEach(e => {
-      const a = pos[e.a], b = pos[e.b], x0 = a.x + BW, y0 = port(outs[e.a], e, e.a), x1 = b.x - 2, y1 = port(ins[e.b], e, e.b), dx = Math.max(40, (x1 - x0) * 0.45);
-      const g = el("g", { class: "ffe" + (e.dash ? " dash" : ""), "data-a": e.a, "data-b": e.b }, eg);
-      el("path", { d: `M${x0},${y0} C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`, fill: "none", "marker-end": "url(#ffm)" }, g);
+    const yLoop = Hh - PAD - 6;
+    E.forEach((e, k) => {
+      const a = pos[e.a], b = pos[e.b], g = el("g", { class: "ffe" + (e.dash ? " dash" : "") + (e.back ? " back" : ""), "data-a": e.a, "data-b": e.b }, eg);
+      let d;
+      if (e.back) {                     // under the boxes, from a's foot back to b's foot
+        const xa = a.x + BW * 0.62, xb = b.x + BW * 0.38, ya = a.y + BH, yb = b.y + BH + 2, yl = yLoop - (k % 3) * 9;
+        d = `M${xa},${ya} C${xa},${yl} ${xb},${yl} ${xb},${yb}`;
+      } else {
+        const x0 = a.x + BW, y0 = port(outs[e.a], e, e.a), x1 = b.x - 2, y1 = port(ins[e.b], e, e.b), dx = Math.max(40, (x1 - x0) * 0.45);
+        d = `M${x0},${y0} C${x0 + dx},${y0} ${x1 - dx},${y1} ${x1},${y1}`;
+      }
+      el("path", { d, fill: "none", "marker-end": `url(#${mid})` }, g);
       el("title", {}, g).textContent = `${e.a} → ${e.b}: ${e.what}`;
     });
-    FIDS.forEach(id => {
+    ids.forEach(id => {
       const p = pos[id], j = JOB[id], g = el("g", { class: "ffn", "data-id": id, tabindex: 0, role: "button" }, ng);
       el("rect", { x: p.x, y: p.y, width: BW, height: BH, rx: 9 }, g);
       el("rect", { x: p.x, y: p.y, width: 5, height: BH, class: "ffstripe" }, g);
@@ -308,10 +325,12 @@
     const li = (xs, k) => (xs || []).map(x => `<li>${esc(x.what)} <span class="muted">${k === "from" ? "from" : "to"}</span> ${linkF(x[k])}</li>`).join("");
     return `<div class="io"><div><h4>Takes</h4><ul>${li(C.inputs, "from") || "<li class='muted'>nothing</li>"}</ul></div><div><h4>Leaves</h4><ul>${li(C.outputs, "to") || "<li class='muted'>nothing</li>"}</ul></div></div>`; };
   const vidState = j => (j.video ? `<span class="vst on">&#9654; video ${fmt(j.video.dur)}</span>` : j.coming ? `<span class="vst coming">video coming</span>` : `<span class="vst">no video</span>`);
-  function jobOrder() {
-    if (!FF) return "";
-    return `<section class="sec jorder"><h2>The shift, job by job</h2><p class="muted">F1 to F14 in shift order: what each job takes and what it leaves for the next. Lengths are estimates until a job's video is made.</p>
-      <ol class="jol">${FIDS.map(id => { const j = JOB[id]; return `<li><div class="jolh">${pill(id)}<a href="#/job/${id}"><b>${esc(j.name)}</b></a>${vidState(j)}${j.length ? `<span class="muted">${esc(j.length)}</span>` : ""}</div>${ioLists(j)}</li>`; }).join("")}</ol></section>`;
+  function jobOrder(side) {
+    const ids = SIDE_IDS[side];
+    if (!hasConn(ids)) return "";
+    const T = side === "house" ? ["The day, job by job", `H1 to H${ids.length} in story order, morning to evening`] : ["The shift, job by job", `F1 to F${ids.length} in shift order`];
+    return `<section class="sec jorder ${side}"><h2>${T[0]}</h2><p class="muted">${T[1]}: what each job takes and what it leaves for the next. Lengths are estimates until a job's video is made.</p>
+      <ol class="jol">${ids.map(id => { const j = JOB[id]; return `<li><div class="jolh">${pill(id)}<a href="#/job/${id}"><b>${esc(j.name)}</b></a>${vidState(j)}${j.length ? `<span class="muted">${esc(j.length)}</span>` : ""}</div>${ioLists(j)}</li>`; }).join("")}</ol></section>`;
   }
 
   // ---------- the rack switch (v145e): the scene pictures as the kit (Penn rack) or the IKEA furniture study ----------
@@ -370,7 +389,7 @@
       <section class="ov ${side}" id="ov" data-side="${side}" aria-label="${esc(S.title)}: the jobs in story order"></section>
       ${S.image ? `<figure class="scene">${sceneImg(side, S.title)}${rackSwitch(side)}</figure>` : ""}
       ${tiles(S.jobs)}
-      ${side === "factory" && FF ? `<section class="sec"><h2>How the factory jobs connect</h2>${ffBlock()}</section>${jobOrder()}` : ""}
+      ${hasConn(S.jobs) ? `<section class="sec"><h2>How the ${side} jobs connect</h2>${ffBlock(side)}</section>${jobOrder(side)}` : ""}
     </div>`;
     drawOverview(); mountFlow();
   }
