@@ -555,7 +555,7 @@
     const qHtml = qShown.map(r => `<li class="pq ${printState(r)}"><span class="pn">${queue.indexOf(r) + 1}</span>${pics(r)}
       <div class="pb"><div class="pname">${esc(r.name)}</div>
         <div class="pfacts">${colTag(r)} &middot; ${esc(left(r) + " to print")}${r.min != null ? " &middot; " + esc(hm(r.min * left(r))) : ""} &middot; ${esc(r.mat)}${jobs(r)}</div>
-        ${pieces(r)}${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}</div>
+        ${pieces(r)}${r.why ? `<div class="pwhen">${esc(r.why)}</div>` : ""}${r.file ? file(r) : ""}${mfLinks(r)}</div>
       <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></li>`).join("");
     const keepS = r => printFilter === "all" || (printFilter === "now" ? queue.indexOf(r) >= 0 : printState(r) === printFilter);
     const keep = r => keepS(r) && keepC(r);
@@ -568,7 +568,7 @@
           const st = printState(r), qi = queue.indexOf(r);
           return `<div class="prow ${st}" id="p-${esc(r.id)}">${pics(r)}<div class="pb">
             <div class="pname">${esc(r.name)}${qi >= 0 ? `<span class="pqno">print now · ${qi + 1}</span>` : ""}</div>
-            <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${pieces(r)}${file(r)}${how(r)}
+            <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${pieces(r)}${file(r)}${mfLinks(r)}${how(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
             ${r.note ? `<div class="pnote">${esc(r.note)}</div>` : ""}</div>
             <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></div>`; }).join("")}</div></section>`;
@@ -618,6 +618,142 @@
       const y = window.scrollY; renderPrints(); window.scrollTo(0, y); }));
   }
 
+  // ---------- v146r: the .3mf files (D.mf, copied by build_site.py): a download button per project that holds a print,
+  // and a per-plate 3D preview (three.js and its fflate, loaded from the CDN only when a preview opens). Bambu Studio's
+  // projects keep each object in its own model part (the production extension's p:path), which three.js's 3MFLoader does
+  // not follow, so the preview reads the project itself: the plate's objects from model_settings (in D.mf), their meshes
+  // from the zip, each part in its filament's colour.
+  const nfmt = b => (b >= 1e6 ? (b / 1e6).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1e3)) + " kB");
+  const runs = ns => { const out = []; ns.forEach(n => { const l = out[out.length - 1]; if (l && n === l[1] + 1) l[1] = n; else out.push([n, n]); });
+    return out.map(r => (r[0] === r[1] ? `${r[0]}` : r[1] === r[0] + 1 ? `${r[0]}, ${r[1]}` : `${r[0]}–${r[1]}`)).join(", "); };
+  function mfLinks(r) {
+    const M = D.mf || {};
+    const xs = (r.mf || []).filter(x => M[x.p]);
+    if (!xs.length) return "";
+    return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
+      return `<span class="mfitem"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
+        ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}</span>`; }).join("")}</div>`;
+  }
+  let MF3 = null;                                        // three.js, OrbitControls and fflate once loaded
+  const MFZIP = {};                                      // project name -> its bytes, and the model parts read so far
+  async function mfLibs() {
+    if (!MF3) {
+      const [THREE, OC, FF] = await Promise.all([import("three"), import("three/addons/controls/OrbitControls.js"), import("three/addons/libs/fflate.module.js")]);
+      MF3 = { THREE, OrbitControls: OC.OrbitControls, fflate: FF };
+    }
+    return MF3;
+  }
+  function mfMeshes(text, ids) {
+    // the meshes of the given object ids in one model part: vertices and triangles by regex (the parts are machine-written)
+    const out = {};
+    ids.forEach(id => {
+      const a = text.indexOf(`<object id="${id}"`); if (a < 0) return;
+      const b = text.indexOf("</object>", a), seg = text.slice(a, b);
+      const v = [], t = [];
+      for (const m of seg.matchAll(/<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"/g)) v.push(+m[1], +m[2], +m[3]);
+      for (const m of seg.matchAll(/<triangle v1="(\d+)" v2="(\d+)" v3="(\d+)"/g)) t.push(+m[1], +m[2], +m[3]);
+      out[id] = { v: new Float32Array(v), t: new Uint32Array(t) };
+    });
+    return out;
+  }
+  async function openPreview(name, printId, plateN) {
+    const P = (D.mf || {})[name]; if (!P) return;
+    const r = printId ? ((D.prints || {}).prints || []).filter(x => x.id === printId)[0] : null;
+    const ref = r ? (r.mf || []).filter(x => x.p === name)[0] : null;
+    const hi = new Set(ref ? ref.hi : []), mine = new Set(ref ? ref.plates : []);
+    const box = document.createElement("div");
+    box.className = "mfmodal"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "Preview of " + name);
+    box.innerHTML = `<div class="mfbox"><div class="mfbar"><b>${esc(name)}</b><div class="mftabs" role="tablist">${P.plates.map(p =>
+      `<button type="button" data-n="${p.n}" class="${mine.has(p.n) ? "mine" : ""}" title="${esc(p.name)}">${p.n}</button>`).join("")}</div>
+      <a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a><button type="button" class="mfx" aria-label="Close">&times;</button></div>
+      <div class="mfview"><div class="mfmsg">Loading the viewer…</div></div><div class="mfleg"></div></div>`;
+    document.body.appendChild(box); document.body.classList.add("mfopen");
+    const view = $(".mfview", box), leg = $(".mfleg", box), msg = $(".mfmsg", box);
+    let alive = true, raf = 0, ren = null, ctl = null, scene = null, cam = null, ro = null, cur = 0;
+    const close = () => { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect();
+      if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      if (ren) { ren.dispose(); ren.forceContextLoss && ren.forceContextLoss(); }
+      document.removeEventListener("keydown", key); box.remove(); document.body.classList.remove("mfopen"); };
+    const key = e => { if (e.key === "Escape") close();
+      else if (e.key === "ArrowRight" || e.key === "ArrowLeft") { const i = P.plates.findIndex(p => p.n === cur), j = i + (e.key === "ArrowRight" ? 1 : -1); if (P.plates[j]) show(P.plates[j].n); } };
+    document.addEventListener("keydown", key);
+    $(".mfx", box).addEventListener("click", close);
+    box.addEventListener("click", e => { if (e.target === box) close(); });
+    $$(".mftabs button", box).forEach(b => b.addEventListener("click", () => show(+b.dataset.n)));
+    let L;
+    try {
+      L = await mfLibs();
+      if (!MFZIP[name]) { msg.textContent = `Loading ${name} (${nfmt(P.size)})…`; const res = await fetch(P.src); if (!res.ok) throw new Error("HTTP " + res.status); MFZIP[name] = { buf: new Uint8Array(await res.arrayBuffer()), parts: {} }; }
+    } catch (e) { if (alive) msg.textContent = "The preview could not load: " + (e && e.message || e) + ". The download still works."; console.warn(e); return; }
+    if (!alive) return;
+    const { THREE, OrbitControls, fflate } = L, Z = MFZIP[name];
+    ren = new THREE.WebGLRenderer({ antialias: true }); ren.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    view.innerHTML = ""; view.appendChild(ren.domElement);
+    scene = new THREE.Scene(); scene.background = new THREE.Color(0xeef1f5);
+    cam = new THREE.PerspectiveCamera(35, 1, 1, 5000); cam.up.set(0, 0, 1);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f99, 1.6));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-200, -300, 500); scene.add(sun);
+    const [BW, BH] = P.bed;
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshStandardMaterial({ color: 0x9aa1ab, roughness: 1 }));
+    bed.position.set(BW / 2, BH / 2, -0.3); scene.add(bed);
+    const gl = [];                                                     // a 25 mm grid inside the bed
+    for (let x = 25; x < BW; x += 25) gl.push(x, 0, -0.2, x, BH, -0.2);
+    for (let y = 25; y < BH; y += 25) gl.push(0, y, -0.2, BW, y, -0.2);
+    const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(gl, 3));
+    scene.add(new THREE.LineSegments(gg, new THREE.LineBasicMaterial({ color: 0xb9bec6 })));
+    const edge = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(BW, BH, 0.01)), new THREE.LineBasicMaterial({ color: 0x44546a }));
+    edge.position.set(BW / 2, BH / 2, 0); scene.add(edge);
+    ctl = new OrbitControls(cam, ren.domElement); ctl.target.set(BW / 2, BH / 2, 0); ctl.enableDamping = true;
+    let moved = false; ctl.addEventListener("start", () => { moved = true; });
+    const fit = () => {                                                // the whole bed in view, seen from the front and above
+      const half = Math.tan(cam.fov * Math.PI / 360), d = 0.6 * Math.max(BH, BW / Math.max(0.3, cam.aspect)) / half;
+      cam.position.set(BW / 2, BH / 2 - d * 0.6, d * 0.8); ctl.target.set(BW / 2, BH / 2, 0); ctl.update(); };
+    const parts = new THREE.Group(); scene.add(parts);
+    const size = () => { const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); if (!moved) fit(); };
+    ro = new ResizeObserver(size); ro.observe(view); size();
+    const tick = () => { if (!alive) return; ctl.update(); ren.render(scene, cam); raf = requestAnimationFrame(tick); };
+    tick();
+    const colorOf = ext => { const c = P.fil[ext - 1]; return PCOL[c] || "#8b95a1"; };
+    async function show(n) {
+      if (!alive || !scene) return;
+      const pl = P.plates.filter(p => p.n === n)[0] || P.plates[0]; cur = pl.n;
+      $$(".mftabs button", box).forEach(b => b.classList.toggle("on", +b.dataset.n === cur));
+      while (parts.children.length) { const o = parts.children.pop(); o.traverse(q => { if (q.geometry) q.geometry.dispose(); if (q.material) q.material.dispose(); }); }
+      // the model parts this plate needs, unzipped once each
+      const need = {};
+      pl.obj.forEach(o => o[2].forEach(c => { (need[c[0]] = need[c[0]] || []).push(c[1]); }));
+      const todo = Object.keys(need).filter(f => !Z.parts[f]);
+      if (todo.length) {
+        const files = fflate.unzipSync(Z.buf, { filter: f => todo.indexOf(f.name) >= 0 }), dec = new TextDecoder();
+        todo.forEach(f => { Z.parts[f] = files[f] ? dec.decode(files[f]) : ""; });
+      }
+      const used = {}, M4 = new THREE.Matrix4();
+      pl.obj.forEach(o => {
+        const own = !hi.size || hi.has(o[0]);
+        o[2].forEach(c => {
+          const mesh = mfMeshes(Z.parts[c[0]], [c[1]])[c[1]]; if (!mesh || !mesh.t.length) return;
+          const g = new THREE.BufferGeometry();
+          g.setAttribute("position", new THREE.BufferAttribute(mesh.v, 3)); g.setIndex(new THREE.BufferAttribute(mesh.t, 1));
+          const gn = g.toNonIndexed(); g.dispose(); gn.computeVertexNormals();
+          const col = new THREE.Color(colorOf(c[3]));
+          if (!own) col.lerp(new THREE.Color(0xc9ced6), 0.4);
+          const m = new THREE.Mesh(gn, new THREE.MeshStandardMaterial({ color: col, roughness: 0.75, metalness: 0, transparent: !own, opacity: own ? 1 : 0.55, flatShading: true }));
+          const t = (c[2] || "").trim().split(/\s+/).map(Number);
+          if (t.length === 12) { M4.set(t[0], t[3], t[6], t[9], t[1], t[4], t[7], t[10], t[2], t[5], t[8], t[11], 0, 0, 0, 1); m.applyMatrix4(M4); }
+          parts.add(m);
+          const k = P.fil[c[3] - 1] || "any"; used[k] = (used[k] || 0) + 1;
+        });
+      });
+      const nHi = pl.obj.filter(o => hi.has(o[0])).length;
+      leg.innerHTML = `<b>Plate ${pl.n}</b> <span class="muted">${esc(pl.name)}</span> · ${pl.obj.length} objects · ${Object.keys(used).map(k => `${swatch([k])}${esc(k)}`).join(" ")}
+        ${r ? ` · <span class="mfhi">${nHi ? `${nHi} highlighted: ${esc(r.name)}` : `none of ${esc(r.name)} on this plate`}</span>` : ""}
+        <span class="muted mfhint">drag to turn · scroll or pinch to zoom${P.plates.length > 1 ? " · ← → plates" : ""}</span>`;
+    }
+    try { await show(plateN || (ref && ref.plates[0]) || P.plates[0].n); }
+    catch (e) { leg.textContent = "This plate could not be read: " + (e && e.message || e); console.warn(e); }
+  }
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".mfpv"); if (b) { e.preventDefault(); openPreview(b.dataset.p, b.dataset.r, +b.dataset.n); } });
+
   // ---------- the Prints page's Build order tab: prints, fit checks and assembly in one sequence (site_src/build_order.json)
   // v146q. The assembly and check text is the Build page's (designs.json steps and checks), shown as it stands there.
   const SUPN = { need: "need", check: "check", ordered: "ordered", have: "have" };
@@ -655,7 +791,7 @@
     const prow = id => { const r = PR[id]; if (!r) return "";
       return `<li><a href="#/prints/${esc(id)}" class="oprint">${swatch(pcols(r))}${esc(r.name)}</a>
         <span class="muted">${esc([`× ${r.qty}`, r.g != null ? `${r.g} g` : "", r.min != null ? hm(r.min) : ""].filter(Boolean).join(" · "))} each</span>
-        <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span></li>`; };
+        <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span>${mfLinks(r)}</li>`; };
     const pics = s => (s.pics || []).map(p => { const d = DS[p.design], q = d && d.pics[p.pic]; return q ? `<a class="opic" href="${q.src}" target="_blank" rel="noopener" title="${esc(q.cap)}"><img src="${q.src}" alt="${esc(q.cap)}" loading="lazy"></a>` : ""; }).join("");
     const step = s0 => {
       const s = ST[s0.id], st = status(s), w = waitOn(s), un = s.kind === "check" ? unlocks(s.id) : [];
