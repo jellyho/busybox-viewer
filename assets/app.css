@@ -735,3 +735,4 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .ffe.back path { stroke: #9aa0a8 !important; stroke-dasharray: 2 5; stroke-width: 1.8; }
 .fflegend .lg-back { border-top: 2.5px dotted #9aa0a8; }
 .jorder.house .jol > li { border-left-color: #a9794e; }
+.legend .fchip.ftag { background: none; color: #8a6d00; border: 1.5px solid #c99700; }

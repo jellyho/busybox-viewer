@@ -39,7 +39,8 @@
   }
 
   const hasConn = ids => ids.length > 0 && ids.every(id => JOB[id].connects);   // a side is drawn from connects only when all its jobs have them
-  const FF = hasConn(FIDS), NOFLOW = FF && hasConn(HIDS);           // v147: both sides drawn from their connects
+  // v147i: flow.json's factory_hand: the factory is hand-laid there (cards and labelled arrows like the house), not drawn from connects
+  const FF = hasConn(FIDS) && !D.flow.factory_hand, NOFLOW = FF && hasConn(HIDS);           // v147: both sides drawn from their connects
   const houseOnly = f => (FF ? Object.assign({}, f, { jobs: (f.jobs || []).filter(j => j.id[0] === "H"), edges: (f.edges || []).filter(e => e.from[0] === "H" && e.to[0] === "H"),
     trunks: (f.trunks || []).filter(t => t.from[0] === "H"), checks: null, hub: null, stack: null, _house_bottom: f.stack ? f.stack.house_bottom : f.panels.bottom }) : f);
   // ---------- links between jobs (flow.json) ----------
@@ -65,7 +66,7 @@
     const C = houseOnly(D.flow).checks;
     return `<div class="flowwrap"><svg class="flow" id="flowSvg" role="img" aria-label="How the jobs connect"></svg></div>
       <div class="legend"><span><i class="lg-arrow"></i>object passed on</span>${C ? `<span><i class="lg-check"></i>checked by ${esc(C.from)}</span>` : ""}
-        <span>${chips} shared</span><span><i class="lg-vid"></i>video</span></div>${FF ? ffBlock("factory") : ""}`;
+        <span>${chips} shared</span>${D.flow.factory_hand ? `<span><b class="fchip ftag">count</b> a state the job leaves (a count, a selector, the board in the slot): hover it for what</span>` : ""}<span><i class="lg-vid"></i>video</span></div>${FF ? ffBlock("factory") : ""}`;
   }
   // Drawn from the flow layout (rows, columns, trunks, edges, checks, hub), the same way as the print figure.
   // v147: the factory jobs carry their own connects (catalog.json); then this figure is the house only and the factory
@@ -138,7 +139,7 @@
         return;
       }
       if (e.route === "lane") {
-        const ya = row(e.lane_row), xa = (a.x0 + a.x1) / 2, xb = (b.x0 + b.x1) / 2;
+        const ya = row(e.lane_row), xa = (a.x0 + a.x1) / 2 + (e.dxa || 0), xb = (b.x0 + b.x1) / 2 + (e.dxb || 0);
         line(g, [[xa, a.y0], [xa, ya], [xb, ya], [xb, b.y0]], c, two ? M2 : M); label((xa + xb) / 2, ya, lab, p.lab, lk); return;
       }
       const leftIsA = a.x1 <= b.x0, L = leftIsA ? a : b, Rr = leftIsA ? b : a;
@@ -206,17 +207,20 @@
       const tx = n.x0 + (p === F ? 24 : 18);
       txt(tx, n.y0 + 37, j.id, 26, p.id, { "font-weight": 700 }, g);
       let cx = n.x1 - 12;
-      const chs = D.flow_chips.slice().reverse().filter(c => c.jobs.indexOf(j.id) >= 0);
+      // v147i: a job's state tags (flow.json jobs[].tags: a count, a selector, the board) as outlined pills after its chips
+      const chs = (j.tags || []).slice().reverse().map(t => ({ label: t.label, tag: t })).concat(D.flow_chips.slice().reverse().filter(c => c.jobs.indexOf(j.id) >= 0));
       // v147: chips shrink when they would run into a long id in a narrow box (H11 in the last column)
       const cw = chs.reduce((t, c) => t + c.label.length * 10 + 18 + 6, -6), room = n.x1 - 12 - (tx + j.id.length * 26 * K * 0.74 + 10);
       const sc = Math.max(0.5, Math.min(1, room / Math.max(1, cw)));
       chs.forEach(c => {
         const w = (c.label.length * 10 + 18) * sc;   // the print figure's chip size, so three chips still clear the job id
-        el("rect", { x: cx - w, y: n.y0 + 14 + 13 * (1 - sc), width: w, height: 26 * sc, rx: 11 * sc, fill: c.color }, g);
-        txt(cx - w / 2, n.y0 + 33 - 6 * (1 - sc), c.label, 18 / K * sc, "#ffffff", { "text-anchor": "middle", "font-weight": 700 }, g);
+        const r = el("rect", Object.assign({ x: cx - w, y: n.y0 + 14 + 13 * (1 - sc), width: w, height: 26 * sc, rx: 11 * sc },
+          c.tag ? { fill: "none", stroke: p === H ? H.id : "#f5c518", "stroke-width": 1.6 } : { fill: c.color }), g);
+        const tt = txt(cx - w / 2, n.y0 + 33 - 6 * (1 - sc), c.label, 18 / K * sc, c.tag ? (p === H ? H.id : "#f5c518") : "#ffffff", { "text-anchor": "middle", "font-weight": 700 }, g);
+        if (c.tag && c.tag.title) { el("title", {}, r).textContent = c.tag.title; el("title", {}, tt).textContent = c.tag.title; }
         cx -= w + 6 * sc;
       });
-      wrap(job.name || j.id, 21, n.x1 - tx - 14 - (job.video ? 30 : 0)).slice(0, 2).forEach((ln, k) => txt(tx, n.y0 + 69 + k * 25 * K, ln, 21, p.txt, {}, g));
+      wrap(job.name || j.id, 21, n.x1 - tx - 14 - (job.video ? 30 : 0)).slice(0, n.y1 - n.y0 >= 135 ? 3 : 2).forEach((ln, k) => txt(tx, n.y0 + 69 + k * 25 * K, ln, 21, p.txt, {}, g));
       if (job.video) {
         const bx = n.x1 - 22, by = n.y1 - 22;
         el("circle", { cx: bx, cy: by, r: 12, fill: "#d9443a" }, g);
@@ -392,7 +396,7 @@
       <section class="ov ${side}" id="ov" data-side="${side}" aria-label="${esc(S.title)}: the jobs in story order"></section>
       ${S.image ? `<figure class="scene">${sceneImg(side, S.title)}${rackSwitch(side)}</figure>` : ""}
       ${tiles(S.jobs)}
-      ${hasConn(S.jobs) ? `<section class="sec"><h2>How the ${side} jobs connect</h2>${ffBlock(side)}</section>${jobOrder(side)}` : ""}
+      ${hasConn(S.jobs) ? `${side === "factory" && !FF ? "" : `<section class="sec"><h2>How the ${side} jobs connect</h2>${ffBlock(side)}</section>`}${jobOrder(side)}` : ""}
     </div>`;
     drawOverview(); mountFlow();
   }
