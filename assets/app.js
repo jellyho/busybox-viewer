@@ -1243,7 +1243,7 @@
     const pid = id => M.parts[id];
     const row = k => {
       const g = G[k], x = g.x, isF = g.kind === "print";
-      const ttl = isF ? x.file.replace(/^h2d_v146x?_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
+      const ttl = isF ? x.file.replace(/^h2d_v146[a-z]?_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
       const P = isF ? (D.mf || {})[x.file] : null, hold = isF && (x.status === "pending redesign" || x.status === "on hold"), tk = { "final, ready to print": "final", "printed": "printed", "pending redesign": "pending", "on hold": "hold" }[x.status];
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm], c = isF ? (PR[pid(ids[0]).print] ? pcols(PR[pid(ids[0]).print]) : []) : [];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
