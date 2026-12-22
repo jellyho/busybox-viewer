@@ -981,6 +981,19 @@
   }
 
   // ---------- v146u: the Prints page's Instructions tab: step by step, large pictures (site_src/instructions_<area>.json)
+  // v147n: the top bar's Instructions page: every module with instructions, and the 3D Assembly views, one click away
+  function renderInstrList() {
+    const I = D.instr || {}, A = D.asm || {};
+    const card = (href, title, sub, pic) => `<a class="icard" href="${href}">${pic ? `<img src="${pic}" alt="" loading="lazy">` : ""}<span><b>${esc(title)}</b><span class="muted">${esc(sub)}</span></span></a>`;
+    const firstPic = x => { const st = (x.steps || [])[0] || {}; const q = (st.pics || [])[0] || st.pic || null; return q && (q.src || q) || (x.hardware && x.hardware.src) || ""; };
+    main.innerHTML = `<div class="wrap prints">
+      <div class="pagehead"><h1>Instructions</h1><span class="count">Step-by-step build instructions and the 3D assemblies, by module</span></div>
+      <section class="sec"><h2>Build instructions</h2><div class="icards">${Object.keys(I).map(k => card(`#/instructions/${esc(k)}`, I[k].title || k,
+        I[k].withdrawn ? "being redone" : `${(I[k].steps || []).length} steps${I[k].updated ? " · " + I[k].updated : ""}`, I[k].withdrawn ? "" : firstPic(I[k]))).join("") || `<p class="muted">No module has instructions yet.</p>`}</div></section>
+      <section class="sec"><h2>3D Assembly</h2><div class="icards">${Object.keys(A).map(k => card(`#/assembly/${esc(k)}`, A[k].title || k,
+        `${A[k].parts.filter(x => x.kind !== "board").length} parts in place · tick what you have printed`, "")).join("") || `<p class="muted">No module has a 3D assembly yet.</p>`}</div></section>
+    </div>`;
+  }
   function renderInstr(areaKey) {
     const I = D.instr || {}, keys = Object.keys(I);
     if (!keys.length) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no instructions.</p></div>`; return; }
@@ -1370,8 +1383,12 @@
     else if (page === "house" || page === "factory") { renderSide(page); document.title = `${D.sides[page].title} · BusyBox`; }
     else if (page === "connections") { renderConnections(); document.title = "Connections · BusyBox"; }
     else if (page === "prints" && parts[1] === "order") { renderOrder(parts[2] || ""); document.title = "Build order · BusyBox"; }
-    else if (page === "prints" && parts[1] === "instructions") { renderInstr(parts[2] || ""); document.title = "Instructions · BusyBox"; }
-    else if (page === "prints" && parts[1] === "assembly") { renderAsm(parts[2] || ""); document.title = "Assembly · BusyBox"; }
+    else if (page === "prints" && parts[1] === "instructions") { renderInstr(parts[2] || ""); document.title = "Instructions · BusyBox"; nav = "instructions"; }
+    // v147n: Instructions and Assembly on the top bar (#/instructions[/<area>[/<n>]], #/assembly[/<module>]); the #/prints/... URLs stay
+    else if (page === "instructions" && parts[1]) { renderInstr(parts[1]); document.title = "Instructions · BusyBox"; }
+    else if (page === "instructions") { renderInstrList(); document.title = "Instructions · BusyBox"; }
+    else if (page === "assembly") { renderAsm(parts[1] || ""); document.title = "Assembly · BusyBox"; }
+    else if (page === "prints" && parts[1] === "assembly") { renderAsm(parts[2] || ""); document.title = "Assembly · BusyBox"; nav = "assembly"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
     else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
@@ -1382,6 +1399,7 @@
     const at = page === "build" && parts[1] ? document.getElementById("b-" + parts[1])      // #/build/<design id>
       : page === "prints" && parts[1] === "order" && parts[3] ? document.getElementById("o-" + parts[3])      // #/prints/order/<area>/<step>
       : page === "prints" && parts[1] === "instructions" && parts[3] ? document.getElementById("i-" + parts[3])
+      : page === "instructions" && parts[2] ? document.getElementById("i-" + parts[2])
       : page === "prints" && parts[1] && parts[1] !== "order" && parts[1] !== "instructions" && parts[1] !== "assembly" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
     if (at) at.scrollIntoView(); else window.scrollTo(0, 0);
   }
