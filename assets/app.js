@@ -1295,7 +1295,7 @@
         <div class="aview"><div class="mfmsg">Loading the viewer…</div><div class="atools"><label><input type="checkbox" class="acover" checked> cover</label><label><input type="checkbox" class="aboard" checked> board</label><button type="button" class="btn sm areset">Reset view</button></div><div class="apick" aria-live="polite"></div></div>
         <div class="alist">
           <section><h3 class="pgrp">Print files<span class="asub" data-sub="f"></span></h3>${files.map(row).join("")}</section>
-          <section><h3 class="pgrp">Bought<span class="asub" data-sub="s"></span></h3>${sups.map(row).join("")}</section>
+          ${sups.length ? `<section><h3 class="pgrp">Bought<span class="asub" data-sub="s"></span></h3>${sups.map(row).join("")}</section>` : `<p class="muted">Nothing to buy: every part is printed.</p>`}
         </div></div></div>`;
     const view = $(".aview"), pick = $(".apick");
     let paint = () => {}, focus = () => {};
@@ -1306,7 +1306,7 @@
         const r = $(`.arow[data-k="${CSS.escape(k)}"]`); if (r) r.classList.toggle("own", o); });
       $(".atot").textContent = `${own} / ${parts.length} parts owned · ${Math.round(100 * own / parts.length)}%`;
       $(".abar i").style.width = (100 * own / parts.length) + "%";
-      ["f", "s"].forEach(t => { $(`.asub[data-sub="${t}"]`).textContent = `${sub[t][0]} / ${sub[t][1]} parts`; });
+      ["f", "s"].forEach(t => { const e = $(`.asub[data-sub="${t}"]`); if (e) e.textContent = `${sub[t][0]} / ${sub[t][1]} parts`; });
     };
     const select = (ids, from3d) => {
       sel = ids && ids.length ? new Set(ids) : null;
