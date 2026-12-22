@@ -752,3 +752,21 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .tier.provisional { background: #b7791f; }
 .tier.hold { background: #c77700; }
 .sg.hold { border-top-color: #c77700; background: #fff8ec; }
+/* v147t: Print now / Don't print yet */
+.pplan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.pp { background: var(--panel); border: 1px solid var(--line); border-top: 5px solid var(--line); border-radius: var(--r); padding: 12px 14px; min-width: 0; }
+.pp.now { border-top-color: #23843c; }
+.pp.wait { border-top-color: #c77700; }
+.pp.done { grid-column: 1 / -1; border-top-color: #66717f; }
+.pp h2, .pp summary { margin: 0; font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; cursor: default; }
+.pp summary { cursor: pointer; font-size: 15px; }
+.pp h2 span, .pp summary span { font: 700 13px var(--mono); background: var(--soft); border-radius: 10px; padding: 1px 8px; }
+.pp.now h2 span { background: #dff2e4; color: #1d5c2c; }
+.pp.wait h2 span { background: #fff0d6; color: #7a4a00; }
+.pp > p { margin: 2px 0 8px; font-size: 13px; }
+.pp ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 520px; overflow-y: auto; }
+.pp li { font-size: 14px; line-height: 1.4; padding: 5px 0; border-top: 1px solid var(--soft); overflow-wrap: anywhere; }
+.pp li a { color: var(--ink); }
+.pp li a b { font-weight: 600; }
+.pwhy { font-size: 12.5px; color: #7a4a00; }
+@media (max-width: 760px) { .pplan { grid-template-columns: minmax(0, 1fr); } }

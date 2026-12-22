@@ -648,7 +648,7 @@
     const P = D.prints;
     if (!P) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no prints list.</p></div>`; return; }
     const rows = P.prints, left = r => Math.max(0, r.qty - r.done);
-    const queue = rows.filter(r => r.start === "now" && printState(r) !== "done").sort((a, b) => (a.prio || 99) - (b.prio || 99));
+    const queue = rows.filter(r => r.start === "now" && printState(r) !== "done" && !waitWhy(r)).sort((a, b) => (a.prio || 99) - (b.prio || 99));
     const tot = rows.reduce((s, r) => s + r.qty, 0), done = rows.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
     const qMin = queue.reduce((s, r) => s + (r.min || 0) * left(r), 0), qG = queue.reduce((s, r) => s + (r.g || 0) * left(r), 0);
     const n = st => rows.filter(r => printState(r) === st).length;
@@ -715,6 +715,7 @@
     main.innerHTML = `<div class="wrap prints">
       <div class="pagehead"><h1>Prints</h1><span class="count">${rows.length} printed parts in the kit · list of ${esc(P.updated)}</span></div>
       ${ptabs("list")}
+      ${printPlan(rows)}
       <div class="pstats">
         <div><b>${done} / ${tot}</b><span>pieces printed</span><i class="pbar"><i style="width:${tot ? (done / tot * 100).toFixed(1) : 0}%"></i></i></div>
         <div class="now"><b>${hm(qMin)}</b><span>ready to print now, ${queue.length} lines, about ${qG >= 1000 ? (qG / 1000).toFixed(1) + " kg" : Math.round(qG) + " g"}</span></div>
@@ -753,6 +754,28 @@
       const old = mfOld(P, x.plates);
       return `<span class="mfitem${old ? " old" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
         ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}</span>`; }).join("")}</div>`;
+  }
+  // v147t: PRINT NOW / DON'T PRINT YET / printed, across every module: a row waits when mf_notes.json's plan gives a reason,
+  // when its file is being remade or missing, or when its tier is on hold, pending, provisional or superseded
+  function waitWhy(r) {
+    const P = D.plan || {}, t = (D.tiers || {})[r.id];
+    if (printState(r) === "done") return "";
+    if (P[r.id]) return P[r.id];
+    if (t && ["hold", "pending", "provisional", "superseded"].indexOf(t.t) >= 0) return t.note || TIERL[t.t];
+    if (r.state === "missing") return "No file yet: it waits for the CAD.";
+    if (r.state === "stale") return "The file is being remade: " + (String(r.why || "").replace(/^Remake the (file|label)[:.]?\s*/i, "").split(/(?<=\.)\s/)[0] || "see its card") ;
+    return "";
+  }
+  function printPlan(rows) {
+    const AREA = {}; ((D.prints || {}).areas || []).forEach(a => { AREA[a[0]] = a[1]; });
+    const done = rows.filter(r => printState(r) === "done"), wait = rows.filter(r => printState(r) !== "done" && waitWhy(r));
+    const now = rows.filter(r => printState(r) !== "done" && !waitWhy(r));
+    const item = (r, why) => `<li><a href="#/prints/${esc(r.id)}">${swatch(pcols(r))}<b>${esc(r.name)}</b></a> <span class="muted">${esc(AREA[r.area] || r.area)}${r.g != null ? " · " + r.g + " g" : ""}${r.qty > 1 ? " · × " + r.qty : ""}</span>${why ? `<div class="pwhy">${esc(why)}</div>` : ""}</li>`;
+    return `<section class="pplan" aria-label="What to print">
+      <div class="pp now"><h2>Print now <span>${now.length}</span></h2><p class="muted">Final, and not waiting on any decision.</p><ul>${now.map(r => item(r, "")).join("")}</ul></div>
+      <div class="pp wait"><h2>Don't print yet <span>${wait.length}</span></h2><p class="muted">On hold, pending a redesign or a decision, provisional, or the file is being made.</p><ul>${wait.map(r => item(r, waitWhy(r))).join("")}</ul></div>
+      <details class="pp done"><summary>Printed <span>${done.length}</span></summary>${done.length ? `<ul>${done.map(r => item(r, "")).join("")}</ul>` : `<p class="muted">Nothing marked printed yet.</p>`}</details>
+    </section>`;
   }
   // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
   // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
