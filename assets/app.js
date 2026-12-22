@@ -1245,7 +1245,12 @@
   const fkey = x => x.file + "#" + x.plate + (x.status === "pending redesign" ? "#pending" : "");   // a file's superseded parts apart
   function renderAsm(modKey) {
     const A = D.asm || {}, keys = Object.keys(A);
-    if (!keys.length) { main.innerHTML = `<div class="wrap"><p class="muted">No module has an assembly yet.</p></div>`; return; }
+    if (!keys.length) {                 // v147v: a module whose 3D view is being updated shows a note and a picture instead
+      const N = D.asm_note, R = N && ((D.prints || {}).prints || []).filter(r => r.id === N.pic_from)[0], pic = R && (R.pics || [])[0];
+      main.innerHTML = `<div class="wrap prints asm"><div class="pagehead"><h1>Assembly</h1><span class="count">3D views of the modules</span></div>${ptabs("asm")}
+        ${N ? `<p class="imaynote"><span class="imay">updating</span> ${esc(N.text)}</p>${pic ? `<figure class="asmpic"><img src="${pic.src}" alt="${esc(pic.cap)}"><figcaption class="muted">${esc(pic.cap)}</figcaption></figure>` : ""}` : `<p class="muted">No module has an assembly yet.</p>`}</div>`;
+      return;
+    }
     const mod = keys.indexOf(modKey) >= 0 ? modKey : keys[0], M = A[mod];
     const SU = {}; ((D.prints || {}).supplies || []).forEach(x => { if (x.id) SU[x.id] = x; });
     const PR = {}; ((D.prints || {}).prints || []).forEach(r => { PR[r.id] = r; });
@@ -1266,17 +1271,17 @@
     const pid = id => M.parts[id];
     const row = k => {
       const g = G[k], x = g.x, isF = g.kind === "print";
-      const ttl = isF ? x.file.replace(/^h2d_v146[a-z]?_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
+      const ttl = isF ? x.file.replace(/^h2d_v146[a-z0-9]*_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
       const P = isF ? (D.mf || {})[x.file] : null, hold = isF && (x.status === "pending redesign" || x.status === "on hold"), tk = { "final, ready to print": "final", "printed": "printed", "pending redesign": "pending", "on hold": "hold" }[x.status];
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm], c = isF ? (PR[pid(ids[0]).print] ? pcols(PR[pid(ids[0]).print]) : []) : [];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
       return `<div class="arow${hold ? " hold" : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
-        <label class="atick"><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}><span>${isF ? "printed" : "have"}</span></label>
+        <label class="atick"${hold ? ' title="Don\'t print yet"' : ""}><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}${hold ? " disabled" : ""}><span>${isF ? "printed" : "have"}</span></label>
         <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}${isF ? ` <span class="muted">· plate ${x.plate}</span>` : ""}</button>
           <span class="acount" data-c="${esc(k)}"></span>
           ${isF ? tierB(tk || x.status) : ""}
           ${isF && P && !hold ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a><button type="button" class="mfpv sm" data-p="${esc(x.file)}" data-r="${esc(x.print)}" data-n="${x.plate}">Preview</button>` : ""}
-          ${isF && hold ? `<span class="mfdl sm dis" title="Pending redesign: not ready to print">no download: pending redesign</span><div class="aholdn">${esc(x.note || (tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
+          ${isF && hold ? `<span class="mfdl sm dis" title="${x.status === "on hold" ? "Don't print yet" : "Pending redesign: not ready to print"}">no download: ${x.status === "on hold" ? "don't print yet" : "pending redesign"}</span><div class="aholdn">${esc(x.note || (tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
           <ul class="aitems">${its}</ul></div></div>`;
     };
     const tabs = keys.length > 1 ? `<div class="pfilters">${keys.map(k => `<a class="pf${k === mod ? " on" : ""}" href="#/prints/assembly/${esc(k)}">${esc(A[k].title)}</a>`).join("")}</div>` : "";
@@ -1284,6 +1289,7 @@
       <div class="pagehead"><h1>Prints</h1><span class="count">Assembly · ${esc(M.title)} · ${parts.length} parts</span></div>
       ${ptabs("asm")}${tabs}${splitBox(mod)}
       <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Tick a print file when its plate is printed and a supply when you have it: the parts they cover turn <b class="agreen">green</b>. Grey parts are still to print; darker outlined ones are bought. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
+      ${M.note ? `<p class="imaynote"><span class="imay">not shown</span> ${esc(M.note)}</p>` : ""}
       <div class="aprog"><div class="abar"><i></i></div><span class="atot"></span></div>
       <div class="agrid">
         <div class="aview"><div class="mfmsg">Loading the viewer…</div><div class="atools"><label><input type="checkbox" class="acover" checked> cover</label><label><input type="checkbox" class="aboard" checked> board</label><button type="button" class="btn sm areset">Reset view</button></div><div class="apick" aria-live="polite"></div></div>
