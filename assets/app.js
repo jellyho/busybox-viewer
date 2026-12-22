@@ -756,7 +756,7 @@
   }
   // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
   // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
-  const TIERL = { final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print" };   // v147k: v146x
+  const TIERL = { final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional" };   // v147k: v146x
   const tierOf = r => (D.tiers || {})[r.id] || null;
   const tierB = t => `<span class="tier ${esc(t)}">${esc(TIERL[t] || t)}</span>`;
   const holdTag = r => { const t = tierOf(r); return t ? `<div class="phold">${tierB(t.t)} ${esc(t.note || "")}</div>` : ""; };
