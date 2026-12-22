@@ -138,6 +138,10 @@
         lab.forEach((ln, k) => txt(right ? cx + 24 : cx - 24, ym + 7 + (k - (lab.length - 1) / 2) * 26 * K, ln, 21, p.lab, Object.assign({ "text-anchor": right ? "start" : "end" }, halo), lg));
         return;
       }
+      if (e.route === "down") {            // v147j: from a's foot down to row e.row, then across into b's near side
+        const xa = (a.x0 + a.x1) / 2 + (e.dxa || 0), y = row(e.row), xe = a.x1 <= b.x0 ? b.x0 - 2 : b.x1 + 2;
+        line(g, [[xa, a.y1], [xa, y], [xe, y]], c, two ? M2 : M); label((xa + xe) / 2, y, lab, p.lab, lk); return;
+      }
       if (e.route === "lane") {
         const ya = row(e.lane_row), xa = (a.x0 + a.x1) / 2 + (e.dxa || 0), xb = (b.x0 + b.x1) / 2 + (e.dxb || 0);
         line(g, [[xa, a.y0], [xa, ya], [xb, ya], [xb, b.y0]], c, two ? M2 : M); label((xa + xb) / 2, ya, lab, p.lab, lk); return;
@@ -181,9 +185,12 @@
       const srt = p => js.filter(j => j[0] === p).sort((u, v) => +u.slice(1) - +v.slice(1)).join(" ");
       const parts = [[hub.title, 30, "#4a4e55", 700], [hub.sub || "", 19, "#6b7078", 400], [srt("H"), 21, H.id, 700], [srt("F"), 21, F.box, 700]];
       const w = parts.reduce((s, q) => s + q[0].length * q[1] * K * 0.56 + 34, 40), xm = (P.house[0] + P.house[1]) / 2, h = ST.gap - 28, y0 = hb + 14;
-      el("rect", { x: xm - w / 2, y: y0, width: w, height: h, rx: h / 2, fill: "#ffffff", stroke: ch ? ch.color : "#888", "stroke-width": 2.4 });
+      const pill = el("rect", { x: xm - w / 2, y: y0, width: w, height: h, rx: h / 2, fill: "#ffffff", stroke: ch ? ch.color : "#888", "stroke-width": 2.4 });
       const t = el("text", { x: xm, y: y0 + h / 2 + 10, "text-anchor": "middle" });
       parts.forEach((q, k) => { const s = el("tspan", { dx: k ? 34 : 0, "font-size": (q[1] * K).toFixed(1), fill: q[2], "font-weight": q[3] }, t); s.textContent = q[0]; });
+      try {                             // v147j: the pill fits the text as drawn (the estimate above ran short: "Cart" stuck out)
+        const bb = t.getBBox(); if (bb.width > 0) { const ww = bb.width + 64; pill.setAttribute("x", bb.x + bb.width / 2 - ww / 2); pill.setAttribute("width", ww); }
+      } catch (e) { /* not laid out: keep the estimate */ }
     } else if (hub) {
       const hx = (P.house[1] + P.factory[0]) / 2, y0 = row(hub.rows[0]) - 30, y1 = row(hub.rows[1]) + 30;
       const ch = D.flow_chips.filter(c => c.label === hub.chip)[0], js = ch ? ch.jobs : [];
@@ -209,18 +216,24 @@
       let cx = n.x1 - 12;
       // v147i: a job's state tags (flow.json jobs[].tags: a count, a selector, the board) as outlined pills after its chips
       const chs = (j.tags || []).slice().reverse().map(t => ({ label: t.label, tag: t })).concat(D.flow_chips.slice().reverse().filter(c => c.jobs.indexOf(j.id) >= 0));
-      // v147: chips shrink when they would run into a long id in a narrow box (H11 in the last column)
-      const cw = chs.reduce((t, c) => t + c.label.length * 10 + 18 + 6, -6), room = n.x1 - 12 - (tx + j.id.length * 26 * K * 0.74 + 10);
-      const sc = Math.max(0.5, Math.min(1, room / Math.max(1, cw)));
+      // v147j: chips keep one size; on a card tall enough, those that do not fit beside the id go on a second line under it
+      // (the name moves down); a short card (the house's) shrinks them instead, as before
+      const room = n.x1 - 12 - (tx + j.id.length * 26 * K * 0.74 + 10), canWrap = n.y1 - n.y0 >= 150;
+      const cwAll = chs.reduce((t, c) => t + c.label.length * 10 + 24, -6), sc = canWrap ? 1 : Math.max(0.6, Math.min(1, (room + 8) / Math.max(1, cwAll)));
+      let used = 0, line2 = false;
       chs.forEach(c => {
-        const w = (c.label.length * 10 + 18) * sc;   // the print figure's chip size, so three chips still clear the job id
-        const r = el("rect", Object.assign({ x: cx - w, y: n.y0 + 14 + 13 * (1 - sc), width: w, height: 26 * sc, rx: 11 * sc },
+        const w = (c.label.length * 10 + 18) * sc;   // the print figure's chip size
+        if (canWrap && !line2 && used > 0 && used + w > room + 8) { line2 = true; cx = n.x1 - 12; }
+        if (!line2) used += w + 6;
+        const dy = line2 ? 32 : 0;
+        const r = el("rect", Object.assign({ x: cx - w, y: n.y0 + 14 + dy + 13 * (1 - sc), width: w, height: 26 * sc, rx: 11 * sc },
           c.tag ? { fill: "none", stroke: p === H ? H.id : "#f5c518", "stroke-width": 1.6 } : { fill: c.color }), g);
-        const tt = txt(cx - w / 2, n.y0 + 33 - 6 * (1 - sc), c.label, 18 / K * sc, c.tag ? (p === H ? H.id : "#f5c518") : "#ffffff", { "text-anchor": "middle", "font-weight": 700 }, g);
+        const tt = txt(cx - w / 2, n.y0 + 33 + dy - 6 * (1 - sc), c.label, 18 / K * sc, c.tag ? (p === H ? H.id : "#f5c518") : "#ffffff", { "text-anchor": "middle", "font-weight": 700 }, g);
         if (c.tag && c.tag.title) { el("title", {}, r).textContent = c.tag.title; el("title", {}, tt).textContent = c.tag.title; }
         cx -= w + 6 * sc;
       });
-      wrap(job.name || j.id, 21, n.x1 - tx - 14 - (job.video ? 30 : 0)).slice(0, n.y1 - n.y0 >= 135 ? 3 : 2).forEach((ln, k) => txt(tx, n.y0 + 69 + k * 25 * K, ln, 21, p.txt, {}, g));
+      const ny = n.y0 + 69 + (line2 ? 30 : 0), nl = Math.max(1, 1 + Math.floor((n.y1 - 4 - ny) / (25 * K)));
+      wrap(job.name || j.id, 21, n.x1 - tx - 14 - (job.video ? 30 : 0)).slice(0, nl).forEach((ln, k) => txt(tx, ny + k * 25 * K, ln, 21, p.txt, {}, g));
       if (job.video) {
         const bx = n.x1 - 22, by = n.y1 - 22;
         el("circle", { cx: bx, cy: by, r: 12, fill: "#d9443a" }, g);
