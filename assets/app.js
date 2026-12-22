@@ -1365,7 +1365,7 @@
           const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 35), new THREE.LineBasicMaterial({ color: 0x2a2f36 })); o.add(e); o.userData.edge = e; }
         if (!brd) box.expandByObject(o);
       });
-      const cover = M.parts.filter(x => x.mat === "acrylic" || /cover_bar/.test(x.stem || "")).map(x => meshes[x.id]);
+      const cover = M.parts.filter(x => x.mat === "acrylic" || /cover_bar/.test(x.stem || "") || /^Front quadrant/.test(x.name || "")).map(x => meshes[x.id]);
       const board = M.parts.filter(x => x.kind === "board").map(x => meshes[x.id]);
       $(".acover").addEventListener("change", e => { cover.forEach(o => { o.visible = e.target.checked; }); });
       $(".aboard").addEventListener("change", e => { board.forEach(o => { o.visible = e.target.checked; }); });
