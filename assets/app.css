@@ -739,3 +739,4 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 /* v147k: superseded drive prints */
 .tier.superseded { background: #6b7078; }
 .sg.superseded { border-top-color: #6b7078; background: #f3f4f6; }
+.oinstr.pend { color: var(--faint); font-style: italic; }

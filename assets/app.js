@@ -949,7 +949,8 @@
         ${s.kind !== "print" && (s.uses || s.print) ? `<div class="ouses">Uses ${[s.print].filter(Boolean).concat(s.uses || []).filter((x, i, a) => a.indexOf(x) === i).map(id => PR[id] ? `<a href="#/prints/${esc(id)}" class="${left(PR[id]) ? "" : "ok"}">${swatch(pcols(PR[id]))}${esc(id)}</a>` : "").join(" ")}</div>` : ""}
         ${s.doc ? `<div class="odoc">${s.kind === "check" ? "<b>Pass:</b> " : ""}${esc(s.doc.text)} <span class="osrc">${esc(s.doc.src)}</span></div>` : ""}
         ${from ? `<${s.kind === "check" ? "ul" : "ol"} class="ofrom">${from}</${s.kind === "check" ? "ul" : "ol"}>` : ""}
-        ${instrLink(area, instrFor(area, s.id))}
+        ${instrLink(area, instrFor(area, s.id)) || ((D.instr || {})[area] && !D.instr[area].withdrawn && s.kind !== "print" && !s.optional
+          ? `<span class="oinstr pend">Instructions: pending (its parts wait on a redesign or are unchanged; not written yet)</span>` : "")}
         ${s.gap ? `<div class="ogap">${esc(s.gap)}</div>` : ""}
         ${(s.needs || []).length ? `<div class="oneeds"><span>Needs</span><ul>${s.needs.map(need).join("")}</ul></div>` : ""}
         ${un.length ? `<div class="ounl">Unlocks ${un.map(ref).join(", ")}</div>` : ""}
