@@ -680,7 +680,7 @@
       const all = rows.filter(r => r.area === a[0]), shown = all.filter(keep);
       if (!shown.length) return "";
       const q = all.reduce((s, r) => s + r.qty, 0), d = all.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
-      const rk = r => ({ final: 0, printed: 1, pending: 3 }[(tierOf(r) || {}).t] ?? 2);
+      const rk = r => ({ printed: 0, final: 1, pending: 3, superseded: 4 }[(tierOf(r) || {}).t] ?? 2);
       return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>${splitBox(a[0])}
         <div class="prows">${shown.slice().sort((x, y) => rk(x) - rk(y)).map(r => {
           const st = printState(r), qi = queue.indexOf(r);
@@ -749,22 +749,22 @@
     const xs = (r.mf || []).filter(x => M[x.p]);
     if (!xs.length) return "";
     return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
-      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">pending redesign: not ready</span></span>`;
+      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${tierOf(r).t === "superseded" ? "superseded: do not print" : "pending redesign: not ready"}</span></span>`;
       const old = mfOld(P, x.plates);
       return `<span class="mfitem${old ? " old" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
         ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}</span>`; }).join("")}</div>`;
   }
   // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
   // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
-  const TIERL = { final: "final, printed", printed: "printed, may change", pending: "pending redesign" };
+  const TIERL = { final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print" };   // v147k: v146x
   const tierOf = r => (D.tiers || {})[r.id] || null;
   const tierB = t => `<span class="tier ${esc(t)}">${esc(TIERL[t] || t)}</span>`;
   const holdTag = r => { const t = tierOf(r); return t ? `<div class="phold">${tierB(t.t)} ${esc(t.note || "")}</div>` : ""; };
-  const withheld = (r, name) => { const t = tierOf(r); return !!t && t.t === "pending" && (t.keep || []).indexOf(name) < 0; };
+  const withheld = (r, name) => { const t = tierOf(r); return !!t && (t.t === "pending" || t.t === "superseded") && (t.keep || []).indexOf(name) < 0; };
   function splitBox(area) {
     const X = (D.split || {})[area]; if (!X) return "";
     return `<div class="split"><p><b>${esc(X.date)}.</b> ${esc(X.note)}</p><div class="splitg">${X.groups.map(g => { const P = g.file ? (D.mf || {})[g.file] : null;
-      return `<div class="sg ${esc(g.t)}"><div class="sgh">${tierB(g.t)}<b>${esc(g.label)}</b></div>${g.file ? `<code class="pfile">${esc(g.file)}</code>` : ""}<p>${esc(g.text)}</p>${P && g.t !== "pending" ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a>` : ""}</div>`; }).join("")}</div></div>`;
+      return `<div class="sg ${esc(g.t)}"><div class="sgh">${tierB(g.t)}<b>${esc(g.label)}</b></div>${g.file ? `<code class="pfile">${esc(g.file)}</code>` : ""}<p>${esc(g.text)}</p>${P && g.t !== "pending" && g.t !== "superseded" ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a>` : ""}</div>`; }).join("")}</div></div>`;
   }
   // v146t: a project's superseded plates (site_src/mf_notes.json): the note, when the plates shown include one
   const mfOld = (P, plates) => (P.superseded && (plates || []).some(n => P.superseded.plates.indexOf(n) >= 0) ? P.superseded.note : "");
@@ -984,6 +984,12 @@
     const I = D.instr || {}, keys = Object.keys(I);
     if (!keys.length) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no instructions.</p></div>`; return; }
     const area = keys.indexOf(areaKey) >= 0 ? areaKey : keys[0], A = I[area];
+    if (A.withdrawn) {                  // v147k: withdrawn site-side (instr_notes.json): the note and the way to the 3D view
+      main.innerHTML = `<div class="wrap prints instr"><div class="pagehead"><h1>Prints</h1><span class="count">Instructions · ${esc(A.title)}</span></div>
+        ${ptabs("instr")}<p class="imaynote"><span class="imay">being redone</span> ${esc(A.withdrawn)}</p>
+        <p><a class="btn" href="#/prints/assembly">Open the 3D Assembly &rarr;</a> <a class="btn" href="#/prints/order">Build order &rarr;</a></p></div>`;
+      return;
+    }
     const PR = {}, SU = {}, BO = {};
     ((D.prints || {}).prints || []).forEach(r => { PR[r.id] = r; });
     ((D.prints || {}).supplies || []).forEach(x => { if (x.id) SU[x.id] = x; });
@@ -1060,6 +1066,7 @@
       return `<section class="sec bd" id="b-${esc(d.id)}">
         <div class="bhead"><h2>${esc(d.name)}</h2><span class="bmeta">${d.where ? esc(d.where) : ""}
           ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}</span></div>
+        ${(D.design_notes || {})[d.id] ? `<p class="imaynote"><span class="imay">${esc(D.design_notes[d.id].badge || "note")}</span> ${esc(D.design_notes[d.id].note)} ${D.asm && D.asm.drive ? `<a href="#/prints/assembly">3D Assembly (v146x) &rarr;</a>` : ""}</p>` : ""}
         <p class="bsum">${esc(d.summary)}</p>
         ${ord.length ? `<p class="bord">${ord.map(k => `<a href="#/prints/order/${esc(k)}">Build order: ${esc(D.order.areas[k].title)}, with its prints and fit checks &rarr;</a>`).join(" ")}</p>` : ""}
         ${pics ? `<div class="bpics">${pics}</div>` : ""}
@@ -1214,7 +1221,7 @@
       const nm = x.name.replace(/\s*\([^)]*\)\s*$/, "");
       (G[k].items[nm] = G[k].items[nm] || []).push(x.id); G[k].ids.push(x.id); x.g = k; x.nm = nm;
     });
-    const srk = k => ({ "final, printed": 0, "printed, may change": 1 }[G[k].x.status] ?? 2);
+    const srk = k => ({ "printed": 0, "final, ready to print": 1 }[G[k].x.status] ?? 2);
     const files = order.filter(k => G[k].kind === "print").sort((a, b) => srk(a) - srk(b) || a.localeCompare(b, "en", { numeric: true }));
     const sups = order.filter(k => G[k].kind === "supply");
     let T = asmLoad(mod), sel = null;
@@ -1222,8 +1229,8 @@
     const pid = id => M.parts[id];
     const row = k => {
       const g = G[k], x = g.x, isF = g.kind === "print";
-      const ttl = isF ? x.file.replace(/^h2d_v146_drive_|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
-      const P = isF ? (D.mf || {})[x.file] : null, hold = isF && x.status === "pending redesign", tk = { "final, printed": "final", "printed, may change": "printed", "pending redesign": "pending" }[x.status];
+      const ttl = isF ? x.file.replace(/^h2d_v146x?_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
+      const P = isF ? (D.mf || {})[x.file] : null, hold = isF && x.status === "pending redesign", tk = { "final, ready to print": "final", "printed": "printed", "pending redesign": "pending" }[x.status];
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm], c = isF ? (PR[pid(ids[0]).print] ? pcols(PR[pid(ids[0]).print]) : []) : [];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
       return `<div class="arow${hold ? " hold" : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">

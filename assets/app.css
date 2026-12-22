@@ -736,3 +736,6 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .fflegend .lg-back { border-top: 2.5px dotted #9aa0a8; }
 .jorder.house .jol > li { border-left-color: #a9794e; }
 .legend .fchip.ftag { background: none; color: #8a6d00; border: 1.5px solid #c99700; }
+/* v147k: superseded drive prints */
+.tier.superseded { background: #6b7078; }
+.sg.superseded { border-top-color: #6b7078; background: #f3f4f6; }
