@@ -680,7 +680,7 @@
       const all = rows.filter(r => r.area === a[0]), shown = all.filter(keep);
       if (!shown.length) return "";
       const q = all.reduce((s, r) => s + r.qty, 0), d = all.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
-      const rk = r => ({ printed: 0, final: 1, pending: 3, superseded: 4 }[(tierOf(r) || {}).t] ?? 2);
+      const rk = r => ({ printed: 0, hold: 1, final: 1, pending: 3, superseded: 4 }[(tierOf(r) || {}).t] ?? 2);
       return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>${splitBox(a[0])}
         <div class="prows">${shown.slice().sort((x, y) => rk(x) - rk(y)).map(r => {
           const st = printState(r), qi = queue.indexOf(r);
@@ -749,22 +749,22 @@
     const xs = (r.mf || []).filter(x => M[x.p]);
     if (!xs.length) return "";
     return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
-      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${tierOf(r).t === "superseded" ? "superseded: do not print" : "pending redesign: not ready"}</span></span>`;
+      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${{ superseded: "superseded: do not print", hold: "on hold: not to print yet" }[tierOf(r).t] || "pending redesign: not ready"}</span></span>`;
       const old = mfOld(P, x.plates);
       return `<span class="mfitem${old ? " old" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
         ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}</span>`; }).join("")}</div>`;
   }
   // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
   // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
-  const TIERL = { final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional" };   // v147k: v146x
+  const TIERL = { final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional", hold: "on hold" };   // v147k: v146x
   const tierOf = r => (D.tiers || {})[r.id] || null;
   const tierB = t => `<span class="tier ${esc(t)}">${esc(TIERL[t] || t)}</span>`;
   const holdTag = r => { const t = tierOf(r); return t ? `<div class="phold">${tierB(t.t)} ${esc(t.note || "")}</div>` : ""; };
-  const withheld = (r, name) => { const t = tierOf(r); return !!t && (t.t === "pending" || t.t === "superseded") && (t.keep || []).indexOf(name) < 0; };
+  const withheld = (r, name) => { const t = tierOf(r); return !!t && (t.t === "pending" || t.t === "superseded" || t.t === "hold") && (t.keep || []).indexOf(name) < 0; };
   function splitBox(area) {
     const X = (D.split || {})[area]; if (!X) return "";
     return `<div class="split"><p><b>${esc(X.date)}.</b> ${esc(X.note)}</p><div class="splitg">${X.groups.map(g => { const P = g.file ? (D.mf || {})[g.file] : null;
-      return `<div class="sg ${esc(g.t)}"><div class="sgh">${tierB(g.t)}<b>${esc(g.label)}</b></div>${g.file ? `<code class="pfile">${esc(g.file)}</code>` : ""}<p>${esc(g.text)}</p>${P && g.t !== "pending" && g.t !== "superseded" ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a>` : ""}</div>`; }).join("")}</div></div>`;
+      return `<div class="sg ${esc(g.t)}"><div class="sgh">${tierB(g.t)}<b>${esc(g.label)}</b></div>${g.file ? `<code class="pfile">${esc(g.file)}</code>` : ""}<p>${esc(g.text)}</p>${P && ["pending", "superseded", "hold"].indexOf(g.t) < 0 ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a>` : ""}</div>`; }).join("")}</div></div>`;
   }
   // v146t: a project's superseded plates (site_src/mf_notes.json): the note, when the plates shown include one
   const mfOld = (P, plates) => (P.superseded && (plates || []).some(n => P.superseded.plates.indexOf(n) >= 0) ? P.superseded.note : "");
@@ -935,7 +935,7 @@
         <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span>${mfLinks(r)}</li>`; };
     const pics = s => (s.pics || []).map(p => { const d = DS[p.design], q = d && d.pics[p.pic]; return q ? `<a class="opic" href="${q.src}" target="_blank" rel="noopener" title="${esc(q.cap)}"><img src="${q.src}" alt="${esc(q.cap)}" loading="lazy"></a>` : ""; }).join("");
     const stepTier = s => { const ts = [s.print].concat(s.prints || [], s.uses || []).filter(id => id && PR[id] && tierOf(PR[id])).map(id => tierOf(PR[id]).t);
-      return ts.length ? tierB(ts.indexOf("pending") >= 0 ? "pending" : ts.indexOf("printed") >= 0 ? "printed" : "final") : ""; };
+      return ts.length ? tierB(ts.indexOf("pending") >= 0 ? "pending" : ts.indexOf("hold") >= 0 ? "hold" : ts.indexOf("printed") >= 0 ? "printed" : "final") : ""; };
     const step = s0 => {
       const s = ST[s0.id], st = status(s), w = waitOn(s), un = s.kind === "check" ? unlocks(s.id) : [];
       const from = (s.from || []).map(fromText).join("");
@@ -1244,7 +1244,7 @@
     const row = k => {
       const g = G[k], x = g.x, isF = g.kind === "print";
       const ttl = isF ? x.file.replace(/^h2d_v146x?_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
-      const P = isF ? (D.mf || {})[x.file] : null, hold = isF && x.status === "pending redesign", tk = { "final, ready to print": "final", "printed": "printed", "pending redesign": "pending" }[x.status];
+      const P = isF ? (D.mf || {})[x.file] : null, hold = isF && (x.status === "pending redesign" || x.status === "on hold"), tk = { "final, ready to print": "final", "printed": "printed", "pending redesign": "pending", "on hold": "hold" }[x.status];
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm], c = isF ? (PR[pid(ids[0]).print] ? pcols(PR[pid(ids[0]).print]) : []) : [];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
       return `<div class="arow${hold ? " hold" : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
