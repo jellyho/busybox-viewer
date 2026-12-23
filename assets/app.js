@@ -655,7 +655,7 @@
     const jobs = r => (r.jobs.length ? `<span class="pjobs">${r.jobs.map(id => pill(id)).join("")}</span>` : "");
     const file = r => (r.file ? `<code class="pfile">${esc(r.file)}</code>` : `<span class="pnone">No file yet</span>`);
     const stPill = r => { const ps = printState(r), st = plateSt(r);       // v148c: the same words as the 3D checklist
-      return ps === "missing" || ps === "stale" ? `<span class="pst ${ps}">${PST[ps]}</span>` : `<span class="pst ${st === "printed" ? "done" : st}">${PSTL[st]}</span>`; };
+      return (ps === "missing" || ps === "stale") && st !== "replaced" ? `<span class="pst ${ps}">${PST[ps]}</span>` : `<span class="pst ${st === "printed" ? "done" : st}">${PSTL[st]}</span>`; };
     const DES = {};   // print id -> the Build page's design that covers it
     ((D.build || {}).designs || []).forEach(d => (d.rows || []).forEach(id => { DES[id] = d; }));
     const how = r => (DES[r.id] ? `<a class="pdes" href="#/build/${esc(DES[r.id].id)}">How it is built: ${esc(DES[r.id].name)} &rarr;</a>` : "");
@@ -1298,11 +1298,12 @@
     if (ticked(r)) return "printed";
     if (r.printing) return "printing";
     const t = (D.tiers || {})[r.id];
-    if (t && ["hold", "pending", "superseded"].indexOf(t.t) >= 0) return "hold";
+    if (t && t.t === "superseded") return "replaced";                // v148e: replaced by something bought, or by another print
+    if (t && ["hold", "pending"].indexOf(t.t) >= 0) return "hold";
     return waitWhy(r) ? "wait" : "now";
   }
-  const PSTL = { printed: "Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold" };
-  const fixedSt = r => !!r && ((r.qty > 0 && r.done >= r.qty) || plateSt(r) === "hold");    // a tick can't change these
+  const PSTL = { printed: "Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold", replaced: "Do not print (replaced)" };
+  const fixedSt = r => !!r && ((r.qty > 0 && r.done >= r.qty) || plateSt(r) === "hold" || plateSt(r) === "replaced");    // a tick can't change these
   function setTick(r, on) {
     const T = asmLoad(r.area);
     if (on) T.f[r.id] = 1; else delete T.f[r.id];
@@ -1335,7 +1336,7 @@
       const nm = x.name.replace(/\s*\([^)]*\)\s*$/, "");
       (G[k].items[nm] = G[k].items[nm] || []).push(x.id); G[k].ids.push(x.id); x.g = k; x.nm = nm;
     });
-    const RK = { printing: 0, now: 1, printed: 2, wait: 3, hold: 4 };
+    const RK = { printing: 0, now: 1, printed: 2, wait: 3, hold: 4, replaced: 5 };
     const stK = k => plateSt(PR[k.slice(2)]);
     const files = order.filter(k => G[k].kind === "print").sort((a, b) => RK[stK(a)] - RK[stK(b)] || a.localeCompare(b, "en", { numeric: true }));
     const sups = order.filter(k => G[k].kind === "supply");
@@ -1345,7 +1346,7 @@
     const row = k => {
       const g = G[k], x = g.x, isF = g.kind === "print", r = isF ? PR[x.print] : null, st = isF ? stK(k) : "";
       const ttl = isF ? (r ? r.name : x.file) : ((SU[x.supply] || {}).name || x.supply);
-      const P = isF ? (D.mf || {})[x.file] : null, hold = st === "hold";
+      const P = isF ? (D.mf || {})[x.file] : null, hold = st === "hold" || st === "replaced";
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
       return `<div class="arow${hold ? " hold" : ""}${isF ? " st-" + st : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
@@ -1503,7 +1504,13 @@
     const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready");
     const onp = rows.filter(r => printState(r) === "printing");
     const mins = now.reduce((t, r) => t + (r.min || 0) * left(r), 0), grams = now.reduce((t, r) => t + (r.g || 0) * left(r), 0);
-    return `<p class="hubtot"><b>Print now:</b> ${now.length} plates and prints, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b> of filament in all${onp.length ? `; ${onp.length} on the printer now` : ""}.</p>${printPlan(rows)}`;
+    return `<p class="hubtot"><b>Print now:</b> ${now.length} plates and prints, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b> of filament in all${onp.length ? `; ${onp.length} on the printer now` : ""}.</p>${cartLine()}${printPlan(rows)}`;
+  }
+  // v148e: the shopping cart's totals (purchase/cart_<date>.md, read by the build); prices for ordering, a lower bound
+  function cartLine() {
+    const C = (D.kitdata || {}).cart; if (!C) return "";
+    const w = n => "₩" + n.toLocaleString("en-US"), all = C.priced + C.est;
+    return `<p class="hubtot hubcart"><b>To buy:</b> the cart of ${esc(C.date)} (${C.lines} lines) is priced at ${w(C.priced)} + estimated ${w(C.est)} ≈ <b>₩${(all / 1e6).toFixed(2)} M</b>, a lower bound (${C.unpriced} lines have no price yet); IKEA ${w(C.ikea)} of it.</p>`;
   }
   function renderHub(mod) {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }
