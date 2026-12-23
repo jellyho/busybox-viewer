@@ -794,3 +794,20 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .gzx { position: fixed; top: 10px; right: 12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #fff; font-size: 26px; cursor: pointer; z-index: 121; }
 @media (max-width: 760px) { .gzin img { width: 200vw; max-width: none; } }
 .gzin img { max-width: none; }
+
+/* v148a: the Assembly hub */
+.hubtabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.hubtabs a{padding:5px 11px;border:1px solid var(--line);border-radius:999px;text-decoration:none;color:inherit;font-size:14px}
+.hubtabs a.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.hubjump{display:flex;flex-wrap:wrap;gap:12px;margin:10px 0 4px;font-size:14px}
+.hubtot{margin:8px 0 10px}
+.hubc{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px;font-size:13px}
+.hubc span{padding:1px 7px;border-radius:999px;border:1px solid var(--line)}
+.hubc .now{border-color:#2e7d32;color:#2e7d32}
+.hubc .wait{border-color:#b26a00;color:#b26a00}
+.hubsec{scroll-margin-top:calc(var(--hdr,60px) + 8px)}
+.hubbox{min-width:0}
+.hubbox .sec:first-child{margin-top:0}
+.pset{font-size:13px;margin-top:4px;line-height:1.4;overflow-wrap:anywhere}
+.pset b{font-weight:600;margin-right:4px}
+.pset.ok{color:#2e7d32}
