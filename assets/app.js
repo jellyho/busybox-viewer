@@ -1577,6 +1577,7 @@
     main.innerHTML = `<div class="wrap prints hub mod" data-mod="${esc(M.id)}"><div class="pagehead"><h1>${esc(M.title)}</h1><span class="count">${esc(M.sub || "")}${nNow ? ` · ${nNow} to print now` : ""}</span></div>
       ${tabs}
       ${M.line ? `<p class="modline">${esc(M.line)}</p>` : ""}
+      ${QS().filter(q => q.status === "open" && (q.modules || []).indexOf(M.id) >= 0).map(q => `<p class="modq"><a href="#/questions/${esc(q.id)}"><b>Open question ${esc(q.id)}:</b> ${esc(q.question)} &rarr;</a></p>`).join("")}
       ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="agreen">green</b> printed · <b class="aamber">amber</b> printing · light grey to print · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
       <section class="sec" id="hub-plates"><h2>Plates to print</h2>${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}</section>
       <section class="sec" id="hub-buy"><h2>To buy</h2>${buy.length ? `<div class="mxwrap"><table class="deck mbuy"><thead><tr><th>Item</th><th>Qty</th><th></th></tr></thead><tbody>${buy.map(x => `<tr><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</td><td class="no">${esc(x.qty)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing to buy for this module.</p>`}</section>
@@ -1702,6 +1703,7 @@
       : page === "prints" && parts[1] === "order" && parts[3] ? document.getElementById("o-" + parts[3])      // #/prints/order/<area>/<step>
       : page === "prints" && parts[1] === "instructions" && parts[3] ? document.getElementById("i-" + parts[3])
       : page === "instructions" && parts[2] ? document.getElementById("i-" + parts[2])
+      : page === "questions" && parts[1] ? document.getElementById("q-" + parts[1])
       : page === "prints" && parts[1] && parts[1] !== "order" && parts[1] !== "instructions" && parts[1] !== "assembly" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
     const jump = HUB.jump && document.getElementById(HUB.jump); HUB.jump = "";
     if (page !== "assembly" && page !== "notes") { HUB.area = ""; HUB.page = ""; HUB.refresh = null; }
