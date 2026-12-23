@@ -622,7 +622,12 @@
   // ---------- the Prints page: the kit's 3D prints, what can go on the printer now, and what is bought with them ----------
   // Read only: the counts come from viewer/site_src/prints.json and change with the next site build.
   const PST = { done: "Printed", printing: "Printing", missing: "Needs a file", stale: "Remake the file", partial: "Partly printed", ready: "Ready" };
-  const SUP = { need: "To buy", check: "Check stock", ordered: "Ordered", have: "In stock" };
+  const SUP = { need: "To buy", check: "Check stock", ordered: "Ordered", have: "In stock", pending: "Pending decision" };
+  // v149b: purchase rows (purchase/purchase_rows.json through the build): item, qty, price, vendor, where used, state
+  const supPrice = x => (x.price != null ? (x.cur === "KRW" ? "₩" : x.cur + " ") + Number(x.price).toLocaleString("en-US") : x.est != null ? "≈ ₩" + Number(x.est).toLocaleString("en-US") : "");
+  const supRows = xs => xs.map(x => `<tr><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}${x.spec ? `<div class="muted">${esc(x.spec)}</div>` : ""}</td><td class="no">${esc(x.qty)}</td>
+      <td class="no">${esc(supPrice(x))}</td><td>${esc(x.vendor || "")}</td><td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("");
+  const SUPHEAD = `<thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>For</th><th>State</th></tr></thead>`;
   function printState(r) {
     if (r.qty > 0 && (r.done >= r.qty || ticked(r))) return "done";
     if (r.printing) return "printing";
@@ -713,9 +718,8 @@
       ${printFilter !== "all" || printColor !== "all" ? ` <span class="muted">(${esc([printFilter !== "all" ? STW[printFilter] : "", printColor !== "all" ? PCOLN[printColor].toLowerCase() + (PCOL[printColor] ? " only" : "") : ""].filter(Boolean).join(", "))})</span>` : ""}
       ${withBW.length ? `<span class="muted"> · ${withBW.length} more use ${PCOLN[printColor].toLowerCase()} with other colours: see Multi</span>` : ""}</p>`;
     const KP = ((D.kitdata || {}).purchases || []);
-    const supOf = x => (KP.filter(k => k.name === x.name)[0] || {}).modules || ["kit"];
-    const sup = P.supplies.filter(x => !HUB.area || supOf(x).indexOf(HUB.area) >= 0 || supOf(x).indexOf("kit") >= 0).map(x => `<tr><td>${esc(x.name)}${x.spec ? `<div class="muted">${esc(x.spec)}</div>` : ""}</td><td class="no">${esc(x.qty)}</td>
-      <td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td><td class="muted">${esc(x.note)}</td></tr>`).join("");
+    const supOf = x => (KP.filter(k => k.id === x.id)[0] || {}).modules || ["kit"];
+    const sup = supRows(P.supplies.filter(x => !HUB.area || supOf(x).indexOf(HUB.area) >= 0));
     main.innerHTML = `<div class="wrap prints">
       <div class="pagehead"><h1>Prints</h1><span class="count">${rows.length} printed parts in the kit · list of ${esc(P.updated)}</span></div>
       ${ptabs("list")}
@@ -733,7 +737,7 @@
         ${qShown.length ? `<ol class="pqueue">${qHtml}</ol>` : `<p class="muted">Nothing to print now in ${esc(PCOLN[printColor].toLowerCase())}.</p>`}</section>` : ""}
       <section class="sec"><h2>All prints</h2></section>
       ${groups || `<p class="muted">Nothing matches.</p>`}
-      <section class="sec"><h2>Bought with the prints</h2><div class="mxwrap"><table class="deck psupt"><thead><tr><th>Item</th><th>Qty</th><th>For</th><th>State</th><th>Note</th></tr></thead><tbody>${sup}</tbody></table></div></section>
+      <section class="sec"><h2>Bought with the prints</h2><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${sup}</tbody></table></div></section>
       <p class="muted pfoot">Times and grams are per piece: 'slicer' is Bambu Studio on the H2D (0.4 nozzle, 0.20 mm, 10 % gyroid, supports on); 'sculta-print' is its H2D estimate without supports, so real prints take a little longer. The counts come from viewer/site_src/prints.json and change with the next site build.</p>
     </div>`;
     const PRI = {}; rows.forEach(r => { PRI[r.id] = r; });
@@ -1524,6 +1528,8 @@
       HUB.area = ""; HUB.page = "";
       main.innerHTML = `<div class="wrap prints hub"><div class="pagehead"><h1>Assembly</h1><span class="count">Every module: its 3D assembly, steps, plates to print and what to buy</span></div>
         ${tabs}${hubSummary(rows)}
+        ${(() => { const kw = ((D.prints || {}).supplies || []).filter(x => ((((D.kitdata || {}).purchases || []).filter(k => k.id === x.id)[0] || {}).modules || ["kit"]).indexOf("kit") >= 0);
+          return kw.length ? `<section class="sec" id="hub-kitbuy"><h2>Kit-wide purchases <span class="muted">(${kw.length})</span></h2><p class="muted">Frame, fixings and shared materials; each module's page lists its own.</p><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${supRows(kw)}</tbody></table></div></section>` : ""; })()}
         <section class="sec"><h2>Modules</h2><div class="icards">${mods.map(m => { const c = count(m.id);
           return `<a class="icard" href="#/assembly/${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="muted">${esc(m.sub || "")}</span><span class="hubc"><span class="now">${c[0]} to print now</span>${c[1] ? `<span class="wait">${c[1]} wait</span>` : ""}<span>${c[2]} lines</span>${(D.asm || {})[m.id] ? "<span>3D</span>" : ""}${(((D.order || {}).areas) || {})[m.id] ? "<span>steps</span>" : ""}</span></span></a>`; }).join("")}</div></section>
       </div>`;
