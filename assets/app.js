@@ -1025,12 +1025,27 @@
     const blk = b => b.p ? `<p>${esc(b.p)}</p>`
       : b.table ? `<div class="mxwrap"><table class="deck bt gtab"><thead><tr>${b.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
       : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "";
+    // v147zl: the drawings (SVG, PNG fallback) next to the block they illustrate; a tap opens one full size
+    const F = G.figures || [];
+    const fig = f => `<figure class="gfig">${f.files.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(f.cap)}" loading="lazy"></button>`).join("")}
+      <figcaption>${esc(f.cap)}${f.note ? `<span class="gnote">${esc(f.note)}</span>` : ""}</figcaption></figure>`;
+    const at = (k, i) => F.filter(f => f.at && f.at[k] === i).map(fig).join("");
+    const blk2 = (b, i) => at("before", i) + (b.ol ? `<ol class="gsteps">${b.ol.map((x, k) => `<li>${esc(x)}${at("step", k + 1)}</li>`).join("")}</ol>` : blk(b)) + at("after", i);
     main.innerHTML = `<div class="wrap prints instr guide" id="g-${esc(G.id)}">
       <div class="pagehead"><h1>${esc(G.title)}</h1><span class="count">Guide · from ${esc(G.src)}, “${esc(G.section)}”</span></div>
       ${ptabs("instr")}
       <p><a href="#/instructions">&larr; All instructions and guides</a></p>
-      <div class="gbody">${G.blocks.map(blk).join("")}</div>
+      <div class="gbody">${G.blocks.map(blk2).join("")}</div>
     </div>`;
+    $$(".gzoomb", main).forEach(bt => bt.addEventListener("click", () => {
+      const box = document.createElement("div");
+      box.className = "gzoom"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Drawing, full size");
+      box.innerHTML = `<button type="button" class="gzx" aria-label="Close">&times;</button><div class="gzin"><img src="${esc(bt.dataset.src)}" alt=""></div>`;
+      const close = () => { box.remove(); document.removeEventListener("keydown", key); };
+      const key = e => { if (e.key === "Escape") close(); };
+      box.addEventListener("click", e => { if (e.target === box || e.target.classList.contains("gzx")) close(); });
+      document.addEventListener("keydown", key); document.body.appendChild(box);
+    }));
   }
   function renderInstr(areaKey) {
     const I = D.instr || {}, keys = Object.keys(I);
