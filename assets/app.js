@@ -583,7 +583,7 @@
       ${j.goal ? `<p class="goal">&ldquo;${esc(j.goal)}&rdquo;</p>` : ""}
       <div class="vgrid">${mediaHtml(j)}</div>
       ${(D.limits || {})[j.id] && j.video ? `<p class="klim"><b>Known limits:</b> ${esc(D.limits[j.id])}</p>` : ""}
-      ${(D.vnotes || {})[j.id] ? (j.video ? `<p class="klim vnote"><b>${/^older design/.test(D.vnotes[j.id]) ? "Older design" : "Note"}:</b> ${esc(D.vnotes[j.id].replace(/^older design: /, ""))}</p>` : `<p class="klim vnote"><b>No video yet.</b></p>`) : ""}
+      ${(D.vnotes || {})[j.id] ? (j.video ? `<p class="klim vnote"><b>${/^older design/.test(D.vnotes[j.id]) ? "Older design" : "Note"}:</b> ${esc(D.vnotes[j.id].replace(/^older design: /, ""))}</p>` : `<p class="klim vnote"><b>No video yet${/^video not made yet$/.test(D.vnotes[j.id]) ? "." : ":"}</b>${/^video not made yet$/.test(D.vnotes[j.id]) ? "" : " " + esc(D.vnotes[j.id]).replace(/\b(Q\d+)\b/g, '<a href="#/questions/$1">$1</a>')}</p>`) : ""}
       ${extras(j)}
       ${j.connects ? `<div class="jio">${ioLists(j)}${j.length ? `<p class="muted">Length: ${esc(j.length)}</p>` : ""}</div>` : linksRow(j)}
       ${details(j)}
@@ -1662,7 +1662,7 @@
   const QSTL = { open: "Open", parked: "Parked", answered: "Answered" };
   const qItem = q => `<li class="q ${esc(q.status)}" id="q-${esc(q.id)}"><div class="qh"><b>${esc(q.id)}</b> <span class="pst ${q.status === "answered" ? "done" : q.status === "parked" ? "wait" : "now"}">${QSTL[q.status] || esc(q.status)}</span>
       ${(q.modules || []).map(m => { const M = ((D.kitdata || {}).modules || []).filter(x => x.id === m)[0]; return M ? `<a class="qm" href="#/assembly/${esc(m)}">${esc(M.title)}</a>` : `<span class="qm">${esc(m === "kit" ? "Purchases" : m === "jobs" ? "Jobs" : m)}</span>`; }).join("")}</div>
-    <p class="qq">${esc(q.question)}</p>${q.why ? `<p class="muted"><b>Why it matters:</b> ${esc(q.why)}</p>` : ""}${q.check ? `<p class="muted"><b>How to check:</b> ${esc(q.check)}</p>` : ""}
+    <p class="qq">${esc(q.question)}</p>${q.finding ? `<p class="qf"><b>Finding:</b> ${esc(q.finding.replace(/^Finding: /, ""))}</p>` : ""}${q.why ? `<p class="muted"><b>Why it matters:</b> ${esc(q.why)}</p>` : ""}${q.check ? `<p class="muted"><b>How to check:</b> ${esc(q.check)}</p>` : ""}
     ${q.answer ? `<p class="qa"><b>Answer${q.date ? ` (${esc(q.date)})` : ""}:</b> ${esc(q.answer)}</p>` : ""}</li>`;
   function renderQuestions() {
     const order = ["open", "parked", "answered"], qs = QS();

@@ -868,3 +868,5 @@ h3.ppon span{font-weight:400}
 @media (max-width:520px){.mrow{grid-template-columns:56px 1fr}.mrow .ptick{grid-column:2}.mthumb{width:56px;height:42px}}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .modline{background:#3a2a10}}
 .modq{margin:4px 0 10px;font-size:14px}.modq a{color:#1565c0;text-decoration:none}
+.qf{margin:6px 0;padding:6px 10px;border-left:3px solid #b26a00;background:#fff4e0;border-radius:4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .qf{background:#3a2a10}}
