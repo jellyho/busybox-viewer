@@ -756,7 +756,7 @@
     const M = D.mf || {};
     const xs = (r.mf || []).filter(x => M[x.p] && M[x.p].settings);
     const lines = xs.map(x => `<div class="pset"><b>Settings</b> ${esc(M[x.p].settings.line)}${M[x.p].md5 ? ` <span class="muted">· md5 ${esc(M[x.p].md5)}</span>` : ""}</div>`).join("");
-    return lines + (r.settings_note ? `<div class="pset ok">${esc(r.settings_note)}</div>` : "");
+    return lines + (r.settings_note ? `<div class="pset ok">${esc(r.settings_note)}</div>` : "") + (r.flag ? `<div class="pset flag">${esc(r.flag)}</div>` : "");
   }
   function mfLinks(r) {
     const M = D.mf || {};
@@ -1036,15 +1036,17 @@
   function renderGuide(id) {
     const G = (D.guides || []).filter(g => g.id === id)[0] || (D.guides || [])[0];
     if (!G) { main.innerHTML = `<div class="wrap"><p class="muted">No guide here.</p></div>`; return; }
-    const blk = b => b.p ? `<p>${esc(b.p)}</p>`
+    // v149a: the source's **bold** and `code` (escaped first)
+    const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
+    const blk = b => b.p ? `<p>${inl(b.p)}</p>`
       : b.table ? `<div class="mxwrap"><table class="deck bt gtab"><thead><tr>${b.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
-      : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "";
+      : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x)}</li>`).join("")}</ol>` : "";
     // v147zl: the drawings (SVG, PNG fallback) next to the block they illustrate; a tap opens one full size
     const F = G.figures || [];
     const fig = f => `<figure class="gfig">${f.files.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(f.cap)}" loading="lazy"></button>`).join("")}
       <figcaption>${esc(f.cap)}${f.note ? `<span class="gnote">${esc(f.note)}</span>` : ""}</figcaption></figure>`;
     const at = (k, i) => F.filter(f => f.at && f.at[k] === i).map(fig).join("");
-    const blk2 = (b, i) => at("before", i) + (b.ol ? `<ol class="gsteps">${b.ol.map((x, k) => `<li>${esc(x)}${at("step", k + 1)}</li>`).join("")}</ol>` : blk(b)) + at("after", i);
+    const blk2 = (b, i) => at("before", i) + (b.ol ? `<ol class="gsteps">${b.ol.map((x, k) => `<li>${inl(x)}${at("step", k + 1)}</li>`).join("")}</ol>` : blk(b)) + at("after", i);
     main.innerHTML = `<div class="wrap prints instr guide" id="g-${esc(G.id)}">
       <div class="pagehead"><h1>${esc(G.title)}</h1><span class="count">Guide · from ${esc(G.src)}, “${esc(G.section)}”</span></div>
       ${ptabs("instr")}
