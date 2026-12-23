@@ -836,3 +836,4 @@ h3.ppon span{font-weight:400}
 .hub .pagehead .count{white-space:normal}
 .hub .gfig{margin:10px 0;max-width:100%}.hub .gfig .gzoomb{display:block;max-width:100%;padding:0;border:0;background:none;cursor:zoom-in}.hub .gfig img{max-width:100%;height:auto;display:block}
 .split p,.split .sg{overflow-wrap:anywhere;min-width:0}.splitg{min-width:0}
+.hubvid{margin:8px 0}.hubvid video{width:100%;max-width:820px;height:auto;display:block;background:#000;border-radius:6px}

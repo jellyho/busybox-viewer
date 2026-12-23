@@ -1562,6 +1562,11 @@
         ${hasInstr ? `<p><a class="btn" href="#/instructions/${esc(M.id)}">Step-by-step instructions &rarr;</a></p>` : ""}
         ${guides.map(g => `<p><a class="btn" href="#/instructions/guide/${esc(g.id)}">Guide: ${esc(g.title)} &rarr;</a></p>`).join("")}
         ${hasOrder ? `<div class="hubbox" data-box="order"></div>` : ""}</section>` : ""}
+      ${(M.sections || []).map((sc, k) => `<section class="sec hubsec hubextra" id="hub-x${k}"><h2>${esc(sc.title)}</h2>
+        ${sc.note ? `<p class="muted">${esc(sc.note)}</p>` : ""}
+        ${sc.video_src ? `<figure class="hubvid"><video controls preload="metadata" playsinline${sc.poster_src ? ` poster="${esc(sc.poster_src)}"` : ""} src="${esc(sc.video_src)}"></video>${sc.video_cap ? `<figcaption class="muted">${esc(sc.video_cap)}</figcaption>` : ""}</figure>` : ""}
+        ${sc.table ? `<div class="mxwrap"><table class="deck"><thead><tr>${sc.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${sc.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}
+        ${(sc.figures || []).filter(f => f.src && f.src.length).map(f => zfig(f.src, f.cap, f.note)).join("")}</section>`).join("")}
       <section class="sec hubsec" id="hub-plates"><h2>Plates to print</h2><div class="hubbox" data-box="prints"></div></section>
       ${hist.length ? `<section class="sec hubsec" id="hub-hist"><h2>Print history</h2><p class="muted">What has been printed for this module so far, from the print log; parts no longer in the design are kept here for the record.</p>
         <div class="mxwrap"><table class="deck"><thead><tr><th>Date</th><th>Plate or part</th><th>What happened</th><th>Still used?</th></tr></thead><tbody>${hist.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.what)}</td><td>${esc(h.status)}</td><td class="muted">${esc(h.used)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
