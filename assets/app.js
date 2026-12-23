@@ -1322,7 +1322,8 @@
     const T = asmLoad(r.area);
     if (on) T.f[r.id] = 1; else delete T.f[r.id];
     asmSave(r.area, T);
-    if (HUB.area) {                                    // the plate list re-renders; the 3D checklist re-reads the same key
+    if (HUB.refresh) HUB.refresh();                    // v149t: the module page's plate list
+    else if (HUB.area) {                               // the plate list re-renders; the 3D checklist re-reads the same key
       const b = $('.hubbox[data-box="prints"]'), y = window.scrollY;
       if (b) { inBox(b, () => renderPrints()); $$(".psupt", b).forEach(t => { const sx = t.closest(".sec"); if (sx) sx.remove(); }); }
       window.scrollTo(0, y);
@@ -1518,6 +1519,13 @@
     const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready");
     const onp = rows.filter(r => printState(r) === "printing");
     const mins = now.reduce((t, r) => t + (r.min || 0) * left(r), 0), grams = now.reduce((t, r) => t + (r.g || 0) * left(r), 0);
+    const nowR = rows.filter(r => plateSt(r) === "now" || plateSt(r) === "printing").sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+    const waitR = rows.filter(r => plateSt(r) === "wait" || plateSt(r) === "hold");
+    const AREA = {}; ((D.kitdata || {}).modules || []).forEach(m => { AREA[m.id] = m.title; });
+    const li = r => `<li><a href="#/assembly/${esc(r.area)}">${swatch(pcols(r))}<b>${esc(r.name)}</b></a> <span class="muted">${esc(AREA[r.area] || r.area)}${r.min != null ? " · " + hm(r.min) : ""}${plateSt(r) === "printing" ? " · printing" : ""}</span></li>`;
+    return `<p class="hubtot"><b>Print now:</b> ${now.length} plates, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b>${onp.length ? `; ${onp.length} on the printer` : ""}.</p>${cartLine()}
+      <section class="sec hubnow"><ul class="hublist">${nowR.map(li).join("")}</ul>
+      ${waitR.length ? `<details class="hubwait"><summary>${waitR.length} waiting (on hold or not yet)</summary><ul class="hublist">${waitR.map(r => `<li><a href="#/assembly/${esc(r.area)}"><b>${esc(r.name)}</b></a> <span class="muted">${esc(waitWhy(r) || "")}</span></li>`).join("")}</ul></details>` : ""}</section>`;
     return `<p class="hubtot"><b>Print now:</b> ${now.length} plates and prints, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b> of filament in all${onp.length ? `; ${onp.length} on the printer now` : ""}.</p>${cartLine()}${printPlan(rows)}`;
   }
   // v148e: the shopping cart's totals (purchase/cart_<date>.md, read by the build); prices for ordering, a lower bound
@@ -1528,6 +1536,7 @@
   }
   function renderHub(mod) {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }
+    HUB.refresh = null;
     const P = D.prints || { prints: [], areas: [] }, rows = P.prints, K = D.kitdata || { modules: (P.areas || []).map(a => ({ id: a[0], title: a[1], sub: a[2] })) };
     const mods = K.modules, M = mods.filter(m => m.id === mod)[0];
     const count = id => { const rr = rows.filter(r => r.area === id); return [rr.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready").length, rr.filter(r => printState(r) !== "done" && waitWhy(r)).length, rr.length]; };
@@ -1537,25 +1546,72 @@
       main.innerHTML = `<div class="wrap prints hub"><div class="pagehead"><h1>Assembly</h1><span class="count">Every module: its 3D assembly, steps, plates to print and what to buy</span></div>
         ${tabs}${qOpen().length ? `<p class="hubq"><a href="#/questions"><b>${qOpen().length} open questions</b> need you (a measurement, a try on the real part or a decision) &rarr;</a></p>` : ""}${hubSummary(rows)}
         ${(() => { const kw = ((D.prints || {}).supplies || []).filter(x => ((((D.kitdata || {}).purchases || []).filter(k => k.id === x.id)[0] || {}).modules || ["kit"]).indexOf("kit") >= 0);
-          return kw.length ? `<section class="sec" id="hub-kitbuy"><h2>Kit-wide purchases <span class="muted">(${kw.length})</span></h2><p class="muted">Frame, fixings and shared materials; each module's page lists its own.</p><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${supRows(kw)}</tbody></table></div></section>` : ""; })()}
+          return kw.length ? `<details class="sec hubwait" id="hub-kitbuy"><summary>Kit-wide purchases (${kw.length}): frame, fixings and shared materials</summary><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${supRows(kw)}</tbody></table></div></details>` : ""; })()}
         <section class="sec"><h2>Modules</h2><div class="icards">${mods.map(m => { const c = count(m.id);
           return `<a class="icard" href="#/assembly/${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="muted">${esc(m.sub || "")}</span><span class="hubc"><span class="now">${c[0]} to print now</span>${c[1] ? `<span class="wait">${c[1]} wait</span>` : ""}<span>${c[2]} lines</span>${(D.asm || {})[m.id] ? "<span>3D</span>" : ""}${(((D.order || {}).areas) || {})[m.id] ? "<span>steps</span>" : ""}</span></span></a>`; }).join("")}</div></section>
       </div>`;
       return;
     }
     HUB.area = M.id; HUB.page = M.id;
+    renderModule(M, rows, tabs);
+  }
+  // v149t: a module's page shows only what is used now: the 3D view with its plate checklist, the plates to print and the
+  // parts to buy; everything else (steps, drawings, notes, studies, history, replaced rows) is on its Notes page
+  const ORDERST = { printing: 0, now: 1, wait: 2, hold: 3, printed: 4 };
+  function plateRow(r) {
+    const st = plateSt(r), pic = (r.pics || [])[0], why = (st === "hold" || st === "wait") ? waitWhy(r) : "";
+    const facts = [r.min != null ? hm(r.min * Math.max(1, r.qty || 1)) : "", r.g != null ? `${Math.round(r.g * Math.max(1, r.qty || 1) * 10) / 10} g` : "", colWords(r), (r.qty || 1) > 1 ? `× ${r.qty}` : ""].filter(Boolean).map(esc).join(" · ");
+    return `<div class="mrow st-${st}" id="p-${esc(r.id)}">${pic ? `<a class="mthumb" href="${pic.src}" target="_blank" rel="noopener"><img src="${pic.src}" alt="" loading="lazy"></a>` : `<span class="mthumb none"></span>`}
+      <div class="mbody"><div class="mname">${esc(r.name)}</div>
+        <div class="mfacts"><span class="pst ${st === "printed" ? "done" : st}">${PSTL[st]}</span> ${swatch(pcols(r))}${facts}</div>
+        ${why ? `<div class="mwhy">${esc(why)}</div>` : ""}${mfLinks(r)}${mfSettings(r)}
+        ${r.note ? `<details class="mnote"><summary>Notes</summary><p>${esc(r.note)}</p></details>` : ""}</div>
+      ${fixedSt(r) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
+  }
+  function renderModule(M, rows, tabs) {
+    const mine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced").sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+    const KP = (D.kitdata || {}).purchases || [], mods = x => ((KP.filter(k => k.id === x.id)[0] || {}).modules || []);
+    const buy = ((D.prints || {}).supplies || []).filter(x => ["need", "have", "check", "ordered"].indexOf(x.state) >= 0 && mods(x).indexOf(M.id) >= 0);
+    const hasAsm = !!(D.asm || {})[M.id], nNow = mine.filter(r => plateSt(r) === "now").length;
+    const guides = (D.guides || []).filter(g => (g.modules || []).indexOf(M.id) >= 0);
+    main.innerHTML = `<div class="wrap prints hub mod" data-mod="${esc(M.id)}"><div class="pagehead"><h1>${esc(M.title)}</h1><span class="count">${esc(M.sub || "")}${nNow ? ` · ${nNow} to print now` : ""}</span></div>
+      ${tabs}
+      ${M.line ? `<p class="modline">${esc(M.line)}</p>` : ""}
+      ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="agreen">green</b> printed · <b class="aamber">amber</b> printing · light grey to print · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
+      <section class="sec" id="hub-plates"><h2>Plates to print</h2>${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}</section>
+      <section class="sec" id="hub-buy"><h2>To buy</h2>${buy.length ? `<div class="mxwrap"><table class="deck mbuy"><thead><tr><th>Item</th><th>Qty</th><th></th></tr></thead><tbody>${buy.map(x => `<tr><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</td><td class="no">${esc(x.qty)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing to buy for this module.</p>`}</section>
+      <p class="modmore">${guides.map(g => `<a href="#/instructions/guide/${esc(g.id)}">Guide: ${esc(g.title)}</a>`).join(" · ")}${guides.length ? " · " : ""}<a href="#/notes/${esc(M.id)}">Steps, drawings, notes and history &rarr;</a></p>
+    </div>`;
+    if (hasAsm) {
+      inBox($('.hubbox[data-box="asm"]', main), () => renderAsm(M.id));
+      $$('.hubbox[data-box="asm"] .ointro, .hubbox[data-box="asm"] .imaynote', main).forEach(e => e.remove());
+    }
+    const PRI = {}; mine.forEach(r => { PRI[r.id] = r; });
+    const bind = () => $$("#hub-plates input[data-tick]", main).forEach(c => c.addEventListener("change", () => setTick(PRI[c.dataset.tick], c.checked)));
+    HUB.refresh = () => { const sec = $("#hub-plates .mplates"); if (sec) { sec.innerHTML = mine.map(plateRow).join(""); bind(); } };
+    bind();
+    $$(".mplates .mfpv", main).forEach(b => b.addEventListener("click", () => openPreview(b.dataset.p, b.dataset.r, +b.dataset.n)));
+  }
+  function renderNotes(mod) {
+    if (ASM.stop) { ASM.stop(); ASM.stop = null; }
+    const P = D.prints || { prints: [], areas: [] }, rows = P.prints, K = D.kitdata || { modules: [] };
+    const mods = K.modules, M = mods.filter(m => m.id === mod)[0];
+    if (!M) { location.hash = "#/assembly"; return; }
+    const count = id => { const rr = rows.filter(r => r.area === id); return [rr.filter(r => plateSt(r) === "now").length, rr.filter(r => plateSt(r) === "wait" || plateSt(r) === "hold").length, rr.length]; };
+    const tabs = `<nav class="hubtabs" aria-label="Modules"><a href="#/assembly">All modules</a>${mods.map(m => `<a href="#/notes/${esc(m.id)}" class="${m.id === M.id ? "on" : ""}">${esc(m.title)}</a>`).join("")}</nav>`;
+    HUB.area = M.id; HUB.page = M.id;
     const hasAsm = !!(D.asm || {})[M.id], hasOrder = !!(((D.order || {}).areas) || {})[M.id], hasInstr = !!(D.instr || {})[M.id];
     const guides = (D.guides || []).filter(g => (g.modules || []).indexOf(M.id) >= 0 || (g.designs || []).some(id => ((D.build || {}).designs || []).some(d => d.id === id && (d.rows || []).some(r => (rows.filter(x => x.id === r)[0] || {}).area === M.id))));
     const c = count(M.id), hist = ((D.kitdata || {}).history || []).filter(h => h.module === M.id);
-    main.innerHTML = `<div class="wrap prints hub" data-mod="${esc(M.id)}"><div class="pagehead"><h1>${esc(M.title)}</h1><span class="count">Assembly · ${esc(M.sub || "")} · ${c[0]} to print now${c[1] ? ` · ${c[1]} wait` : ""}</span></div>
+    main.innerHTML = `<div class="wrap prints hub notes" data-mod="${esc(M.id)}"><div class="pagehead"><h1>${esc(M.title)}: notes</h1><span class="count">Steps, drawings, notes and history · <a href="#/assembly/${esc(M.id)}">back to the module</a></span></div>
       ${tabs}
       ${(M.banners || (M.banner ? [M.banner] : [])).map(b => `<div class="hubban" role="note">${esc(b)}</div>`).join("")}
       ${M.bolts ? `<div class="hubbolts" role="note"><b>Board bolts (spring nuts in the crossbars):</b> ${M.bolts.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
       ${(() => { const qs = QS().filter(q => q.status !== "answered" && (q.modules || []).indexOf(M.id) >= 0); return qs.length ? `<details class="hubqs"><summary><b>${qs.length} open question${qs.length > 1 ? "s" : ""}</b> for this module</summary><ol class="qlist">${qs.map(qItem).join("")}</ol></details>` : ""; })()}
       ${M.links ? `<p class="hublinks">${M.links.map(l => `<a class="btn" href="${esc(l.href)}">${esc(l.text)} &rarr;</a>`).join(" ")}</p>` : ""}
       ${splitBox(M.id)}
-      <nav class="hubjump">${hasAsm ? `<a href="#hub-3d">3D assembly</a>` : ""}${hasOrder || M.steps || M.figures ? `<a href="#hub-steps">Steps</a>` : ""}<a href="#hub-plates">Plates to print</a><a href="#hub-parts">Parts</a><a href="#hub-buy">To buy</a></nav>
-      ${hasAsm ? `<section class="sec hubsec" id="hub-3d"><h2>3D assembly</h2><div class="hubbox" data-box="asm"></div></section>` : ""}
+      <nav class="hubjump">${hasOrder || M.steps || M.figures ? `<a href="#hub-steps">Steps</a>` : ""}<a href="#hub-parts">Parts</a></nav>
+
       ${M.steps || M.figures ? `<section class="sec hubsec" id="hub-steps"><h2>Steps</h2>
         ${(M.figures || []).filter(f => f.src && f.src.length).slice(0, 1).map(f => zfig(f.src, f.cap, f.note)).join("")}
         ${M.steps ? `<ol class="gsteps">${M.steps.map(x => `<li>${esc(x.text)}</li>`).join("")}</ol>` : ""}
@@ -1569,35 +1625,31 @@
         ${sc.video_src ? `<figure class="hubvid"><video controls preload="metadata" playsinline${sc.poster_src ? ` poster="${esc(sc.poster_src)}"` : ""} src="${esc(sc.video_src)}"></video>${sc.video_cap ? `<figcaption class="muted">${esc(sc.video_cap)}</figcaption>` : ""}</figure>` : ""}
         ${sc.table ? `<div class="mxwrap"><table class="deck"><thead><tr>${sc.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${sc.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}
         ${(sc.figures || []).filter(f => f.src && f.src.length).map(f => zfig(f.src, f.cap, f.note)).join("")}</section>`).join("")}
-      <section class="sec hubsec" id="hub-plates"><h2>Plates to print</h2><div class="hubbox" data-box="prints"></div></section>
+      ${(() => { const rep = rows.filter(r => r.area === M.id && plateSt(r) === "replaced"); return rep.length ? `<section class="sec hubsec" id="hub-rep"><h2>Replaced (do not print)</h2><ul class="mrep">${rep.map(r => `<li id="p-${esc(r.id)}"><b>${esc(r.name)}</b> <span class="muted">${esc(waitWhy(r) || "")}</span></li>`).join("")}</ul></section>` : ""; })()}
       ${hist.length ? `<section class="sec hubsec" id="hub-hist"><h2>Print history</h2><p class="muted">What has been printed for this module so far, from the print log; parts no longer in the design are kept here for the record.</p>
         <div class="mxwrap"><table class="deck"><thead><tr><th>Date</th><th>Plate or part</th><th>What happened</th><th>Still used?</th></tr></thead><tbody>${hist.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.what)}</td><td>${esc(h.status)}</td><td class="muted">${esc(h.used)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
       <section class="sec hubsec" id="hub-parts"><h2>Parts: how they are made</h2><div class="hubbox" data-box="build"></div></section>
     </div>`;
     const box = k => $(`.hubbox[data-box="${k}"]`, main);
-    if (hasAsm) inBox(box("asm"), () => renderAsm(M.id));
+
     if (hasOrder) inBox(box("order"), () => renderOrder(M.id));
-    inBox(box("prints"), () => renderPrints());
+
     inBox(box("build"), () => renderBuild());
-    // the purchases table (rendered with the prints) moves to its own section, after the parts
-    const buy = $(".hubbox[data-box=prints] .psupt", main), bsec = document.createElement("section");
-    bsec.className = "sec hubsec"; bsec.id = "hub-buy"; bsec.innerHTML = `<h2>To buy</h2>`;
-    if (buy) { const w = buy.closest(".mxwrap"); bsec.appendChild(w); const old = $(".hubbox[data-box=prints] h2", main); $$(".hubbox[data-box=prints] .sec", main).forEach(sx => { if (/Bought with the prints/.test(sx.textContent) && !sx.querySelector(".prow")) sx.remove(); }); }
-    else bsec.innerHTML += `<p class="muted">Nothing to buy for this module.</p>`;
-    $(".hub", main).appendChild(bsec);
+    const pend = ((D.prints || {}).supplies || []).filter(x => x.state === "pending" && ((((D.kitdata || {}).purchases || []).filter(k => k.id === x.id)[0] || {}).modules || []).indexOf(M.id) >= 0);
+    if (pend.length) { const bs = document.createElement("section"); bs.className = "sec hubsec"; bs.id = "hub-pend"; bs.innerHTML = `<h2>Purchases still to decide</h2><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${supRows(pend)}</tbody></table></div>`; $(".hub", main).appendChild(bs); }
     bindZoom(main);
     $$(".hubjump a", main).forEach(a => a.addEventListener("click", e => { e.preventDefault(); const t = document.getElementById(a.getAttribute("href").slice(1)); if (t) t.scrollIntoView({ behavior: "smooth" }); }));
   }
   // the old pages' URLs: #/prints[/<id> | /order[/<area>[/<step>]] | /assembly] and #/build[/<design>] open in the hub
   function hubRedirect(parts) {
     const rows = ((D.prints || {}).prints || []), page = parts[0];
-    if (page === "prints" && parts[1] === "order") return ["#/assembly/" + (parts[2] || "drive"), parts[3] ? "o-" + parts[3] : "hub-steps"];
+    if (page === "prints" && parts[1] === "order") return ["#/notes/" + (parts[2] || "drive"), parts[3] ? "o-" + parts[3] : "hub-steps"];
     if (page === "prints" && parts[1] === "assembly") return ["#/assembly/" + (parts[2] || "drive"), "hub-3d"];
-    if (page === "prints" && parts[1]) { const r = rows.filter(x => x.id === parts[1])[0]; return r ? ["#/assembly/" + r.area, "p-" + r.id] : ["#/assembly", ""]; }
+    if (page === "prints" && parts[1]) { const r = rows.filter(x => x.id === parts[1])[0]; return r ? [(plateSt(r) === "replaced" ? "#/notes/" : "#/assembly/") + r.area, "p-" + r.id] : ["#/assembly", ""]; }
     if (page === "prints") return ["#/assembly", ""];
     if (page === "build" && parts[1]) {
       const d = ((D.build || {}).designs || []).filter(x => x.id === parts[1])[0], r = d && rows.filter(x => (d.rows || []).indexOf(x.id) >= 0)[0];
-      return [r ? "#/assembly/" + r.area : "#/assembly", "b-" + parts[1]];
+      return [r ? "#/notes/" + r.area : "#/assembly", "b-" + parts[1]];
     }
     if (page === "build") return ["#/assembly", ""];
     return null;
@@ -1639,6 +1691,7 @@
     else if (page === "prints" && parts[1] === "assembly") { renderAsm(parts[2] || ""); document.title = "Assembly · BusyBox"; nav = "assembly"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
     else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
+    else if (page === "notes") { HUB.refresh = null; renderNotes(parts[1] || ""); document.title = "Notes · BusyBox"; nav = "assembly"; }
     else if (page === "questions") { renderQuestions(); document.title = "Open questions · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
@@ -1651,7 +1704,7 @@
       : page === "instructions" && parts[2] ? document.getElementById("i-" + parts[2])
       : page === "prints" && parts[1] && parts[1] !== "order" && parts[1] !== "instructions" && parts[1] !== "assembly" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
     const jump = HUB.jump && document.getElementById(HUB.jump); HUB.jump = "";
-    if (page !== "assembly") { HUB.area = ""; HUB.page = ""; }
+    if (page !== "assembly" && page !== "notes") { HUB.area = ""; HUB.page = ""; HUB.refresh = null; }
     if (jump) jump.scrollIntoView(); else if (at) at.scrollIntoView(); else window.scrollTo(0, 0);
   }
   const setHdr = () => document.documentElement.style.setProperty("--hdr", $("#top").offsetHeight + "px");

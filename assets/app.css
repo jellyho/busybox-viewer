@@ -852,3 +852,18 @@ h3.ppon span{font-weight:400}
 .hubqs{margin:8px 0 12px}.hubqs summary{cursor:pointer;color:#1565c0}
 .qbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:#c62828;color:#fff;font-size:11px;line-height:18px;text-align:center}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hubq{background:#10243c}}
+/* v149t: the module page: 3D, plates, purchases */
+.modline{margin:4px 0 12px;padding:6px 12px;border-left:4px solid #b26a00;background:#fff4e0;border-radius:4px;font-size:14px}
+.mlegend{font-size:13px;color:var(--muted);margin:6px 0 0}
+.mplates{display:grid;gap:8px}
+.mrow{display:grid;grid-template-columns:72px 1fr auto;gap:10px;align-items:start;padding:8px 10px;border:1px solid var(--line);border-left:4px solid #d9dce1;border-radius:6px;background:var(--panel);min-width:0}
+.mrow.st-now{border-left-color:#2e7d32}.mrow.st-printing{border-left-color:#e0a030}.mrow.st-printed{border-left-color:#35a852;opacity:.85}.mrow.st-hold,.mrow.st-wait{border-left-color:#8d939c}
+.mthumb{width:72px;height:54px;border-radius:4px;overflow:hidden;background:var(--soft);display:block}.mthumb img{width:100%;height:100%;object-fit:cover;display:block}
+.mbody{min-width:0}.mname{font-weight:600;overflow-wrap:anywhere}.mfacts{font-size:13px;margin-top:2px;color:var(--muted)}.mfacts .pst{margin-right:6px}
+.mwhy{font-size:13px;color:#6b7280;margin-top:2px}.mnote{font-size:13px;margin-top:4px}.mnote summary{cursor:pointer;color:var(--muted)}
+.mrow .pset{font-size:12px}
+.mbuy td{vertical-align:top}.modmore{margin:16px 0 0;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px}
+.hublist{list-style:none;padding:0;margin:4px 0;display:grid;gap:4px}.hublist li{font-size:14px}.hubwait summary{cursor:pointer;color:var(--muted);margin-top:6px}
+.mrep li{margin:4px 0}
+@media (max-width:520px){.mrow{grid-template-columns:56px 1fr}.mrow .ptick{grid-column:2}.mthumb{width:56px;height:42px}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .modline{background:#3a2a10}}
