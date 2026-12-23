@@ -1,0 +1,302 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="871.433853pt" height="340.128pt" viewBox="0 0 871.433853 340.128" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-23T12:36:05.997786</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.10.0, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 340.128 
+L 871.433853 340.128 
+L 871.433853 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="patch_2">
+    <path d="M 34.471016 146.935742 
+L 155.365984 146.935742 
+L 155.365984 170.184774 
+L 34.471016 170.184774 
+z
+" clip-path="url(#p3175c174ce)" style="fill: #f3e3c3; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_3">
+    <path d="M 48.420435 139.961032 
+L 141.416565 139.961032 
+L 141.416565 146.935742 
+L 48.420435 146.935742 
+z
+" clip-path="url(#p3175c174ce)" style="fill: #c9c9c9; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_4">
+    <path d="M 34.471016 170.184774 
+L 155.365984 170.184774 
+L 155.365984 179.484387 
+L 34.471016 179.484387 
+z
+" clip-path="url(#p3175c174ce)" style="fill: #bcd6ee; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_5">
+    <path d="M 76.319274 179.484387 
+L 113.517726 179.484387 
+L 113.517726 195.75871 
+L 76.319274 195.75871 
+z
+" clip-path="url(#p3175c174ce)" style="fill: #f5b041; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_6">
+    <path d="M 85.618887 129.731458 
+L 104.218113 129.731458 
+L 104.218113 204.128361 
+L 85.618887 204.128361 
+z
+" clip-path="url(#p3175c174ce)" style="fill: #444444; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_7">
+    <path d="M 78.644177 129.731458 
+L 111.192823 129.731458 
+L 111.192823 139.961032 
+L 78.644177 139.961032 
+z
+" clip-path="url(#p3175c174ce)" style="fill: #666666; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_1">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="94.9185" y="160.298664" transform="rotate(-0 94.9185 160.298664)">board 5</text>
+   </g>
+   <g id="text_2">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="94.9185" y="145.186793" transform="rotate(-0 94.9185 145.186793)">washer 1.5</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="94.9185" y="176.572987" transform="rotate(-0 94.9185 176.572987)">bar slot lip</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="94.9185" y="189.359955" transform="rotate(-0 94.9185 189.359955)">M4 spring nut</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'" transform="translate(7.2 319.780594)">M4x16 button head 2.2 + washer 1.5 + board 5 = 8.7;</text>
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'" transform="translate(23.0155 326.947194)">tip 7.3 past the board through the spring nut</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: middle" x="94.9185" y="38.64" transform="rotate(-0 94.9185 38.64)">A  board bolt into a crossbar</text>
+   </g>
+  </g>
+  <g id="axes_2">
+   <g id="patch_8">
+    <path d="M 266.768262 170.184774 
+L 359.764391 170.184774 
+L 359.764391 177.159484 
+L 266.768262 177.159484 
+z
+" clip-path="url(#p67571c0c2d)" style="fill: #c9c9c9; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_9">
+    <path d="M 252.818842 146.935742 
+L 373.71381 146.935742 
+L 373.71381 170.184774 
+L 252.818842 170.184774 
+z
+" clip-path="url(#p67571c0c2d)" style="fill: #f3e3c3; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_10">
+    <path d="M 273.742971 132.986323 
+L 352.789681 132.986323 
+L 352.789681 146.935742 
+L 273.742971 146.935742 
+z
+" clip-path="url(#p67571c0c2d)" style="fill: #ffffff; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_11">
+    <path d="M 273.742971 100.437677 
+L 352.789681 100.437677 
+L 352.789681 132.986323 
+L 273.742971 132.986323 
+z
+" clip-path="url(#p67571c0c2d)" style="fill: #ffffff; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_12">
+    <path d="M 303.966713 109.73729 
+L 322.565939 109.73729 
+L 322.565939 213.427974 
+L 303.966713 213.427974 
+z
+" clip-path="url(#p67571c0c2d)" style="fill: #444444; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_13">
+    <path d="M 296.992004 177.159484 
+L 329.540649 177.159484 
+L 329.540649 187.389058 
+L 296.992004 187.389058 
+z
+" clip-path="url(#p67571c0c2d)" style="fill: #666666; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="313.266326" y="175.410535" transform="rotate(-0 313.266326 175.410535)">washer 1.5 (behind)</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="313.266326" y="160.298664" transform="rotate(-0 313.266326 160.298664)">board 5</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="313.266326" y="141.699439" transform="rotate(-0 313.266326 141.699439)">web 3</text>
+   </g>
+   <g id="text_10">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="313.266326" y="118.450406" transform="rotate(-0 313.266326 118.450406)">pocket A/F 7.2 (open to the front)</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'" transform="translate(215.441826 319.780594)">bolt from behind, nut dropped into the pocket from the front;</text>
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'" transform="translate(276.412326 326.947194)">keel/wedge only locate</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: middle" x="313.266326" y="38.64" transform="rotate(-0 313.266326 38.64)">B  printed part (tray post, clip, drive)</text>
+   </g>
+  </g>
+  <g id="axes_3">
+   <g id="patch_14">
+    <path d="M 475.816475 137.636129 
+L 587.41183 137.636129 
+L 587.41183 146.935742 
+L 475.816475 146.935742 
+z
+" clip-path="url(#p97e2123aff)" style="fill: #ffffff; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_15">
+    <path d="M 471.166668 146.935742 
+L 592.061636 146.935742 
+L 592.061636 170.184774 
+L 471.166668 170.184774 
+z
+" clip-path="url(#p97e2123aff)" style="fill: #f3e3c3; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_16">
+    <path d="M 485.116088 170.184774 
+L 578.112217 170.184774 
+L 578.112217 177.159484 
+L 485.116088 177.159484 
+z
+" clip-path="url(#p97e2123aff)" style="fill: #c9c9c9; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_17">
+    <path d="M 513.014926 177.159484 
+L 550.213378 177.159484 
+L 550.213378 192.038865 
+L 513.014926 192.038865 
+z
+" clip-path="url(#p97e2123aff)" style="fill: #f5b041; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_18">
+    <path d="M 522.314539 123.68671 
+L 540.913765 123.68671 
+L 540.913765 213.427974 
+L 522.314539 213.427974 
+z
+" clip-path="url(#p97e2123aff)" style="fill: #444444; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_19">
+    <path d="M 515.33983 123.68671 
+L 547.888475 123.68671 
+L 547.888475 133.916284 
+L 515.33983 133.916284 
+z
+" clip-path="url(#p97e2123aff)" style="fill: #666666; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="531.614152" y="144.024342" transform="rotate(-0 531.614152 144.024342)">box back wall 2</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="531.614152" y="160.298664" transform="rotate(-0 531.614152 160.298664)">board 5</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="531.614152" y="175.410535" transform="rotate(-0 531.614152 175.410535)">washer 1.5</text>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="531.614152" y="186.33758" transform="rotate(-0 531.614152 186.33758)">nut 3.2</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'" transform="translate(418.614152 319.780594)">M4x16: head inside the box; 2 + 5 + 1.5 + 3.2 = 11.7, tip 4.3 beyond.</text>
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'" transform="translate(447.689652 326.947194)">washer/nut free behind the board, between the bars</text>
+   </g>
+   <g id="text_18">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: middle" x="531.614152" y="38.64" transform="rotate(-0 531.614152 38.64)">C  Light Switch box (stock box, 2 screws)</text>
+   </g>
+  </g>
+  <g id="axes_4">
+   <g id="patch_20">
+    <path d="M 689.514494 146.935742 
+L 810.409462 146.935742 
+L 810.409462 170.184774 
+L 689.514494 170.184774 
+z
+" clip-path="url(#p1bf0ab5811)" style="fill: #f3e3c3; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_21">
+    <path d="M 738.337462 132.986323 
+L 761.586494 132.986323 
+L 761.586494 170.184774 
+L 738.337462 170.184774 
+z
+" clip-path="url(#p1bf0ab5811)" style="fill: #ffffff; stroke: #222222; stroke-width: 0.8; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_22">
+    <path d="M 880.156559 146.935742 
+L 898.755785 146.935742 
+L 898.755785 146.935742 
+L 880.156559 146.935742 
+z
+" clip-path="url(#p1bf0ab5811)" style="fill: #444444; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="patch_23">
+    <path d="M 888.991191 146.935742 
+L 889.921152 146.935742 
+L 889.921152 147.400723 
+L 888.991191 147.400723 
+z
+" clip-path="url(#p1bf0ab5811)" style="fill: #666666; stroke: #222222; stroke-width: 0.6; stroke-linejoin: miter"/>
+   </g>
+   <g id="text_19">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="749.961978" y="160.298664" transform="rotate(-0 749.961978 160.298664)">board 5</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 6.3px; font-family: 'DejaVu Sans'; text-anchor: middle" x="749.961978" y="153.323955" transform="rotate(-0 749.961978 153.323955)">hook tab in the slot</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 6.4px; font-family: 'DejaVu Sans'; text-anchor: middle" x="749.961978" y="326.947194" transform="rotate(-0 749.961978 326.947194)">used exactly as sold; no bolt</text>
+   </g>
+   <g id="text_22">
+    <text style="font-weight: 700; font-size: 8.5px; font-family: 'DejaVu Sans'; text-anchor: middle" x="749.961978" y="38.64" transform="rotate(-0 749.961978 38.64)">D  stock SKADIS hook: NOT USED (frame, clock)</text>
+   </g>
+  </g>
+  <g id="text_23">
+   <text style="font-weight: 700; font-size: 11px; font-family: 'DejaVu Sans'; text-anchor: middle" x="408.940239" y="15.558281" transform="rotate(-0 408.940239 15.558281)">Fastener details, section through the board (front = up); one bolt size kit-wide M4 x 16</text>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p3175c174ce">
+   <rect x="29.82121" y="44.64" width="130.194581" height="288.288"/>
+  </clipPath>
+  <clipPath id="p67571c0c2d">
+   <rect x="248.169036" y="44.64" width="130.194581" height="288.288"/>
+  </clipPath>
+  <clipPath id="p97e2123aff">
+   <rect x="466.516862" y="44.64" width="130.194581" height="288.288"/>
+  </clipPath>
+  <clipPath id="p1bf0ab5811">
+   <rect x="684.864688" y="44.64" width="130.194581" height="288.288"/>
+  </clipPath>
+ </defs>
+</svg>
