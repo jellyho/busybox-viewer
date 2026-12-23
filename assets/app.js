@@ -1057,7 +1057,13 @@
       <p><a href="#/instructions">&larr; All instructions and guides</a></p>
       <div class="gbody">${G.blocks.map(blk2).join("")}</div>
     </div>`;
-    $$(".gzoomb", main).forEach(bt => bt.addEventListener("click", () => {
+    bindZoom(main);
+  }
+  // v149e: drawings that open full size on a tap (guides and the Assembly modules)
+  const zfig = (srcs, cap, note) => `<figure class="gfig">${srcs.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(cap)}" loading="lazy"></button>`).join("")}
+      <figcaption>${esc(cap)}${note ? `<span class="gnote">${esc(note)}</span>` : ""}</figcaption></figure>`;
+  function bindZoom(root) {
+    $$(".gzoomb", root).forEach(bt => bt.addEventListener("click", () => {
       const box = document.createElement("div");
       box.className = "gzoom"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Drawing, full size");
       box.innerHTML = `<button type="button" class="gzx" aria-label="Close">&times;</button><div class="gzin"><img src="${esc(bt.dataset.src)}" alt=""></div>`;
@@ -1541,11 +1547,17 @@
     const c = count(M.id), hist = ((D.kitdata || {}).history || []).filter(h => h.module === M.id);
     main.innerHTML = `<div class="wrap prints hub" data-mod="${esc(M.id)}"><div class="pagehead"><h1>${esc(M.title)}</h1><span class="count">Assembly · ${esc(M.sub || "")} · ${c[0]} to print now${c[1] ? ` · ${c[1]} wait` : ""}</span></div>
       ${tabs}
-      ${M.banner ? `<div class="hubban" role="note">${esc(M.banner)}</div>` : ""}
+      ${(M.banners || (M.banner ? [M.banner] : [])).map(b => `<div class="hubban" role="note">${esc(b)}</div>`).join("")}
+      ${M.bolts ? `<div class="hubbolts" role="note"><b>Board bolts (spring nuts in the crossbars):</b> ${M.bolts.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+      ${M.links ? `<p class="hublinks">${M.links.map(l => `<a class="btn" href="${esc(l.href)}">${esc(l.text)} &rarr;</a>`).join(" ")}</p>` : ""}
       ${splitBox(M.id)}
-      <nav class="hubjump">${hasAsm ? `<a href="#hub-3d">3D assembly</a>` : ""}${hasOrder ? `<a href="#hub-steps">Steps</a>` : ""}<a href="#hub-plates">Plates to print</a><a href="#hub-parts">Parts</a><a href="#hub-buy">To buy</a></nav>
+      <nav class="hubjump">${hasAsm ? `<a href="#hub-3d">3D assembly</a>` : ""}${hasOrder || M.steps || M.figures ? `<a href="#hub-steps">Steps</a>` : ""}<a href="#hub-plates">Plates to print</a><a href="#hub-parts">Parts</a><a href="#hub-buy">To buy</a></nav>
       ${hasAsm ? `<section class="sec hubsec" id="hub-3d"><h2>3D assembly</h2><div class="hubbox" data-box="asm"></div></section>` : ""}
-      ${hasOrder || hasInstr || guides.length ? `<section class="sec hubsec" id="hub-steps"><h2>Steps</h2>
+      ${M.steps || M.figures ? `<section class="sec hubsec" id="hub-steps"><h2>Steps</h2>
+        ${(M.figures || []).filter(f => f.src && f.src.length).slice(0, 1).map(f => zfig(f.src, f.cap, f.note)).join("")}
+        ${M.steps ? `<ol class="gsteps">${M.steps.map(x => `<li>${esc(x.text)}</li>`).join("")}</ol>` : ""}
+        ${(M.figures || []).filter(f => f.src && f.src.length).slice(1).map(f => zfig(f.src, f.cap, f.note)).join("")}</section>` : ""}
+      ${hasOrder || hasInstr || guides.length ? `<section class="sec hubsec" id="hub-steps2"><h2>${M.steps ? "More steps" : "Steps"}</h2>
         ${hasInstr ? `<p><a class="btn" href="#/instructions/${esc(M.id)}">Step-by-step instructions &rarr;</a></p>` : ""}
         ${guides.map(g => `<p><a class="btn" href="#/instructions/guide/${esc(g.id)}">Guide: ${esc(g.title)} &rarr;</a></p>`).join("")}
         ${hasOrder ? `<div class="hubbox" data-box="order"></div>` : ""}</section>` : ""}
@@ -1565,6 +1577,7 @@
     if (buy) { const w = buy.closest(".mxwrap"); bsec.appendChild(w); const old = $(".hubbox[data-box=prints] h2", main); $$(".hubbox[data-box=prints] .sec", main).forEach(sx => { if (/Bought with the prints/.test(sx.textContent) && !sx.querySelector(".prow")) sx.remove(); }); }
     else bsec.innerHTML += `<p class="muted">Nothing to buy for this module.</p>`;
     $(".hub", main).appendChild(bsec);
+    bindZoom(main);
     $$(".hubjump a", main).forEach(a => a.addEventListener("click", e => { e.preventDefault(); const t = document.getElementById(a.getAttribute("href").slice(1)); if (t) t.scrollIntoView({ behavior: "smooth" }); }));
   }
   // the old pages' URLs: #/prints[/<id> | /order[/<area>[/<step>]] | /assembly] and #/build[/<design>] open in the hub

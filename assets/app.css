@@ -828,3 +828,11 @@ h3.ppon span{font-weight:400}
 .guide code,.guide li,.guide p{overflow-wrap:anywhere;word-break:break-word}.guide code{white-space:normal}
 .guide .pagehead{flex-wrap:wrap;min-width:0}.guide .pagehead h1,.guide .pagehead .count{min-width:0;overflow-wrap:anywhere}.ptabs{flex-wrap:wrap}
 .psup.pending{color:#9a5b00}
+.hubbolts{margin:6px 0 12px;padding:10px 14px;border:2px solid #1565c0;border-radius:6px;background:#eef4fc;font-size:15px}
+.hubbolts span{display:block;margin-top:4px;font-weight:600}
+.hublinks{display:flex;flex-wrap:wrap;gap:8px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hubbolts{background:#10243c}}
+.hub .pagehead{flex-wrap:wrap;min-width:0}.hub .pagehead h1,.hub .pagehead .count{min-width:0;overflow-wrap:anywhere}.hubtabs{min-width:0}.hubtabs a{max-width:100%}
+.hub .pagehead .count{white-space:normal}
+.hub .gfig{margin:10px 0;max-width:100%}.hub .gfig .gzoomb{display:block;max-width:100%;padding:0;border:0;background:none;cursor:zoom-in}.hub .gfig img{max-width:100%;height:auto;display:block}
+.split p,.split .sg{overflow-wrap:anywhere;min-width:0}.splitg{min-width:0}
