@@ -624,7 +624,7 @@
   const PST = { done: "Printed", printing: "Printing", missing: "Needs a file", stale: "Remake the file", partial: "Partly printed", ready: "Ready" };
   const SUP = { need: "To buy", check: "Check stock", ordered: "Ordered", have: "In stock" };
   function printState(r) {
-    if (r.qty > 0 && r.done >= r.qty) return "done";
+    if (r.qty > 0 && (r.done >= r.qty || ticked(r))) return "done";
     if (r.printing) return "printing";
     if (r.state === "missing" || r.state === "stale") return r.state;
     return r.done > 0 ? "partial" : "ready";
@@ -654,7 +654,8 @@
     const n = st => rows.filter(r => printState(r) === st).length;
     const jobs = r => (r.jobs.length ? `<span class="pjobs">${r.jobs.map(id => pill(id)).join("")}</span>` : "");
     const file = r => (r.file ? `<code class="pfile">${esc(r.file)}</code>` : `<span class="pnone">No file yet</span>`);
-    const stPill = r => `<span class="pst ${printState(r)}">${PST[printState(r)]}</span>`;
+    const stPill = r => { const ps = printState(r), st = plateSt(r);       // v148c: the same words as the 3D checklist
+      return ps === "missing" || ps === "stale" ? `<span class="pst ${ps}">${PST[ps]}</span>` : `<span class="pst ${st === "printed" ? "done" : st}">${PSTL[st]}</span>`; };
     const DES = {};   // print id -> the Build page's design that covers it
     ((D.build || {}).designs || []).forEach(d => (d.rows || []).forEach(id => { DES[id] = d; }));
     const how = r => (DES[r.id] ? `<a class="pdes" href="#/build/${esc(DES[r.id].id)}">How it is built: ${esc(DES[r.id].name)} &rarr;</a>` : "");
@@ -668,6 +669,7 @@
     const pieces = r => (r.pieces && r.pieces.length ? `<div class="ppcs">${r.pieces.map(p =>
       `<span>${swatch(p.colors)}${esc(p.what)}</span>`).join("")}</div>` : "");
     const keepC = r => printColor === "all" || pkind(r) === printColor;
+    const tickBox = r => (fixedSt(r) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`);
     const qShown = queue.filter(keepC);
     const qHtml = qShown.map(r => `<li class="pq ${printState(r)}"><span class="pn">${queue.indexOf(r) + 1}</span>${pics(r)}
       <div class="pb"><div class="pname">${esc(r.name)}</div>
@@ -689,7 +691,7 @@
             <div class="pfacts">${colTag(r)} &middot; ${facts(r)}${jobs(r)}</div>${holdTag(r)}${pieces(r)}${file(r)}${mfLinks(r)}${mfSettings(r)}${how(r)}
             ${r.start === "hold" && r.why && st !== "done" ? `<div class="pwait">Waiting: ${esc(r.why)}</div>` : ""}
             ${r.note ? `<div class="pnote">${esc(r.note)}</div>` : ""}</div>
-            <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span></div></div>`; }).join("")}</div></section>`;
+            <div class="pside">${stPill(r)}<span class="pcount">${r.done} / ${r.qty}</span>${tickBox(r)}</div></div>`; }).join("")}</div></section>`;
     }).join("");
     const chipsF = [["all", "All", rows.length], ["now", "Print now", queue.length], ["missing", "Needs a file", n("missing")],
       ["stale", "Remake the file", n("stale")], ["printing", "On the printer", n("printing")], ["done", "Printed", n("done")]]
@@ -734,6 +736,8 @@
       <section class="sec"><h2>Bought with the prints</h2><div class="mxwrap"><table class="deck psupt"><thead><tr><th>Item</th><th>Qty</th><th>For</th><th>State</th><th>Note</th></tr></thead><tbody>${sup}</tbody></table></div></section>
       <p class="muted pfoot">Times and grams are per piece: 'slicer' is Bambu Studio on the H2D (0.4 nozzle, 0.20 mm, 10 % gyroid, supports on); 'sculta-print' is its H2D estimate without supports, so real prints take a little longer. The counts come from viewer/site_src/prints.json and change with the next site build.</p>
     </div>`;
+    const PRI = {}; rows.forEach(r => { PRI[r.id] = r; });
+    $$("input[data-tick]", main).forEach(c => c.addEventListener("change", () => setTick(PRI[c.dataset.tick], c.checked)));
     $$(".pf", main).forEach(b => b.addEventListener("click", () => {
       if (b.dataset.c) printColor = b.dataset.c; else printFilter = b.dataset.f;
       const y = window.scrollY; if (HUB.area) renderHub(HUB.page); else renderPrints(); window.scrollTo(0, y); }));
@@ -1284,7 +1288,32 @@
   const asmKey = m => "bb-asm-" + m;
   const asmLoad = m => { try { const t = JSON.parse(localStorage.getItem(asmKey(m)) || "{}"); return { f: t.f || {}, s: t.s || {} }; } catch (e) { return { f: {}, s: {} }; } };
   const asmSave = (m, t) => { try { localStorage.setItem(asmKey(m), JSON.stringify(t)); } catch (e) { /* private window: ticks last until reload */ } };
-  const ACOL = { own: 0x35a852, print: 0xd9dce1, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0xf0a020, board: 0xf3f3f1 };
+  const ACOL = { own: 0x35a852, printing: 0xe0a030, hold: 0x8d939c, print: 0xd9dce1, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0x3b82d6, board: 0xf3f3f1 };
+  // v148c: ONE state per plate, read by the plate list and the 3D checklist alike: the plate's record (kit.json and
+  // purchase/print_log.md, through the build) and this viewer's own tick (localStorage bb-asm-<module>, f[<plate id>])
+  const ticked = r => !!(r && r.area && asmLoad(r.area).f[r.id]);
+  function plateSt(r) {
+    if (!r) return "now";
+    if (r.qty > 0 && r.done >= r.qty) return "printed";
+    if (ticked(r)) return "printed";
+    if (r.printing) return "printing";
+    const t = (D.tiers || {})[r.id];
+    if (t && ["hold", "pending", "superseded"].indexOf(t.t) >= 0) return "hold";
+    return waitWhy(r) ? "wait" : "now";
+  }
+  const PSTL = { printed: "Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold" };
+  const fixedSt = r => !!r && ((r.qty > 0 && r.done >= r.qty) || plateSt(r) === "hold");    // a tick can't change these
+  function setTick(r, on) {
+    const T = asmLoad(r.area);
+    if (on) T.f[r.id] = 1; else delete T.f[r.id];
+    asmSave(r.area, T);
+    if (HUB.area) {                                    // the plate list re-renders; the 3D checklist re-reads the same key
+      const b = $('.hubbox[data-box="prints"]'), y = window.scrollY;
+      if (b) { inBox(b, () => renderPrints()); $$(".psupt", b).forEach(t => { const sx = t.closest(".sec"); if (sx) sx.remove(); }); }
+      window.scrollTo(0, y);
+    }
+    if (ASM.sync) ASM.sync();
+  }
   const fkey = x => x.file + "#" + x.plate + (x.status === "pending redesign" ? "#pending" : "");   // a file's superseded parts apart
   function renderAsm(modKey) {
     const A = D.asm || {}, keys = Object.keys(A);
@@ -1301,37 +1330,38 @@
     // groups: one per print file plate, one per supply; inside, the parts by name (without the "(where)" suffix)
     const G = {}, order = [];
     parts.forEach(x => {
-      const k = x.kind === "print" ? "f:" + fkey(x) : "s:" + x.supply;
+      const k = x.kind === "print" ? "f:" + x.print : "s:" + x.supply;
       if (!G[k]) { G[k] = { k, kind: x.kind, x, items: {}, ids: [] }; order.push(k); }
       const nm = x.name.replace(/\s*\([^)]*\)\s*$/, "");
       (G[k].items[nm] = G[k].items[nm] || []).push(x.id); G[k].ids.push(x.id); x.g = k; x.nm = nm;
     });
-    const srk = k => ({ "printed": 0, "final, ready to print": 1 }[G[k].x.status] ?? 2);
-    const files = order.filter(k => G[k].kind === "print").sort((a, b) => srk(a) - srk(b) || a.localeCompare(b, "en", { numeric: true }));
+    const RK = { printing: 0, now: 1, printed: 2, wait: 3, hold: 4 };
+    const stK = k => plateSt(PR[k.slice(2)]);
+    const files = order.filter(k => G[k].kind === "print").sort((a, b) => RK[stK(a)] - RK[stK(b)] || a.localeCompare(b, "en", { numeric: true }));
     const sups = order.filter(k => G[k].kind === "supply");
     let T = asmLoad(mod), sel = null;
-    const owned = k => (k[0] === "f" ? !!T.f[k.slice(2)] : !!T.s[k.slice(2)]);
+    const owned = k => (k[0] === "f" ? stK(k) === "printed" : !!T.s[k.slice(2)]);
     const pid = id => M.parts[id];
     const row = k => {
-      const g = G[k], x = g.x, isF = g.kind === "print";
-      const ttl = isF ? x.file.replace(/^h2d_v146[a-z0-9]*_(drive_)?|\.3mf$/g, "") : ((SU[x.supply] || {}).name || x.supply);
-      const P = isF ? (D.mf || {})[x.file] : null, hold = isF && (x.status === "pending redesign" || x.status === "on hold"), tk = { "final, ready to print": "final", "printed": "printed", "pending redesign": "pending", "on hold": "hold" }[x.status];
-      const its = Object.keys(g.items).map(nm => { const ids = g.items[nm], c = isF ? (PR[pid(ids[0]).print] ? pcols(PR[pid(ids[0]).print]) : []) : [];
+      const g = G[k], x = g.x, isF = g.kind === "print", r = isF ? PR[x.print] : null, st = isF ? stK(k) : "";
+      const ttl = isF ? (r ? r.name : x.file) : ((SU[x.supply] || {}).name || x.supply);
+      const P = isF ? (D.mf || {})[x.file] : null, hold = st === "hold";
+      const its = Object.keys(g.items).map(nm => { const ids = g.items[nm];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
-      return `<div class="arow${hold ? " hold" : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
-        <label class="atick"${hold ? ' title="Don\'t print yet"' : ""}><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}${hold ? " disabled" : ""}><span>${isF ? "printed" : "have"}</span></label>
-        <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}${isF ? ` <span class="muted">· plate ${x.plate}</span>` : ""}</button>
+      return `<div class="arow${hold ? " hold" : ""}${isF ? " st-" + st : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
+        <label class="atick"${hold ? ' title="Don\'t print yet"' : ""}><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}${isF && fixedSt(r) ? " disabled" : ""}><span>${isF ? "printed" : "have"}</span></label>
+        <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}</button>
           <span class="acount" data-c="${esc(k)}"></span>
-          ${isF ? tierB(tk || x.status) : ""}
+          ${isF ? `<span class="pst ast ${st === "printed" ? "done" : st}" data-st="${esc(k)}">${PSTL[st]}</span> <a class="muted sm" href="#/assembly/${esc(mod)}" data-plate="${esc(x.print)}">plate card &darr;</a>` : ""}
           ${isF && P && !hold ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a><button type="button" class="mfpv sm" data-p="${esc(x.file)}" data-r="${esc(x.print)}" data-n="${x.plate}">Preview</button>` : ""}
-          ${isF && hold ? `<span class="mfdl sm dis" title="${x.status === "on hold" ? "Don't print yet" : "Pending redesign: not ready to print"}">no download: ${x.status === "on hold" ? "don't print yet" : "pending redesign"}</span><div class="aholdn">${esc(x.note || (tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
+          ${isF && hold ? `<span class="mfdl sm dis" title="Don't print yet">no download: don't print yet</span><div class="aholdn">${esc((tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
           <ul class="aitems">${its}</ul></div></div>`;
     };
     const tabs = keys.length > 1 ? `<div class="pfilters">${keys.map(k => `<a class="pf${k === mod ? " on" : ""}" href="#/assembly/${esc(k)}">${esc(A[k].title)}</a>`).join("")}</div>` : "";
     main.innerHTML = `<div class="wrap prints asm">
       <div class="pagehead"><h1>Prints</h1><span class="count">Assembly · ${esc(M.title)} · ${parts.length} parts</span></div>
       ${ptabs("asm")}${tabs}${splitBox(mod)}
-      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Tick a print file when its plate is printed and a supply when you have it: the parts they cover turn <b class="agreen">green</b>. Grey parts are still to print; darker outlined ones are bought. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
+      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Each part is coloured by the plate that prints it: <b class="agreen">green</b> printed, <b class="aamber">amber</b> on the printer, light grey still to print, <b class="agrey">dark grey</b> on hold; darker outlined parts are bought. Tick a plate when it is printed (here or on its card below: the same tick) and a supply when you have it. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
       ${M.note ? `<p class="imaynote"><span class="imay">not shown</span> ${esc(M.note)}</p>` : ""}
       <div class="aprog"><div class="abar"><i></i></div><span class="atot"></span></div>
       <div class="agrid">
@@ -1364,16 +1394,25 @@
       paint();
     };
     $$(".atick input").forEach(c => c.addEventListener("change", () => {
-      const k = c.dataset.k; (k[0] === "f" ? T.f : T.s)[k.slice(2)] = c.checked ? 1 : undefined;
-      if (!c.checked) delete (k[0] === "f" ? T.f : T.s)[k.slice(2)];
+      const k = c.dataset.k;
+      if (k[0] === "f") { setTick(PR[k.slice(2)], c.checked); return; }
+      if (c.checked) T.s[k.slice(2)] = 1; else delete T.s[k.slice(2)];
       asmSave(mod, T); counts(); paint(); }));
+    $$(".arow a[data-plate]").forEach(a => a.addEventListener("click", e => { const t = document.getElementById("p-" + a.dataset.plate); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: "smooth" }); } }));
+    ASM.sync = () => {                                 // the plate list changed a tick: the same state here
+      T = asmLoad(mod);
+      $$(".atick input").forEach(c => { c.checked = owned(c.dataset.k); });
+      $$(".arow[data-k^='f:']").forEach(e => { const st = stK(e.dataset.k); e.className = e.className.replace(/\bst-\w+/, "st-" + st);
+        const b = $(".ast", e); if (b) { b.textContent = PSTL[st]; b.className = "pst ast " + (st === "printed" ? "done" : st); } });
+      counts(); paint();
+    };
     $$(".aname").forEach(b => b.addEventListener("click", () => select(G[b.dataset.k].ids)));
     $$(".aitem").forEach(b => b.addEventListener("click", () => select(b.dataset.ids.split(",").map(Number))));
     $$(".asm .mfpv").forEach(b => b.addEventListener("click", () => openPreview(b.dataset.p, b.dataset.r, +b.dataset.n)));
     counts();
     // the 3D view
     let alive = true, raf = 0, ren = null, scene = null, ro = null;
-    ASM.stop = () => { alive = false; cancelAnimationFrame(raf); if (ro) ro.disconnect();
+    ASM.stop = () => { alive = false; ASM.sync = null; cancelAnimationFrame(raf); if (ro) ro.disconnect();
       if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
       if (ren) { ren.dispose(); ren.forceContextLoss && ren.forceContextLoss(); } };
     (async () => {
@@ -1415,7 +1454,8 @@
       paint = () => M.parts.forEach(x => {
         const o = meshes[x.id]; if (!o || x.kind === "board") return;
         const own = owned(x.g), on = sel && sel.has(x.id), glass = x.mat === "acrylic";
-        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? ACOL.print : (ACOL[x.mat] || ACOL.steel));
+        const pst = x.kind === "print" ? stK(x.g) : "";
+        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? (pst === "printing" ? ACOL.printing : pst === "hold" ? ACOL.hold : ACOL.print) : (ACOL[x.mat] || ACOL.steel));
         if (glass) o.material.opacity = on ? 0.5 : own ? 0.35 : 0.22;
         o.material.emissive.setHex(on ? 0x5a3500 : 0x000000);
         if (o.userData.edge) o.userData.edge.material.color.setHex(own ? 0x1d5c2c : 0x2a2f36);

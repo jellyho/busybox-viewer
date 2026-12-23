@@ -816,3 +816,10 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 h3.ppon{font-size:15px;margin:8px 0 2px;color:#1565c0}
 h3.ppon span{font-weight:400}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hubban{background:#3a2a10;color:#ffd79a}}
+/* v148c: one plate state in the list and the 3D checklist */
+.ptick{display:block;font-size:12px;margin-top:6px;white-space:nowrap}
+.pst.ast{font-size:12px;margin-left:4px}
+.pst.now{color:#2e7d32}.pst.wait{color:#b26a00}.pst.hold{color:#6b7280}
+.arow.st-printing:not(.own){border-left-color:#e0a030}
+.arow.st-hold:not(.own){border-left-color:#8d939c}
+.aamber{color:#b77a10}.agrey{color:#6b7280}
