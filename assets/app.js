@@ -1042,9 +1042,10 @@
     if (!G) { main.innerHTML = `<div class="wrap"><p class="muted">No guide here.</p></div>`; return; }
     // v149a: the source's **bold** and `code` (escaped first)
     const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
-    const blk = b => b.p ? `<p>${inl(b.p)}</p>`
+    const blk = b => b.h ? `<h2 class="gh">${inl(b.h)}</h2>` : b.p ? `<p>${inl(b.p)}</p>`
       : b.table ? `<div class="mxwrap"><table class="deck bt gtab"><thead><tr>${b.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
-      : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x)}</li>`).join("")}</ol>` : "";
+      : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x)}</li>`).join("")}</ol>`
+      : b.ul ? `<ul class="gbul">${b.ul.map(x => `<li>${inl(x)}</li>`).join("")}</ul>` : "";
     // v147zl: the drawings (SVG, PNG fallback) next to the block they illustrate; a tap opens one full size
     const F = G.figures || [];
     const fig = f => `<figure class="gfig">${f.files.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(f.cap)}" loading="lazy"></button>`).join("")}
