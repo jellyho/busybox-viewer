@@ -811,3 +811,8 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .pset{font-size:13px;margin-top:4px;line-height:1.4;overflow-wrap:anywhere}
 .pset b{font-weight:600;margin-right:4px}
 .pset.ok{color:#2e7d32}
+.hubban{margin:6px 0 12px;padding:10px 14px;border-left:4px solid #b26a00;background:#fff4e0;color:#5a3a00;border-radius:6px}
+.tier.printing{background:#1565c0;color:#fff}
+h3.ppon{font-size:15px;margin:8px 0 2px;color:#1565c0}
+h3.ppon span{font-weight:400}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hubban{background:#3a2a10;color:#ffd79a}}

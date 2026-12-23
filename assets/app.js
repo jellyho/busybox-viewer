@@ -621,7 +621,7 @@
 
   // ---------- the Prints page: the kit's 3D prints, what can go on the printer now, and what is bought with them ----------
   // Read only: the counts come from viewer/site_src/prints.json and change with the next site build.
-  const PST = { done: "Printed", printing: "On the printer", missing: "Needs a file", stale: "Remake the file", partial: "Partly printed", ready: "Ready" };
+  const PST = { done: "Printed", printing: "Printing", missing: "Needs a file", stale: "Remake the file", partial: "Partly printed", ready: "Ready" };
   const SUP = { need: "To buy", check: "Check stock", ordered: "Ordered", have: "In stock" };
   function printState(r) {
     if (r.qty > 0 && r.done >= r.qty) return "done";
@@ -648,7 +648,7 @@
     const P = D.prints;
     if (!P) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no prints list.</p></div>`; return; }
     const rows = HUB.area ? P.prints.filter(r => r.area === HUB.area) : P.prints, left = r => Math.max(0, r.qty - r.done);
-    const queue = rows.filter(r => r.start === "now" && printState(r) !== "done" && !waitWhy(r)).sort((a, b) => (a.prio || 99) - (b.prio || 99));
+    const queue = rows.filter(r => r.start === "now" && printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r)).sort((a, b) => (a.prio || 99) - (b.prio || 99));
     const tot = rows.reduce((s, r) => s + r.qty, 0), done = rows.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
     const qMin = queue.reduce((s, r) => s + (r.min || 0) * left(r), 0), qG = queue.reduce((s, r) => s + (r.g || 0) * left(r), 0);
     const n = st => rows.filter(r => printState(r) === st).length;
@@ -778,17 +778,18 @@
   function printPlan(rows) {
     const AREA = {}; ((D.prints || {}).areas || []).forEach(a => { AREA[a[0]] = a[1]; });
     const done = rows.filter(r => printState(r) === "done"), wait = rows.filter(r => printState(r) !== "done" && waitWhy(r));
-    const now = rows.filter(r => printState(r) !== "done" && !waitWhy(r));
+    const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r));
+    const onp = rows.filter(r => printState(r) === "printing");     // v148b: on the printer (purchase/print_log.md)
     const item = (r, why) => `<li><a href="#/prints/${esc(r.id)}">${swatch(pcols(r))}<b>${esc(r.name)}</b></a> <span class="muted">${esc(AREA[r.area] || r.area)}${r.g != null ? " · " + r.g + " g" : ""}${r.qty > 1 ? " · × " + r.qty : ""}</span>${why ? `<div class="pwhy">${esc(why)}</div>` : ""}</li>`;
     return `<section class="pplan" aria-label="What to print">
-      <div class="pp now"><h2>Print now <span>${now.length}</span></h2><p class="muted">Final, and not waiting on any decision.</p><ul>${now.map(r => item(r, "")).join("")}</ul></div>
+      <div class="pp now"><h2>Print now <span>${now.length}</span></h2><p class="muted">Final, and not waiting on any decision.</p>${onp.length ? `<h3 class="ppon">On the printer <span>${onp.length}</span></h3><ul class="ppon">${onp.map(r => item(r, typeof r.printing === "string" ? "Printing since " + r.printing + "." : "Printing.")).join("")}</ul>` : ""}<ul>${now.map(r => item(r, "")).join("")}</ul></div>
       <div class="pp wait"><h2>Don't print yet <span>${wait.length}</span></h2><p class="muted">On hold, pending a redesign or a decision, provisional, or the file is being made.</p><ul>${wait.map(r => item(r, waitWhy(r))).join("")}</ul></div>
       <details class="pp done"><summary>Printed <span>${done.length}</span></summary>${done.length ? `<ul>${done.map(r => item(r, "")).join("")}</ul>` : `<p class="muted">Nothing marked printed yet.</p>`}</details>
     </section>`;
   }
   // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
   // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
-  const TIERL = { final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional", hold: "on hold" };   // v147k: v146x
+  const TIERL = { printing: "printing", final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional", hold: "on hold" };   // v147k: v146x
   const tierOf = r => (D.tiers || {})[r.id] || null;
   const tierB = t => `<span class="tier ${esc(t)}">${esc(TIERL[t] || t)}</span>`;
   const holdTag = r => { const t = tierOf(r); return t ? `<div class="phold">${tierB(t.t)} ${esc(t.note || "")}</div>` : ""; };
@@ -1459,15 +1460,16 @@
   }
   function hubSummary(rows) {
     const left = r => Math.max(0, r.qty - r.done);
-    const now = rows.filter(r => printState(r) !== "done" && !waitWhy(r) && r.state === "ready");
+    const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready");
+    const onp = rows.filter(r => printState(r) === "printing");
     const mins = now.reduce((t, r) => t + (r.min || 0) * left(r), 0), grams = now.reduce((t, r) => t + (r.g || 0) * left(r), 0);
-    return `<p class="hubtot"><b>Print now:</b> ${now.length} plates and prints, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b> of filament in all.</p>${printPlan(rows)}`;
+    return `<p class="hubtot"><b>Print now:</b> ${now.length} plates and prints, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b> of filament in all${onp.length ? `; ${onp.length} on the printer now` : ""}.</p>${printPlan(rows)}`;
   }
   function renderHub(mod) {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }
     const P = D.prints || { prints: [], areas: [] }, rows = P.prints, K = D.kitdata || { modules: (P.areas || []).map(a => ({ id: a[0], title: a[1], sub: a[2] })) };
     const mods = K.modules, M = mods.filter(m => m.id === mod)[0];
-    const count = id => { const rr = rows.filter(r => r.area === id); return [rr.filter(r => printState(r) !== "done" && !waitWhy(r) && r.state === "ready").length, rr.filter(r => printState(r) !== "done" && waitWhy(r)).length, rr.length]; };
+    const count = id => { const rr = rows.filter(r => r.area === id); return [rr.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready").length, rr.filter(r => printState(r) !== "done" && waitWhy(r)).length, rr.length]; };
     const tabs = `<nav class="hubtabs" aria-label="Modules"><a href="#/assembly" class="${M ? "" : "on"}">All modules</a>${mods.map(m => `<a href="#/assembly/${esc(m.id)}" class="${M && M.id === m.id ? "on" : ""}">${esc(m.title)}</a>`).join("")}</nav>`;
     if (!M) {
       HUB.area = ""; HUB.page = "";
@@ -1481,9 +1483,10 @@
     HUB.area = M.id; HUB.page = M.id;
     const hasAsm = !!(D.asm || {})[M.id], hasOrder = !!(((D.order || {}).areas) || {})[M.id], hasInstr = !!(D.instr || {})[M.id];
     const guides = (D.guides || []).filter(g => (g.modules || []).indexOf(M.id) >= 0 || (g.designs || []).some(id => ((D.build || {}).designs || []).some(d => d.id === id && (d.rows || []).some(r => (rows.filter(x => x.id === r)[0] || {}).area === M.id))));
-    const c = count(M.id);
+    const c = count(M.id), hist = ((D.kitdata || {}).history || []).filter(h => h.module === M.id);
     main.innerHTML = `<div class="wrap prints hub" data-mod="${esc(M.id)}"><div class="pagehead"><h1>${esc(M.title)}</h1><span class="count">Assembly · ${esc(M.sub || "")} · ${c[0]} to print now${c[1] ? ` · ${c[1]} wait` : ""}</span></div>
       ${tabs}
+      ${M.banner ? `<div class="hubban" role="note">${esc(M.banner)}</div>` : ""}
       ${splitBox(M.id)}
       <nav class="hubjump">${hasAsm ? `<a href="#hub-3d">3D assembly</a>` : ""}${hasOrder ? `<a href="#hub-steps">Steps</a>` : ""}<a href="#hub-plates">Plates to print</a><a href="#hub-parts">Parts</a><a href="#hub-buy">To buy</a></nav>
       ${hasAsm ? `<section class="sec hubsec" id="hub-3d"><h2>3D assembly</h2><div class="hubbox" data-box="asm"></div></section>` : ""}
@@ -1492,6 +1495,8 @@
         ${guides.map(g => `<p><a class="btn" href="#/instructions/guide/${esc(g.id)}">Guide: ${esc(g.title)} &rarr;</a></p>`).join("")}
         ${hasOrder ? `<div class="hubbox" data-box="order"></div>` : ""}</section>` : ""}
       <section class="sec hubsec" id="hub-plates"><h2>Plates to print</h2><div class="hubbox" data-box="prints"></div></section>
+      ${hist.length ? `<section class="sec hubsec" id="hub-hist"><h2>Print history</h2><p class="muted">What has been printed for this module so far, from the print log; parts no longer in the design are kept here for the record.</p>
+        <div class="mxwrap"><table class="deck"><thead><tr><th>Date</th><th>Plate or part</th><th>What happened</th><th>Still used?</th></tr></thead><tbody>${hist.map(h => `<tr><td>${esc(h.date)}</td><td>${esc(h.what)}</td><td>${esc(h.status)}</td><td class="muted">${esc(h.used)}</td></tr>`).join("")}</tbody></table></div></section>` : ""}
       <section class="sec hubsec" id="hub-parts"><h2>Parts: how they are made</h2><div class="hubbox" data-box="build"></div></section>
     </div>`;
     const box = k => $(`.hubbox[data-box="${k}"]`, main);
