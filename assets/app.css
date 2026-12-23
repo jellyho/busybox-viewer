@@ -774,3 +774,8 @@ span.mfdl.dis span { font: 500 12px var(--sans); color: var(--faint); overflow-w
 .arow.hold:not(.own) { background: #f6f6f4; }
 .arow.hold:not(.own) .aname, .arow.hold:not(.own) .aitem { color: var(--muted); }
 .atick input:disabled { cursor: not-allowed; opacity: .45; }
+/* v147zk: guides */
+.guide .gbody { display: grid; gap: 14px; max-width: 980px; }
+.guide .gbody p { margin: 0; line-height: 1.6; }
+.gtab td, .gtab th { white-space: normal; }
+.gsteps { margin: 0; padding-left: 22px; display: grid; gap: 10px; line-height: 1.6; }

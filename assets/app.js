@@ -1013,8 +1013,23 @@
       <div class="pagehead"><h1>Instructions</h1><span class="count">Step-by-step build instructions and the 3D assemblies, by module</span></div>
       <section class="sec"><h2>Build instructions</h2><div class="icards">${Object.keys(I).map(k => card(`#/instructions/${esc(k)}`, I[k].title || k,
         I[k].withdrawn ? "being redone" : `${(I[k].steps || []).length} steps${I[k].updated ? " · " + I[k].updated : ""}`, I[k].withdrawn ? "" : firstPic(I[k]))).join("") || `<p class="muted">No module has instructions yet.</p>`}</div></section>
+      ${(D.guides || []).length ? `<section class="sec"><h2>Guides</h2><div class="icards">${D.guides.map(g => card(`#/instructions/guide/${esc(g.id)}`, g.title, g.section, "")).join("")}</div></section>` : ""}
       <section class="sec"><h2>3D Assembly</h2><div class="icards">${Object.keys(A).map(k => card(`#/assembly/${esc(k)}`, A[k].title || k,
         `${A[k].parts.filter(x => x.kind !== "board").length} parts in place · tick what you have printed`, "")).join("") || `<p class="muted">No module has a 3D assembly yet.</p>`}</div></section>
+    </div>`;
+  }
+  // v147zk: a guide (site_src/guides.json): one section of a source document as paragraphs, tables and numbered steps
+  function renderGuide(id) {
+    const G = (D.guides || []).filter(g => g.id === id)[0] || (D.guides || [])[0];
+    if (!G) { main.innerHTML = `<div class="wrap"><p class="muted">No guide here.</p></div>`; return; }
+    const blk = b => b.p ? `<p>${esc(b.p)}</p>`
+      : b.table ? `<div class="mxwrap"><table class="deck bt gtab"><thead><tr>${b.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+      : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "";
+    main.innerHTML = `<div class="wrap prints instr guide" id="g-${esc(G.id)}">
+      <div class="pagehead"><h1>${esc(G.title)}</h1><span class="count">Guide · from ${esc(G.src)}, “${esc(G.section)}”</span></div>
+      ${ptabs("instr")}
+      <p><a href="#/instructions">&larr; All instructions and guides</a></p>
+      <div class="gbody">${G.blocks.map(blk).join("")}</div>
     </div>`;
   }
   function renderInstr(areaKey) {
@@ -1104,6 +1119,7 @@
         <div class="bhead"><h2>${esc(d.name)}</h2><span class="bmeta">${d.where ? esc(d.where) : ""}
           ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}</span></div>
         ${(D.design_notes || {})[d.id] ? `<p class="imaynote"><span class="imay">${esc(D.design_notes[d.id].badge || "note")}</span> ${esc(D.design_notes[d.id].note)} ${D.asm && D.asm.drive ? `<a href="#/prints/assembly">3D Assembly (v146x) &rarr;</a>` : ""}</p>` : ""}
+        ${(D.guides || []).filter(g => (g.designs || []).indexOf(d.id) >= 0).map(g => `<p class="bord"><a href="#/instructions/guide/${esc(g.id)}">Mounting the boards: ${esc(g.title)} &rarr;</a></p>`).join("")}
         <p class="bsum">${esc(d.summary)}</p>
         ${ord.length ? `<p class="bord">${ord.map(k => `<a href="#/prints/order/${esc(k)}">Build order: ${esc(D.order.areas[k].title)}, with its prints and fit checks &rarr;</a>`).join(" ")}</p>` : ""}
         ${pics ? `<div class="bpics">${pics}</div>` : ""}
@@ -1414,6 +1430,7 @@
     else if (page === "prints" && parts[1] === "order") { renderOrder(parts[2] || ""); document.title = "Build order · BusyBox"; }
     else if (page === "prints" && parts[1] === "instructions") { renderInstr(parts[2] || ""); document.title = "Instructions · BusyBox"; nav = "instructions"; }
     // v147n: Instructions and Assembly on the top bar (#/instructions[/<area>[/<n>]], #/assembly[/<module>]); the #/prints/... URLs stay
+    else if (page === "instructions" && parts[1] === "guide") { renderGuide(parts[2] || ""); document.title = "Guide · BusyBox"; nav = "instructions"; }
     else if (page === "instructions" && parts[1]) { renderInstr(parts[1]); document.title = "Instructions · BusyBox"; }
     else if (page === "instructions") { renderInstrList(); document.title = "Instructions · BusyBox"; }
     else if (page === "assembly") { renderAsm(parts[1] || ""); document.title = "Assembly · BusyBox"; }
