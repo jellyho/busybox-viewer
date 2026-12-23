@@ -34,7 +34,7 @@
   // a job tile: picture, id and name
   function tile(j) {
     const p = picOf(j);
-    return `<a class="tile ${j.side}" href="#/job/${j.id}"><span class="pic">${p ? `<img src="${p.src}" alt="" loading="lazy">` : ""}${j.video ? `<span class="dur">&#9654; ${fmt(j.video.dur)}</span>` : j.coming ? `<span class="dur coming">video coming</span>` : ""}${(D.vnotes || {})[j.id] && (j.video || !j.coming) ? `<span class="vtag">${j.video ? "older design" : "no video yet"}</span>` : ""}</span>
+    return `<a class="tile ${j.side}" href="#/job/${j.id}"><span class="pic">${p ? `<img src="${p.src}" alt="" loading="lazy">` : ""}${j.video ? `<span class="dur">&#9654; ${fmt(j.video.dur)}</span>` : j.coming ? `<span class="dur coming">video coming</span>` : ""}${(D.vnotes || {})[j.id] && (j.video ? /^older design/.test(D.vnotes[j.id]) : !j.coming) ? `<span class="vtag">${j.video ? "older design" : "no video yet"}</span>` : ""}</span>
       <span class="nm">${pill(j.id, { span: true })}<span>${esc(j.name)}</span></span></a>`;
   }
 
@@ -583,7 +583,7 @@
       ${j.goal ? `<p class="goal">&ldquo;${esc(j.goal)}&rdquo;</p>` : ""}
       <div class="vgrid">${mediaHtml(j)}</div>
       ${(D.limits || {})[j.id] && j.video ? `<p class="klim"><b>Known limits:</b> ${esc(D.limits[j.id])}</p>` : ""}
-      ${(D.vnotes || {})[j.id] ? (j.video ? `<p class="klim vnote"><b>Older design:</b> ${esc(D.vnotes[j.id].replace(/^older design: /, ""))}</p>` : `<p class="klim vnote"><b>No video yet.</b></p>`) : ""}
+      ${(D.vnotes || {})[j.id] ? (j.video ? `<p class="klim vnote"><b>${/^older design/.test(D.vnotes[j.id]) ? "Older design" : "Note"}:</b> ${esc(D.vnotes[j.id].replace(/^older design: /, ""))}</p>` : `<p class="klim vnote"><b>No video yet.</b></p>`) : ""}
       ${extras(j)}
       ${j.connects ? `<div class="jio">${ioLists(j)}${j.length ? `<p class="muted">Length: ${esc(j.length)}</p>` : ""}</div>` : linksRow(j)}
       ${details(j)}
