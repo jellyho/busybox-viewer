@@ -1049,7 +1049,7 @@
       : b.ul ? `<ul class="gbul">${b.ul.map(x => `<li>${inl(x)}</li>`).join("")}</ul>` : "";
     // v147zl: the drawings (SVG, PNG fallback) next to the block they illustrate; a tap opens one full size
     const F = G.figures || [];
-    const fig = f => `<figure class="gfig">${f.files.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(f.cap)}" loading="lazy"></button>`).join("")}
+    const fig = f => `<figure class="gfig">${f.files.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png || x.gif)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png || x.gif)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(f.cap)}" loading="lazy"></button>`).join("")}
       <figcaption>${esc(f.cap)}${f.note ? `<span class="gnote">${esc(f.note)}</span>` : ""}</figcaption></figure>`;
     const at = (k, i) => F.filter(f => f.at && f.at[k] === i).map(fig).join("");
     const blk2 = (b, i) => at("before", i) + (b.ol ? `<ol class="gsteps">${b.ol.map((x, k) => `<li>${inl(x)}${at("step", k + 1)}</li>`).join("")}</ol>` : blk(b)) + at("after", i);
@@ -1062,7 +1062,7 @@
     bindZoom(main);
   }
   // v149e: drawings that open full size on a tap (guides and the Assembly modules)
-  const zfig = (srcs, cap, note) => `<figure class="gfig">${srcs.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(cap)}" loading="lazy"></button>`).join("")}
+  const zfig = (srcs, cap, note) => `<figure class="gfig">${srcs.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png || x.gif)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png || x.gif)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(cap)}" loading="lazy"></button>`).join("")}
       <figcaption>${esc(cap)}${note ? `<span class="gnote">${esc(note)}</span>` : ""}</figcaption></figure>`;
   function bindZoom(root) {
     $$(".gzoomb", root).forEach(bt => bt.addEventListener("click", () => {
