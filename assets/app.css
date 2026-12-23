@@ -840,3 +840,15 @@ h3.ppon span{font-weight:400}
 .vtag{position:absolute;left:6px;top:6px;background:rgba(154,91,0,.92);color:#fff;font-size:11px;padding:1px 6px;border-radius:999px}
 .tile .pic{position:relative}
 .klim.vnote{border-left:3px solid #b26a00;padding-left:8px}
+/* v149o: open questions */
+.qlist{list-style:none;padding:0;margin:0}
+.qlist .q{border:1px solid var(--line);border-left:4px solid #1565c0;border-radius:6px;padding:10px 12px;margin:0 0 10px;background:var(--panel)}
+.qlist .q.parked{border-left-color:#b26a00}.qlist .q.answered{border-left-color:#35a852}
+.qh{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.qm{font-size:12px;padding:1px 8px;border:1px solid var(--line);border-radius:999px;color:inherit;text-decoration:none}
+.qq{margin:6px 0;font-weight:600}.qa{margin:6px 0;color:#2e7d32}
+.qlist p{overflow-wrap:anywhere}
+.hubq{margin:6px 0 12px;padding:10px 14px;border:2px solid #1565c0;border-radius:6px;background:#eef4fc}.hubq a{text-decoration:none;color:inherit}
+.hubqs{margin:8px 0 12px}.hubqs summary{cursor:pointer;color:#1565c0}
+.qbadge{display:inline-block;min-width:18px;padding:0 5px;border-radius:999px;background:#c62828;color:#fff;font-size:11px;line-height:18px;text-align:center}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .hubq{background:#10243c}}

@@ -1535,7 +1535,7 @@
     if (!M) {
       HUB.area = ""; HUB.page = "";
       main.innerHTML = `<div class="wrap prints hub"><div class="pagehead"><h1>Assembly</h1><span class="count">Every module: its 3D assembly, steps, plates to print and what to buy</span></div>
-        ${tabs}${hubSummary(rows)}
+        ${tabs}${qOpen().length ? `<p class="hubq"><a href="#/questions"><b>${qOpen().length} open questions</b> need you (a measurement, a try on the real part or a decision) &rarr;</a></p>` : ""}${hubSummary(rows)}
         ${(() => { const kw = ((D.prints || {}).supplies || []).filter(x => ((((D.kitdata || {}).purchases || []).filter(k => k.id === x.id)[0] || {}).modules || ["kit"]).indexOf("kit") >= 0);
           return kw.length ? `<section class="sec" id="hub-kitbuy"><h2>Kit-wide purchases <span class="muted">(${kw.length})</span></h2><p class="muted">Frame, fixings and shared materials; each module's page lists its own.</p><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${supRows(kw)}</tbody></table></div></section>` : ""; })()}
         <section class="sec"><h2>Modules</h2><div class="icards">${mods.map(m => { const c = count(m.id);
@@ -1551,6 +1551,7 @@
       ${tabs}
       ${(M.banners || (M.banner ? [M.banner] : [])).map(b => `<div class="hubban" role="note">${esc(b)}</div>`).join("")}
       ${M.bolts ? `<div class="hubbolts" role="note"><b>Board bolts (spring nuts in the crossbars):</b> ${M.bolts.map(x => `<span>${esc(x)}</span>`).join("")}</div>` : ""}
+      ${(() => { const qs = QS().filter(q => q.status !== "answered" && (q.modules || []).indexOf(M.id) >= 0); return qs.length ? `<details class="hubqs"><summary><b>${qs.length} open question${qs.length > 1 ? "s" : ""}</b> for this module</summary><ol class="qlist">${qs.map(qItem).join("")}</ol></details>` : ""; })()}
       ${M.links ? `<p class="hublinks">${M.links.map(l => `<a class="btn" href="${esc(l.href)}">${esc(l.text)} &rarr;</a>`).join(" ")}</p>` : ""}
       ${splitBox(M.id)}
       <nav class="hubjump">${hasAsm ? `<a href="#hub-3d">3D assembly</a>` : ""}${hasOrder || M.steps || M.figures ? `<a href="#hub-steps">Steps</a>` : ""}<a href="#hub-plates">Plates to print</a><a href="#hub-parts">Parts</a><a href="#hub-buy">To buy</a></nav>
@@ -1602,6 +1603,21 @@
     return null;
   }
 
+  // ---------- v149o: open questions for the user (site_src/questions.json) ----------
+  const QS = () => D.questions || [];
+  const qOpen = () => QS().filter(q => q.status === "open");
+  const QSTL = { open: "Open", parked: "Parked", answered: "Answered" };
+  const qItem = q => `<li class="q ${esc(q.status)}" id="q-${esc(q.id)}"><div class="qh"><b>${esc(q.id)}</b> <span class="pst ${q.status === "answered" ? "done" : q.status === "parked" ? "wait" : "now"}">${QSTL[q.status] || esc(q.status)}</span>
+      ${(q.modules || []).map(m => { const M = ((D.kitdata || {}).modules || []).filter(x => x.id === m)[0]; return M ? `<a class="qm" href="#/assembly/${esc(m)}">${esc(M.title)}</a>` : `<span class="qm">${esc(m === "kit" ? "Purchases" : m === "jobs" ? "Jobs" : m)}</span>`; }).join("")}</div>
+    <p class="qq">${esc(q.question)}</p>${q.why ? `<p class="muted"><b>Why it matters:</b> ${esc(q.why)}</p>` : ""}${q.check ? `<p class="muted"><b>How to check:</b> ${esc(q.check)}</p>` : ""}
+    ${q.answer ? `<p class="qa"><b>Answer${q.date ? ` (${esc(q.date)})` : ""}:</b> ${esc(q.answer)}</p>` : ""}</li>`;
+  function renderQuestions() {
+    const order = ["open", "parked", "answered"], qs = QS();
+    main.innerHTML = `<div class="wrap prints questions"><div class="pagehead"><h1>Open questions</h1><span class="count">${qOpen().length} open${qs.filter(q => q.status === "parked").length ? ` · ${qs.filter(q => q.status === "parked").length} parked` : ""}${qs.filter(q => q.status === "answered").length ? ` · ${qs.filter(q => q.status === "answered").length} answered` : ""}</span></div>
+      <p class="muted">What the kit still needs from you: a measurement, a try on the real part, or a decision. Each module's Assembly page lists its own.</p>
+      ${order.map(st => { const xs = qs.filter(q => q.status === st); return xs.length ? `<section class="sec"><h2>${QSTL[st]}</h2><ol class="qlist">${xs.map(qItem).join("")}</ol></section>` : ""; }).join("")}
+    </div>`;
+  }
   // ---------- router ----------
   function route() {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }                    // v146v: the Assembly tab's viewer, when leaving it
@@ -1623,6 +1639,7 @@
     else if (page === "prints" && parts[1] === "assembly") { renderAsm(parts[2] || ""); document.title = "Assembly · BusyBox"; nav = "assembly"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
     else if (page === "build") { renderBuild(); document.title = "Build · BusyBox"; }
+    else if (page === "questions") { renderQuestions(); document.title = "Open questions · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
     applyRack();                                                       // v145e: the switch's state on the new page
@@ -1639,6 +1656,7 @@
   }
   const setHdr = () => document.documentElement.style.setProperty("--hdr", $("#top").offsetHeight + "px");
   $("#jobstrip").innerHTML = HIDS.map(id => pill(id)).join("") + '<span class="sep" aria-hidden="true"></span>' + FIDS.map(id => pill(id)).join("");
+  (() => { const a = $('nav.nav a[data-nav="questions"]'), n = qOpen().length; if (a && n) a.insertAdjacentHTML("beforeend", ` <span class="qbadge">${n}</span>`); })();
   $("#foot").textContent = `BusyBox · kit ${D.version} · ${D.built}`;
   setHdr();
   let resizeQueued = false;
