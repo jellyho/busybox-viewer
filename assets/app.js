@@ -1662,7 +1662,7 @@
   const QSTL = { open: "Open", parked: "Parked", answered: "Answered" };
   const qItem = q => `<li class="q ${esc(q.status)}" id="q-${esc(q.id)}"><div class="qh"><b>${esc(q.id)}</b> <span class="pst ${q.status === "answered" ? "done" : q.status === "parked" ? "wait" : "now"}">${QSTL[q.status] || esc(q.status)}</span>
       ${(q.modules || []).map(m => { const M = ((D.kitdata || {}).modules || []).filter(x => x.id === m)[0]; return M ? `<a class="qm" href="#/assembly/${esc(m)}">${esc(M.title)}</a>` : `<span class="qm">${esc(m === "kit" ? "Purchases" : m === "jobs" ? "Jobs" : m === "frame" ? "Frame" : m)}</span>`; }).join("")}</div>
-    <p class="qq">${esc(q.question)}</p>${q.finding ? `<p class="qf"><b>Finding:</b> ${esc(q.finding.replace(/^Finding: /, ""))}</p>` : ""}${q.why ? `<p class="muted"><b>Why it matters:</b> ${esc(q.why)}</p>` : ""}${q.check ? `<p class="muted"><b>How to check:</b> ${esc(q.check)}</p>` : ""}${q.fig ? zfig([{ png: q.fig }], q.figcap || "") : ""}
+    <p class="qq">${esc(q.question)}</p>${q.finding ? `<p class="qf"><b>Finding:</b> ${esc(q.finding.replace(/^Finding: /, ""))}</p>` : ""}${q.why ? `<p class="muted"><b>Why it matters:</b> ${esc(q.why)}</p>` : ""}${q.check ? `<p class="muted"><b>How to check:</b> ${esc(q.check)}</p>` : ""}${q.fig ? zfig([{ png: q.fig }], q.figcap || "") : ""}${q.fig2 ? zfig([{ png: q.fig2 }], q.figcap2 || "") : ""}
     ${q.answer ? `<p class="qa"><b>Answer${q.date ? ` (${esc(q.date)})` : ""}:</b> ${esc(q.answer)}</p>` : ""}</li>`;
   function renderQuestions() {
     const order = ["open", "parked", "answered"], qs = QS();
