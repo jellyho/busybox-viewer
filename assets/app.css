@@ -870,3 +870,4 @@ h3.ppon span{font-weight:400}
 .modq{margin:4px 0 10px;font-size:14px}.modq a{color:#1565c0;text-decoration:none}
 .qf{margin:6px 0;padding:6px 10px;border-left:3px solid #b26a00;background:#fff4e0;border-radius:4px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .qf{background:#3a2a10}}
+.qlist .gfig{display:block;max-width:900px;width:100%}.qlist .gfig .gzoomb{width:100%;max-width:100%}.qlist .gfig img{width:100%;max-width:100%;height:auto}
