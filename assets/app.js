@@ -765,15 +765,19 @@
   }
   // v150u: a plate's standby file (kit.json "standby"): a corrected file kept ready, NOT the one that is printing
   const sbChip = r => (r.standby ? `<span class="mfold sb" title="${esc(r.standby)}">standby file</span>` : "");
+  // v150v: ONE file of a plate held back while its other files stay printable (kit.json "mfhold": [{p, chip, text}]);
+  // the download stays, because the project's other plates are still needed
+  const mfHold = (r, p) => (r.mfhold || []).filter(h => h.p === p)[0];
   function mfLinks(r) {
     const M = D.mf || {};
     const xs = (r.mf || []).filter(x => M[x.p]);
     if (!xs.length) return "";
     return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
       if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${{ superseded: "superseded: do not print", hold: "on hold: not to print yet", withdrawn: "withdrawn: do not print" }[tierOf(r).t] || "pending redesign: not ready"}</span></span>`;
-      const old = mfOld(P, x.plates);
-      return `<span class="mfitem${old ? " old" : ""}${r.standby ? " sb" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
-        ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}${sbChip(r)}</span>`; }).join("")}</div>${r.standby ? `<div class="pset sb">${esc(r.standby)}</div>` : ""}`;
+      const old = mfOld(P, x.plates), fh = mfHold(r, x.p);
+      return `<span class="mfitem${old ? " old" : ""}${r.standby ? " sb" : ""}${fh ? " fh" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
+        ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}${sbChip(r)}${fh ? `<span class="mfold fh">${esc(fh.chip)}</span>` : ""}</span>`; }).join("")}</div>${r.standby ? `<div class="pset sb">${esc(r.standby)}</div>` : ""}${
+      (r.mfhold || []).filter(h => xs.some(x => x.p === h.p) && !withheld(r, h.p)).map(h => `<div class="pset fh">${esc(h.text)}</div>`).join("")}`;
   }
   // v147t: PRINT NOW / DON'T PRINT YET / printed, across every module: a row waits when mf_notes.json's plan gives a reason,
   // when its file is being remade or missing, or when its tier is on hold, pending, provisional or superseded
