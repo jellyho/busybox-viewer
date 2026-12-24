@@ -824,6 +824,7 @@ h3.ppon span{font-weight:400}
 .arow.st-hold:not(.own){border-left-color:#8d939c}
 .aamber{color:#96640d}.agrey{color:#666d7a}
 .pst.replaced{color:#666d7a;text-decoration:line-through}
+.pst.wd{color:#a8413c}.tier.withdrawn{background:#a8413c}.guide .gbody .hubban{margin:0}
 .pset.flag{color:#9a5b00}
 .guide code,.guide li,.guide p{overflow-wrap:anywhere;word-break:break-word}.guide code{white-space:normal}
 .guide .pagehead{flex-wrap:wrap;min-width:0}.guide .pagehead h1,.guide .pagehead .count{min-width:0;overflow-wrap:anywhere}.ptabs{flex-wrap:wrap}

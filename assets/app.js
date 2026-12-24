@@ -661,7 +661,7 @@
     const jobs = r => (r.jobs.length ? `<span class="pjobs">${r.jobs.map(id => pill(id)).join("")}</span>` : "");
     const file = r => (r.file ? `<code class="pfile">${esc(r.file)}</code>` : `<span class="pnone">No file yet</span>`);
     const stPill = r => { const ps = printState(r), st = plateSt(r);       // v148c: the same words as the 3D checklist
-      return (ps === "missing" || ps === "stale") && st !== "replaced" ? `<span class="pst ${ps}">${PST[ps]}</span>` : `<span class="pst ${st === "printed" ? "done" : st}">${PSTL[st]}</span>`; };
+      return (ps === "missing" || ps === "stale") && st !== "replaced" ? `<span class="pst ${ps}">${PST[ps]}</span>` : `<span class="pst ${pstC(r, st)}">${pstL(r, st)}</span>`; };
     const DES = {};   // print id -> the Build page's design that covers it
     ((D.build || {}).designs || []).forEach(d => (d.rows || []).forEach(id => { DES[id] = d; }));
     const how = r => (DES[r.id] ? `<a class="pdes" href="#/build/${esc(DES[r.id].id)}">How it is built: ${esc(DES[r.id].name)} &rarr;</a>` : "");
@@ -688,7 +688,7 @@
       const all = rows.filter(r => r.area === a[0]), shown = all.filter(keep);
       if (!shown.length) return "";
       const q = all.reduce((s, r) => s + r.qty, 0), d = all.reduce((s, r) => s + Math.min(r.done, r.qty), 0);
-      const rk = r => ({ printed: 0, hold: 1, final: 1, pending: 3, superseded: 4 }[(tierOf(r) || {}).t] ?? 2);
+      const rk = r => ({ printed: 0, hold: 1, final: 1, pending: 3, withdrawn: 3, superseded: 4 }[(tierOf(r) || {}).t] ?? 2);
       return `<section class="sec"><h3 class="pgrp">${esc(a[1])}<span>${esc(a[2] ? a[2] + " · " : "")}${all.length} parts · ${d} / ${q} printed</span></h3>${splitBox(a[0])}
         <div class="prows">${shown.slice().sort((x, y) => rk(x) - rk(y)).map(r => {
           const st = printState(r), qi = queue.indexOf(r);
@@ -768,7 +768,7 @@
     const xs = (r.mf || []).filter(x => M[x.p]);
     if (!xs.length) return "";
     return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
-      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${{ superseded: "superseded: do not print", hold: "on hold: not to print yet" }[tierOf(r).t] || "pending redesign: not ready"}</span></span>`;
+      if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${{ superseded: "superseded: do not print", hold: "on hold: not to print yet", withdrawn: "withdrawn: do not print" }[tierOf(r).t] || "pending redesign: not ready"}</span></span>`;
       const old = mfOld(P, x.plates);
       return `<span class="mfitem${old ? " old" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
         ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}</span>`; }).join("")}</div>`;
@@ -779,7 +779,7 @@
     const P = D.plan || {}, t = (D.tiers || {})[r.id];
     if (printState(r) === "done") return "";
     if (P[r.id]) return P[r.id];
-    if (t && ["hold", "pending", "provisional", "superseded"].indexOf(t.t) >= 0) return t.note || TIERL[t.t];
+    if (t && ["hold", "pending", "provisional", "superseded", "withdrawn"].indexOf(t.t) >= 0) return t.note || TIERL[t.t];
     if (r.state === "missing") return "No file yet: it waits for the CAD.";
     if (r.state === "stale") return "The file is being remade: " + (String(r.why || "").replace(/^Remake the (file|label)[:.]?\s*/i, "").split(/(?<=\.)\s/)[0] || "see its card") ;
     return "";
@@ -798,11 +798,11 @@
   }
   // v146v: the drive's three groups (site_src/mf_notes.json tiers, split): final and printed, printed but may change,
   // pending redesign (not ready: its downloads are withheld, except files that hold its final or printed parts)
-  const TIERL = { printing: "printing", final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional", hold: "on hold" };   // v147k: v146x
+  const TIERL = { printing: "printing", final: "final, ready to print", printed: "printed", pending: "pending redesign", superseded: "superseded, do not print", provisional: "provisional", hold: "on hold", withdrawn: "withdrawn, do not print" };   // v147k: v146x
   const tierOf = r => (D.tiers || {})[r.id] || null;
   const tierB = t => `<span class="tier ${esc(t)}">${esc(TIERL[t] || t)}</span>`;
   const holdTag = r => { const t = tierOf(r); return t ? `<div class="phold">${tierB(t.t)} ${esc(t.note || "")}</div>` : ""; };
-  const withheld = (r, name) => { const t = tierOf(r); return !!t && (t.t === "pending" || t.t === "superseded" || t.t === "hold") && (t.keep || []).indexOf(name) < 0; };
+  const withheld = (r, name) => { const t = tierOf(r); return !!t && (t.t === "pending" || t.t === "superseded" || t.t === "hold" || t.t === "withdrawn") && (t.keep || []).indexOf(name) < 0; };
   function splitBox(area) {
     const X = (D.split || {})[area]; if (!X) return "";
     return `<div class="split"><p><b>${esc(X.date)}.</b> ${esc(X.note)}</p><div class="splitg">${X.groups.map(g => { const P = g.file ? (D.mf || {})[g.file] : null;
@@ -977,7 +977,7 @@
         <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span>${mfLinks(r)}</li>`; };
     const pics = s => (s.pics || []).map(p => { const d = DS[p.design], q = d && d.pics[p.pic]; return q ? `<a class="opic" href="${q.src}" target="_blank" rel="noopener" title="${esc(q.cap)}"><img src="${q.src}" alt="${esc(q.cap)}" loading="lazy"></a>` : ""; }).join("");
     const stepTier = s => { const ts = [s.print].concat(s.prints || [], s.uses || []).filter(id => id && PR[id] && tierOf(PR[id])).map(id => tierOf(PR[id]).t);
-      return ts.length ? tierB(ts.indexOf("pending") >= 0 ? "pending" : ts.indexOf("hold") >= 0 ? "hold" : ts.indexOf("printed") >= 0 ? "printed" : "final") : ""; };
+      return ts.length ? tierB(ts.indexOf("withdrawn") >= 0 ? "withdrawn" : ts.indexOf("pending") >= 0 ? "pending" : ts.indexOf("hold") >= 0 ? "hold" : ts.indexOf("printed") >= 0 ? "printed" : "final") : ""; };
     const step = s0 => {
       const s = ST[s0.id], st = status(s), w = waitOn(s), un = s.kind === "check" ? unlocks(s.id) : [];
       const from = (s.from || []).map(fromText).join("");
@@ -1052,7 +1052,8 @@
     const fig = f => `<figure class="gfig">${f.files.map(x => `<button type="button" class="gzoomb" data-src="${esc(x.svg || x.png || x.gif)}" aria-label="Open the drawing full size"><img src="${esc(x.svg || x.png || x.gif)}"${x.svg && x.png ? ` onerror="this.onerror=null;this.src='${esc(x.png)}'"` : ""} alt="${esc(f.cap)}" loading="lazy"></button>`).join("")}
       <figcaption>${esc(f.cap)}${f.note ? `<span class="gnote">${esc(f.note)}</span>` : ""}</figcaption></figure>`;
     const at = (k, i) => F.filter(f => f.at && f.at[k] === i).map(fig).join("");
-    const blk2 = (b, i) => at("before", i) + (b.ol ? `<ol class="gsteps">${b.ol.map((x, k) => `<li>${inl(x)}${at("step", k + 1)}</li>`).join("")}</ol>` : blk(b)) + at("after", i);
+    const nts = b => (b.h ? (G.notes || []).filter(n => n.under && b.h.indexOf(n.under) === 0).map(n => `<div class="hubban" role="note">${esc(n.text)}</div>`).join("") : "");   // v150r
+    const blk2 = (b, i) => at("before", i) + (b.ol ? `<ol class="gsteps">${b.ol.map((x, k) => `<li>${inl(x)}${at("step", k + 1)}</li>`).join("")}</ol>` : blk(b)) + nts(b) + at("after", i);
     main.innerHTML = `<div class="wrap prints instr guide" id="g-${esc(G.id)}">
       <div class="pagehead"><h1>${esc(G.title)}</h1><span class="count">Guide · from ${esc(G.src)}, “${esc(G.section)}”</span></div>
       ${ptabs("instr")}
@@ -1313,10 +1314,12 @@
     if (r.printing) return "printing";
     const t = (D.tiers || {})[r.id];
     if (t && t.t === "superseded") return "replaced";                // v148e: replaced by something bought, or by another print
-    if (t && ["hold", "pending"].indexOf(t.t) >= 0) return "hold";
+    if (t && ["hold", "pending", "withdrawn"].indexOf(t.t) >= 0) return "hold";   // v150r: withdrawn (failed in print) holds like the others
     return waitWhy(r) ? "wait" : "now";
   }
   const PSTL = { printed: "Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold", replaced: "Do not print (replaced)" };
+  const pstL = (r, st) => (st === "hold" && r && ((D.tiers || {})[r.id] || {}).t === "withdrawn" ? "Withdrawn" : PSTL[st]);   // v150r
+  const pstC = (r, st) => (st === "printed" ? "done" : st) + (pstL(r, st) === "Withdrawn" ? " wd" : "");
   const fixedSt = r => !!r && ((r.qty > 0 && r.done >= r.qty) || plateSt(r) === "hold" || plateSt(r) === "replaced");    // a tick can't change these
   function setTick(r, on) {
     const T = asmLoad(r.area);
@@ -1368,9 +1371,9 @@
         <label class="atick"${hold ? ' title="Don\'t print yet"' : ""}><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}${isF && fixedSt(r) ? " disabled" : ""}><span>${isF ? "printed" : "have"}</span></label>
         <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}</button>
           <span class="acount" data-c="${esc(k)}"></span>
-          ${isF ? `<span class="pst ast ${st === "printed" ? "done" : st}" data-st="${esc(k)}">${PSTL[st]}</span> <a class="muted sm" href="#/assembly/${esc(mod)}" data-plate="${esc(x.print)}">plate card &darr;</a>` : ""}
+          ${isF ? `<span class="pst ast ${pstC(r, st)}" data-st="${esc(k)}">${pstL(r, st)}</span> <a class="muted sm" href="#/assembly/${esc(mod)}" data-plate="${esc(x.print)}">plate card &darr;</a>` : ""}
           ${isF && P && !hold ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a><button type="button" class="mfpv sm" data-p="${esc(x.file)}" data-r="${esc(x.print)}" data-n="${x.plate}">Preview</button>` : ""}
-          ${isF && hold ? `<span class="mfdl sm dis" title="Don't print yet">no download: don't print yet</span><div class="aholdn">${esc((tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
+          ${isF && hold ? `<span class="mfdl sm dis" title="Don't print yet">no download: ${(tierOf({ id: x.print }) || {}).t === "withdrawn" ? "withdrawn" : "don't print yet"}</span><div class="aholdn">${esc((tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
           <ul class="aitems">${its}</ul></div></div>`;
     };
     const tabs = keys.length > 1 ? `<div class="pfilters">${keys.map(k => `<a class="pf${k === mod ? " on" : ""}" href="#/assembly/${esc(k)}">${esc(A[k].title)}</a>`).join("")}</div>` : "";
@@ -1419,7 +1422,7 @@
       T = asmLoad(mod);
       $$(".atick input").forEach(c => { c.checked = owned(c.dataset.k); });
       $$(".arow[data-k^='f:']").forEach(e => { const st = stK(e.dataset.k); e.className = e.className.replace(/\bst-\w+/, "st-" + st);
-        const b = $(".ast", e); if (b) { b.textContent = PSTL[st]; b.className = "pst ast " + (st === "printed" ? "done" : st); } });
+        const b = $(".ast", e), r = PR[e.dataset.k.slice(2)]; if (b) { b.textContent = pstL(r, st); b.className = "pst ast " + pstC(r, st); } });
       counts(); paint();
     };
     $$(".aname").forEach(b => b.addEventListener("click", () => select(G[b.dataset.k].ids)));
@@ -1563,7 +1566,7 @@
     const facts = [r.min != null ? hm(r.min * Math.max(1, r.qty || 1)) : "", r.g != null ? `${Math.round(r.g * Math.max(1, r.qty || 1) * 10) / 10} g` : "", colWords(r), (r.qty || 1) > 1 ? `× ${r.qty}` : ""].filter(Boolean).map(esc).join(" · ");
     return `<div class="mrow st-${st}" id="p-${esc(r.id)}">${pic ? `<a class="mthumb" href="${pic.src}" target="_blank" rel="noopener"><img src="${pic.src}" alt="" loading="lazy"></a>` : `<span class="mthumb none"></span>`}
       <div class="mbody"><div class="mname">${esc(r.name)}</div>
-        <div class="mfacts"><span class="pst ${st === "printed" ? "done" : st}">${PSTL[st]}</span> ${swatch(pcols(r))}${facts}</div>
+        <div class="mfacts"><span class="pst ${pstC(r, st)}">${pstL(r, st)}</span> ${swatch(pcols(r))}${facts}</div>
         ${why ? `<div class="mwhy">${esc(why)}</div>` : ""}${mfLinks(r)}${mfSettings(r)}
         ${r.note ? `<details class="mnote"><summary>Notes</summary><p>${esc(r.note)}</p></details>` : ""}</div>
       ${fixedSt(r) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
