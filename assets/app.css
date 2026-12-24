@@ -869,3 +869,6 @@ h3.ppon span{font-weight:400}
 .qf{margin:6px 0;padding:6px 10px;border-left:3px solid #9e5e00;background:#fff4e0;border-radius:4px}
 .qlist .gfig{display:block;max-width:900px;width:100%}.qlist .gfig .gzoomb{width:100%;max-width:100%}.qlist .gfig img{width:100%;max-width:100%;height:auto}
 .fchip:not(.ftag){background-image:linear-gradient(rgba(0,0,0,.3),rgba(0,0,0,.3)) !important}
+/* v150u: a plate's standby file (not the one that is printing) */
+.mfitem.sb{flex-wrap:wrap;border-color:#6b7280}.mfold.sb{background:#6b7280}.pset.sb{color:#4b5563}
+.osrc{overflow-wrap:anywhere}   /* v150u: a long source path wraps on a phone */

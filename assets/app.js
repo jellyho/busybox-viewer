@@ -760,9 +760,11 @@
   function mfSettings(r) {
     const M = D.mf || {};
     const xs = (r.mf || []).filter(x => M[x.p] && M[x.p].settings);
-    const lines = xs.map(x => `<div class="pset"><b>Settings</b> ${esc(M[x.p].settings.line)}${M[x.p].md5 ? ` <span class="muted">· md5 ${esc(M[x.p].md5)}</span>` : ""}</div>`).join("");
+    const lines = xs.map(x => `<div class="pset"><b>${r.standby ? "Standby file settings" : "Settings"}</b> ${esc(M[x.p].settings.line)}${M[x.p].md5 ? ` <span class="muted">· md5 ${esc(M[x.p].md5)}</span>` : ""}</div>`).join("");
     return lines + (r.settings_note ? `<div class="pset ok">${esc(r.settings_note)}</div>` : "") + (r.flag ? `<div class="pset flag">${esc(r.flag)}</div>` : "");
   }
+  // v150u: a plate's standby file (kit.json "standby"): a corrected file kept ready, NOT the one that is printing
+  const sbChip = r => (r.standby ? `<span class="mfold sb" title="${esc(r.standby)}">standby file</span>` : "");
   function mfLinks(r) {
     const M = D.mf || {};
     const xs = (r.mf || []).filter(x => M[x.p]);
@@ -770,8 +772,8 @@
     return `<div class="mfrow">${xs.map(x => { const P = M[x.p], pl = P.project && x.plates.length ? ` · plate${x.plates.length > 1 ? "s" : ""} ${runs(x.plates)}` : "";
       if (withheld(r, x.p)) return `<span class="mfitem off" title="Pending redesign: not ready to print"><span class="mfdl dis">.3mf withheld<span>${esc(P.name)}${pl}</span></span><span class="mfold">${{ superseded: "superseded: do not print", hold: "on hold: not to print yet", withdrawn: "withdrawn: do not print" }[tierOf(r).t] || "pending redesign: not ready"}</span></span>`;
       const old = mfOld(P, x.plates);
-      return `<span class="mfitem${old ? " old" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
-        ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}</span>`; }).join("")}</div>`;
+      return `<span class="mfitem${old ? " old" : ""}${r.standby ? " sb" : ""}"><a class="mfdl" href="${esc(P.src)}" download="${esc(P.name)}" title="Download the whole project">&darr; .3mf<span>${esc(P.name)}${pl} · ${nfmt(P.size)}</span></a>${P.project
+        ? `<button type="button" class="mfpv" data-p="${esc(x.p)}" data-r="${esc(r.id)}" data-n="${x.plates[0] || 1}">Preview</button>` : ""}${old ? `<span class="mfold">${esc(old)}</span>` : ""}${sbChip(r)}</span>`; }).join("")}</div>${r.standby ? `<div class="pset sb">${esc(r.standby)}</div>` : ""}`;
   }
   // v147t: PRINT NOW / DON'T PRINT YET / printed, across every module: a row waits when mf_notes.json's plan gives a reason,
   // when its file is being remade or missing, or when its tier is on hold, pending, provisional or superseded
@@ -1044,7 +1046,7 @@
     // v149a: the source's **bold** and `code` (escaped first)
     const inl = x => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`([^`]+)`/g, "<code>$1</code>");
     const blk = b => b.h ? `<h2 class="gh">${inl(b.h)}</h2>` : b.p ? `<p>${inl(b.p)}</p>`
-      : b.table ? `<div class="mxwrap"><table class="deck bt gtab"><thead><tr>${b.table.head.map(h => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${b.table.rows.map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
+      : b.table ? `<div class="mxwrap"><table class="deck bt gtab"><thead><tr>${b.table.head.map(h => `<th>${inl(h)}</th>`).join("")}</tr></thead><tbody>${b.table.rows.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`
       : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x)}</li>`).join("")}</ol>`
       : b.ul ? `<ul class="gbul">${b.ul.map(x => `<li>${inl(x)}</li>`).join("")}</ul>` : "";
     // v147zl: the drawings (SVG, PNG fallback) next to the block they illustrate; a tap opens one full size
@@ -1562,7 +1564,7 @@
   // parts to buy; everything else (steps, drawings, notes, studies, history, replaced rows) is on its Notes page
   const ORDERST = { printing: 0, now: 1, wait: 2, hold: 3, printed: 4 };
   function plateRow(r) {
-    const st = plateSt(r), pic = (r.pics || [])[0], why = (st === "hold" || st === "wait") ? waitWhy(r) : "";
+    const st = plateSt(r), pic = (r.pics || [])[0], why = (st === "hold" || st === "wait") ? waitWhy(r) : r.standby ? (r.why || "") : "";
     const facts = [r.min != null ? hm(r.min * Math.max(1, r.qty || 1)) : "", r.g != null ? `${Math.round(r.g * Math.max(1, r.qty || 1) * 10) / 10} g` : "", colWords(r), (r.qty || 1) > 1 ? `× ${r.qty}` : ""].filter(Boolean).map(esc).join(" · ");
     return `<div class="mrow st-${st}" id="p-${esc(r.id)}">${pic ? `<a class="mthumb" href="${pic.src}" target="_blank" rel="noopener"><img src="${pic.src}" alt="" loading="lazy"></a>` : `<span class="mthumb none"></span>`}
       <div class="mbody"><div class="mname">${esc(r.name)}</div>
