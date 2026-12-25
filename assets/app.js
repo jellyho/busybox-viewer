@@ -664,7 +664,10 @@
       return (ps === "missing" || ps === "stale") && st !== "replaced" ? `<span class="pst ${ps}">${PST[ps]}</span>` : `<span class="pst ${pstC(r, st)}">${pstL(r, st)}</span>`; };
     const DES = {};   // print id -> the Build page's design that covers it
     ((D.build || {}).designs || []).forEach(d => (d.rows || []).forEach(id => { DES[id] = d; }));
-    const how = r => (DES[r.id] ? `<a class="pdes" href="#/build/${esc(DES[r.id].id)}">How it is built: ${esc(DES[r.id].name)} &rarr;</a>` : "");
+    const how = r => { const d = DES[r.id], dn = d && (D.design_notes || {})[d.id];     // v151c: a live plate of a replaced design points to its module's current guide
+      const g = dn && /^replaced/.test(dn.badge || "") && plateSt(r) !== "replaced" ? (D.guides || []).filter(x => (x.modules || []).indexOf(r.area) >= 0)[0] : null;
+      return !d ? "" : g ? `<a class="pdes" href="#/instructions/guide/${esc(g.id)}">How it is built: ${esc(g.title)} &rarr;</a>`
+        : `<a class="pdes" href="#/build/${esc(d.id)}">How it is built: ${esc(d.name)}${dn && dn.badge ? ` (${esc(dn.badge)})` : ""} &rarr;</a>`; };
     // the part's picture(s): a sculta render of the file, or the kit model's own part; a click opens it full size
     const pics = r => `<div class="ppics">${(r.pics || []).map(p => `<a class="ppic" href="${p.src}" target="_blank" rel="noopener" title="${esc(p.cap)}">
       <img src="${p.src}" width="${p.w}" height="${p.h}" alt="${esc(r.name + ": " + p.cap)}" loading="lazy"></a>`).join("") || `<span class="ppic none">No picture</span>`}
@@ -982,7 +985,7 @@
         <span class="muted">${esc([`× ${r.qty}`, r.g != null ? `${r.g} g` : "", r.min != null ? hm(r.min) : ""].filter(Boolean).join(" · "))} each</span>
         <span class="pst ${printState(r)}">${PST[printState(r)]}</span><span class="pcount">${r.done} / ${r.qty}</span>${mfLinks(r)}</li>`; };
     const pics = s => (s.pics || []).map(p => { const d = DS[p.design], q = d && d.pics[p.pic]; return q ? `<a class="opic" href="${q.src}" target="_blank" rel="noopener" title="${esc(q.cap)}"><img src="${q.src}" alt="${esc(q.cap)}" loading="lazy"></a>` : ""; }).join("");
-    const stepTier = s => { const ts = [s.print].concat(s.prints || [], s.uses || []).filter(id => id && PR[id] && tierOf(PR[id])).map(id => tierOf(PR[id]).t);
+    const stepTier = s => { const ts = [s.print].concat(s.prints || [], s.uses || []).filter(id => id && PR[id] && tierOf(PR[id])).map(id => tierOf(PR[id]).t).filter(t => t !== "superseded");   // v151c: a step whose plates are all superseded gets no badge
       return ts.length ? tierB(ts.indexOf("withdrawn") >= 0 ? "withdrawn" : ts.indexOf("pending") >= 0 ? "pending" : ts.indexOf("hold") >= 0 ? "hold" : ts.indexOf("printed") >= 0 ? "printed" : "final") : ""; };
     const step = s0 => {
       const s = ST[s0.id], st = status(s), w = waitOn(s), un = s.kind === "check" ? unlocks(s.id) : [];
@@ -1437,7 +1440,6 @@
     };
     $$(".aname").forEach(b => b.addEventListener("click", () => select(G[b.dataset.k].ids)));
     $$(".aitem").forEach(b => b.addEventListener("click", () => select(b.dataset.ids.split(",").map(Number))));
-    $$(".asm .mfpv").forEach(b => b.addEventListener("click", () => openPreview(b.dataset.p, b.dataset.r, +b.dataset.n)));
     counts();
     // the 3D view
     let alive = true, raf = 0, ren = null, scene = null, ro = null;
@@ -1604,7 +1606,6 @@
     const bind = () => $$("#hub-plates input[data-tick]", main).forEach(c => c.addEventListener("change", () => setTick(PRI[c.dataset.tick], c.checked)));
     HUB.refresh = () => { const sec = $("#hub-plates .mplates"); if (sec) { sec.innerHTML = mine.map(plateRow).join(""); bind(); } };
     bind();
-    $$(".mplates .mfpv", main).forEach(b => b.addEventListener("click", () => openPreview(b.dataset.p, b.dataset.r, +b.dataset.n)));
   }
   function renderNotes(mod) {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }
