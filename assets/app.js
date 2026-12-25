@@ -990,6 +990,7 @@
       const kindL = (s.optional ? "Optional " : "") + { print: "print", check: "check", assemble: "assemble" }[s.kind];
       return `<li class="ostep ${s.kind} ${st}" id="o-${esc(s.id)}"><span class="onum">${s.n}</span><div class="ob">
         <div class="ohead"><span class="okind ${s.kind}">${kindL}</span><b>${esc(s.name)}</b>${stepTier(s)}<span class="ost ${st}">${SL[st]}</span></div>
+        ${s.old ? `<div class="oold"><span class="imay">${esc(s.old.tag)}</span> ${esc(s.old.text)} ${(s.old.links || []).map(l => `<a href="${esc(l[0])}">${esc(l[1])} &rarr;</a>`).join(" ")}</div>` : ""}
         ${w.length && st !== "done" ? `<div class="owait">Waiting on ${w.map(c => ref(ST[c])).join(", ")}</div>` : ""}
         ${optOn(s).length && st !== "done" ? `<div class="oopt">Optional fit test before it: ${optOn(s).map(c => ref(ST[c])).join(", ")}</div>` : ""}
         ${s.optional ? `<div class="oopt">Optional fit test: skip it if you like; nothing waits for it.</div>` : ""}
@@ -1164,13 +1165,16 @@
         <td class="muted">${esc(x.note || "")}</td></tr>`));
       const pics = (d.pics || []).map(p => `<figure><a href="${p.src}" target="_blank" rel="noopener"><img src="${p.src}" width="${p.w}" height="${p.h}"
         alt="${esc(d.name + ": " + p.cap)}" loading="lazy"></a><figcaption>${esc(p.cap)}</figcaption></figure>`).join("");
-      const rows = (d.rows || []).filter(r => PR[r]).map(r => `<a class="brow" href="#/prints/${esc(r)}" title="${esc(PR[r].name)}">${esc(r)}</a>`).join("");
+      // v151b: a replaced design (design_notes old_prints) lists only its own old plates, marked as such, never the current ones
+      const dn = (D.design_notes || {})[d.id], brow = r => `<a class="brow" href="#/prints/${esc(r)}" title="${esc(PR[r].name)}">${esc(r)}</a>`;
+      const rows = dn && dn.old_prints ? "" : (d.rows || []).filter(r => PR[r]).map(brow).join("");
+      const oldRows = dn && dn.old_prints ? dn.old_prints.filter(r => PR[r]).map(brow).join("") : "";
       const ord = Object.keys((D.order || {}).areas || {}).filter(k => D.order.areas[k].steps.some(x => (x.from || []).concat(x.pics || []).some(f => f.design === d.id)));
       const srcs = (d.sources || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.what)}</a>`).join(" · ");
       return `<section class="sec bd" id="b-${esc(d.id)}">
         <div class="bhead"><h2>${esc(d.name)}</h2><span class="bmeta">${d.where ? esc(d.where) : ""}
-          ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}</span></div>
-        ${(D.design_notes || {})[d.id] ? `<p class="imaynote"><span class="imay">${esc(D.design_notes[d.id].badge || "note")}</span> ${esc(D.design_notes[d.id].note)} ${D.asm && D.asm.drive ? `<a href="#/prints/assembly">3D Assembly (v146x) &rarr;</a>` : ""}</p>` : ""}
+          ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}${oldRows ? `<span class="brows">Old version's prints (replaced, do not print): ${oldRows}</span>` : ""}</span></div>
+        ${dn ? `<p class="imaynote"><span class="imay">${esc(dn.badge || "note")}</span> ${esc(dn.note)} ${(dn.links || []).map(l => `<a href="${esc(l[0])}">${esc(l[1])} &rarr;</a>`).join(" ")} ${dn.asm !== false && D.asm && D.asm.drive ? `<a href="#/prints/assembly">3D Assembly (v146x) &rarr;</a>` : ""}</p>` : ""}
         ${(D.guides || []).filter(g => (g.designs || []).indexOf(d.id) >= 0).map(g => `<p class="bord"><a href="#/instructions/guide/${esc(g.id)}">Mounting the boards: ${esc(g.title)} &rarr;</a></p>`).join("")}
         <p class="bsum">${esc(d.summary)}</p>
         ${ord.length ? `<p class="bord">${ord.map(k => `<a href="#/assembly/${esc(k)}">Build order: ${esc(D.order.areas[k].title)}, with its prints and fit checks &rarr;</a>`).join(" ")}</p>` : ""}
