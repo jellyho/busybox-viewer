@@ -863,6 +863,8 @@ h3.ppon span{font-weight:400}
 .mrow .pset{font-size:12px}
 .mbuy td{vertical-align:top}.modmore{margin:16px 0 0;font-size:14px;display:flex;flex-wrap:wrap;gap:6px 12px}
 .hublist{list-style:none;padding:0;margin:4px 0;display:grid;gap:4px}.hublist li{font-size:14px}.hubwait summary{cursor:pointer;color:var(--muted);margin-top:6px}
+/* v151: a details that is a .sec grid sizes to its table; as a block the table scrolls inside .mxwrap (390 px) */
+details.hubwait{display:block}
 .mrep li{margin:4px 0}
 @media (max-width:520px){.mrow{grid-template-columns:56px 1fr}.mrow .ptick{grid-column:2}.mthumb{width:56px;height:42px}}
 .modq{margin:4px 0 10px;font-size:14px}.modq a{color:#1565c0;text-decoration:none}
