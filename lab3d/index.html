@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Humanoid lab 3D (EN)</title>
+<meta name="description" content="An interactive 3D model of a planned humanoid robot lab: a fixed six-post overhead gantry carries motion-capture cameras, black curtains split a rubber-floored capture area into two bays, and a benchmark kit stands inside it. Orbit the room, change the gantry height and camera count, and see how many cameras cover each spot. English and Korean.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ef,#0f1012);--ink:light-dark(#151515,#ecebe7);--mut:light-dark(#57544e,#a5a29b);--line:light-dark(#d9d6d0,#2b2d31);--y:#f2b705}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+header{max-width:1240px;margin:0 auto;padding:24px 16px 18px;display:flex;gap:12px 24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
+h1{font-weight:800;font-size:clamp(28px,3.6vw,40px);line-height:1.08;margin:0 0 8px;letter-spacing:-.01em}
+header p{margin:0;max-width:66ch;color:var(--mut)}
+button{font:inherit;font-size:15px;color:inherit;background:#26282c;border:1px solid #3a3d42;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+#lang{background:transparent;border-color:var(--line);color:var(--ink)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);background:#18191c;color:#ecebe7;color-scheme:dark}
+@media(min-width:980px){.stage{grid-template-columns:minmax(0,1fr) 320px}}
+#view{position:relative;height:clamp(440px,74vh,820px);overflow:hidden;touch-action:none;background:radial-gradient(120% 95% at 45% 35%,#34363b,#141517 70%)}
+#view canvas{display:block;width:100%;height:100%;outline:none}
+@media(max-width:600px){#view{height:62vh;min-height:380px}}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:#c9c6bf;font-size:15px;padding:16px;text-align:center}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;left:0;top:0;padding:3px 8px;border-radius:4px;background:rgba(12,13,15,.84);color:#f4f2ee;font-size:13px;line-height:1.3;white-space:nowrap;visibility:hidden}
+.lab::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:8px;background:rgba(244,242,238,.75)}
+.lab.k{background:var(--y);color:#151515;font-weight:600}
+.lab.k::after{background:var(--y)}
+.panel{padding:16px 16px 22px;display:grid;gap:20px;align-content:start;border-left:1px solid #2b2d31}
+@media(max-width:979px){.panel{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));border-left:0;border-top:1px solid #2b2d31}}
+.panel h3{margin:0 0 8px;font-size:13px;font-weight:600;color:#aeaba4}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button[aria-pressed=true]{background:var(--y);color:#151515;border-color:var(--y);font-weight:600}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:transparent;border:0;border-bottom:1px solid #2b2d31;border-radius:0;padding:0 2px;text-align:start}
+.tg i{flex:none;width:40px;height:24px;border-radius:12px;background:#3a3d42;position:relative;transition:background .2s}
+.tg i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#ecebe7;transition:transform .2s}
+.tg[aria-pressed=true] i{background:var(--y)}
+.tg[aria-pressed=true] i::after{transform:translateX(16px);background:#151515}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--y);font-size:16px}
+.ro{margin:10px 0 0;font-size:13px;color:#d4d1cb}.ro h4{margin:0 0 4px;font-size:13px;font-weight:600;color:#aeaba4}.ro ul{margin:0;padding-inline-start:18px}.ro li{margin:0 0 3px}
+.out{margin:2px 0 0;font-size:15px}
+.out b{font-size:22px;font-weight:800;margin-inline-end:6px}
+.small{font-size:13px;color:#aeaba4;margin:6px 0 0}
+.warn{color:#ff8a65}
+.chips{display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:#d4d1cb}
+.chips span{display:inline-flex;align-items:center;gap:5px}
+.chips i{width:14px;height:14px;border-radius:3px;display:inline-block}
+#covBox[hidden]{display:none}
+.facts{background:var(--y);color:#151515}
+.facts div{max-width:1240px;margin:0 auto;padding:22px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px 24px}
+.facts b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:800;line-height:1.1;margin-bottom:4px}
+.facts span{font-size:15px;line-height:1.4;display:block}
+.notes{max-width:1240px;margin:0 auto;padding:32px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 40px}
+@media(min-width:860px){.notes{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
+.notes h2{font-size:clamp(22px,2.4vw,28px);line-height:1.15;margin:0}
+.notes ul{margin:0;padding-inline-start:20px;max-width:70ch}
+.notes li{margin:0 0 10px}
+.notes p{margin:6px 0 0;color:var(--mut)}
+.top{display:flex;align-items:center;gap:8px 20px}
+.jump{color:var(--ink);font-weight:600;text-decoration-color:var(--y);text-decoration-thickness:2px;text-underline-offset:4px;padding:10px 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div>
+  <h1 data-t="title">Humanoid lab in 3D</h1>
+  <p data-t="sub">Drag to orbit; scroll or pinch to zoom.</p>
+ </div>
+ <div class="top"><button id="lang" type="button">한국어</button></div>
+</header>
+
+<div class="stage">
+ <div id="view">
+  <div id="labels"></div>
+  <div id="msg" data-t="loading">3D 불러오는 중…</div>
+ </div>
+ <aside class="panel">
+  <section>
+   <h3 data-t="hView">보기</h3>
+   <div class="seg" id="views">
+    <button type="button" data-v="all" data-t="vAll">전체</button>
+    <button type="button" data-v="top" data-t="vTop">위에서</button>
+    <button type="button" data-v="desk" data-t="vDesk">데스크에서</button>
+    <button type="button" data-v="cam" data-t="vCam">카메라 시점</button>
+    <button type="button" data-v="bench" data-t="vBench">벤치마크</button>
+   </div>
+  </section>
+  <section>
+   <h3 data-t="hScene">장면</h3>
+   <button type="button" class="tg" id="tSplit" aria-pressed="true"><span data-t="tSplit">가운데 커튼 치기 (베이 2개)</span><i></i></button>
+   <button type="button" class="tg" id="tOpen" aria-pressed="false"><span data-t="tOpen">앞쪽 커튼 열기</span><i></i></button>
+   <button type="button" class="tg" id="tXray" aria-pressed="true"><span data-t="tXray">가까운 쪽 커튼 투명하게</span><i></i></button>
+   <button type="button" class="tg" id="tWalk" aria-pressed="true"><span data-t="tWalk">로봇 걷기</span><i></i></button>
+   <button type="button" class="tg" id="tLab" aria-pressed="true"><span data-t="tLab">라벨</span><i></i></button>
+   <button type="button" class="tg" id="tKit" aria-pressed="true"><span data-t="tKit">벤치마크 키트</span><i></i></button>
+   <div class="ro" id="kitRo"><h4 data-t="roH">케이지 안의 키트</h4><ul><li data-t="ro1"></li><li data-t="ro2"></li><li data-t="ro3"></li><li data-t="ro4"></li></ul></div>
+  </section>
+  <section>
+   <h3 data-t="hGh">갠트리 높이 (레일 윗면)</h3>
+   <div class="seg" id="gh"><button type="button" data-g="2.7">2.7 m</button><button type="button" data-g="3">3.0 m</button><button type="button" data-g="3.6">3.6 m</button></div>
+   <p class="small" id="ghNote"></p>
+  </section>
+  <section>
+   <h3 data-t="hMocap">모캡 카메라</h3>
+   <div class="row"><span data-t="model">모델</span><b>OptiTrack PrimeX 13W</b></div>
+   <p class="small" id="modelInfo"></p>
+   <div class="row"><span data-t="count">대수</span>
+    <div class="seg" id="count"><button type="button" data-n="8">8</button><button type="button" data-n="12">12</button><button type="button" data-n="16">16</button></div></div>
+   <p class="small" data-t="layNote"></p>
+   <button type="button" class="tg" id="tCov" aria-pressed="false" style="margin-top:8px"><span data-t="tCov">커버리지 보기</span><i></i></button>
+   <button type="button" class="tg" id="tFr" aria-pressed="false"><span data-t="tFr">카메라 시야 표시</span><i></i></button>
+   <div id="covBox" hidden>
+    <label for="covH" class="row" style="margin-top:10px"><span data-t="covH">측정 높이</span><b id="covHv"></b></label>
+    <input type="range" id="covH" min="0.2" max="2" step="0.1" value="1">
+    <p class="out" id="covOut"></p>
+    <div class="chips" id="chips"></div>
+    <p class="small" data-t="covNote">모캡은 가운데 커튼을 걷고 한 공간으로 써요. 커버리지를 켜면 커튼이 걷혀요. 화각만 계산했고, 로봇·사람에 의한 가림은 빠져 있어요.</p>
+    <p class="small" data-t="covNote2"></p>
+   </div>
+  </section>
+  <section>
+   <h3 data-t="hCeil">가장 낮은 덕트까지 높이 (미실측)</h3>
+   <input type="range" id="ceil" min="2.8" max="7" step="0.1" value="4.5" aria-describedby="ceilOut">
+   <p class="out" id="ceilOut"></p>
+   <p class="small" id="ceilNote"></p>
+  </section>
+ </aside>
+</div>
+
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i);
+const T={
+ko:{title:'휴머노이드 실험실 3D',sub:'끌어서 돌리고, 휠이나 두 손가락으로 확대하세요.',
+loading:'3D 불러오는 중…',fail:'3D를 띄우지 못했어요. 새로고침하거나 다른 브라우저에서 열어보세요.',
+hView:'보기',vAll:'전체',vTop:'위에서',vDesk:'데스크에서',vCam:'카메라 시점',hScene:'장면',tSplit:'가운데 커튼 치기 (베이 2개)',tOpen:'앞쪽 커튼 열기',tXray:'가까운 쪽 커튼 투명하게',tWalk:'로봇 걷기',tLab:'라벨',
+hGh:'갠트리 높이 (레일 윗면)',gh:{'2.7':'맞춤 제작 · 1.3 m급 로봇(G1)까지 · 브리지 밑 2.1 m · 카메라 약 1.9 m, 머리 높이에 가까워요','3.0':'맞춤 제작 · 1.8 m급 풀사이즈까지 · 브리지 밑 2.4 m · 카메라 약 2.2 m','3.6':'표준 갠트리 중 가장 낮은 높이 (트롤리 3.05 m) · 카메라 약 2.8 m'},
+hMocap:'모캡 카메라',model:'모델',count:'대수',tCov:'커버리지 보기',tFr:'카메라 시야 표시',covH:'측정 높이',
+covNote:'모캡은 가운데 커튼을 걷고 한 공간으로 써요. 커버리지를 켜면 커튼이 걷혀요. 화각만 계산했고, 로봇·사람에 의한 가림은 빠져 있어요.',
+covOut:(p,a)=>['추적 영역의 ',p+'%','를 3대 이상이 봐요 · 평균 '+a+'대'],
+hCeil:'가장 낮은 덕트까지 높이 (미실측)',
+ceilOut:(h,c)=>[h+' m',' · 갠트리 위 여유 '+c+' m'],
+ceilOk:'갠트리 위로 여유가 있어요.',ceilBad:'갠트리가 덕트에 걸려요. 갠트리를 낮춰야 해요.',
+cams:'대',
+f1:'커튼 안쪽 캡처 공간, 가운데 커튼으로 2.9 × 3.9 m 베이 2개',f2:'모캡 추적 볼륨, 가운데 커튼을 걷고 한 공간으로',f3:'갠트리 레일 윗면, 기둥 6개 · 브리지 2개',f4:'모캡 카메라, 갠트리 아래 둘레 프레임',f5:'연구실 앞 통로 폭',
+nH:'이 장면이 가정한 것',
+n1:'치수는 평면도의 6.6 m 기둥 간격으로 환산했어요 (±0.3 m). 도면에서 약 22° 돌아가 있는 구역을 똑바로 세웠고, 방향은 도면과 같아요: 앞쪽이 문 있는 벽, 안쪽이 새 연구실들, 왼쪽 끝이 창/루버 벽이에요.',
+n2:'갠트리 높이는 가장 큰 로봇이 정해요. 1.3 m급(G1)이면 레일 윗면 2.7 m, 1.8 m급 풀사이즈면 3.0 m면 돼요. 다만 표준 갠트리 카탈로그의 트롤리 높이는 10·12·14 ft라, 가장 낮은 표준품도 트롤리가 3.05 m, 전체가 약 3.6 m예요. 그보다 낮추려면 갠트리 공급업체에 맞춤 제작을 물어봐야 해요. 카메라는 갠트리 아래에 달아서 레일 윗면보다 0.8 m 낮아요: 2.7 m면 1.9 m라 키 큰 사람 머리에 닿을 수 있고, 3.0 m면 2.2 m예요. 카메라 제조사는 최소 높이를 정해두지 않고, 추적할 공간의 가장 높은 곳에 카메라를 달라고 해요. 천장은 아직 실측 전이에요.',
+n4:'두 베이는 런웨이를 같이 쓰고, 기둥 6개에 브리지·트롤리를 베이마다 하나씩 달아요. 가운데 연결보에는 커튼 트랙만 달아요. 커튼을 치면 두 실험이 각자 베이를 쓰고, 모캡을 쓸 때는 커튼을 걷어 5.9 × 3.9 m 한 공간으로 합쳐요 (그때 브리지 B는 오른쪽 끝에 세워둬요). 연결보는 표준 갠트리에 없는 부재라 갠트리 공급업체에 가능한지 물어봐야 해요.',
+n7:'통로를 1.8 m에서 1.2 m로 줄이고, 그만큼 캡처 공간 깊이를 3.3 m에서 3.9 m로 늘렸어요. 폭은 양쪽 건물 기둥 사이라 5.9 m가 최대예요. 통로가 1.2 m라 연구실 문은 미닫이로 하거나 방 안쪽으로 열리게 해야 통로가 막히지 않아요. 데스크는 바퀴 달린 이동식 접이 테이블(1550 × 532)로 바꿨어요. 상판을 세워 접으면 밀어서 치울 수 있어요. 베이마다 1개, 의자 2개씩이고, A는 왼쪽 기둥에서부터 커튼을 따라, B는 오른쪽 커튼과 초록 구역 선 사이에 둬서 각자 자기 베이를 마주 봐요. B는 의자만 선 밖으로 나가요(칸막이를 세운다면 선에서 0.75 m 밖). 두 데스크 옆, 통로 쪽으로 작업대(900 × 600, 높이 900)를 하나씩 이어 놨어요. 공구 카트는 왼쪽 기둥 뒤에 1개예요. 출입문에서 통로까지는 약 1.4 m 동선이 남아요.',
+n9:'로봇이 넘어질 때 부딪힐 만한 곳은 감쌌어요. 갠트리 기둥 6개는 바닥부터 1.8 m까지 기둥 보호대(PE 폼 + 타포린, 벨크로)로 감싸요. 뒤쪽 벽은 커튼에서 7 cm밖에 안 떨어져 있어서 5.9 × 1.8 m를 50 mm 벽 쿠션으로 덮고, 커튼 옆에 붙은 건물 기둥 2개도 같은 쿠션으로 감싸요.',
+n8:'창/루버 벽에는 3D 프린터 보관함(위아래 2단 × 가로 3칸, 6칸)과 수납 선반 2개를 놨어요. 보관함은 2,280 × 750 × 1,700 mm이고 칸 하나 안쪽이 650 × 580 × 680 mm라 H2D(492 × 514 × 626)가 1대씩 들어가요. 다만 위로 5 cm쯤만 남아서 AMS는 위에 못 올리고, 아래 단은 바닥 가까이 있어요. 위에 HEPA·활성탄 정화기가 있고, 외부배기형으로 사서 덕트를 건물 밖으로 이어요. 주문 제작(약 4주)이라 칸 크기를 프린터에 맞출 수 있는지 주문 전에 물어보세요. 깊이가 0.75 m라 출입 동선은 약 1.4 m예요.',
+n5:'모캡 카메라는 갠트리 위가 아니라 아래에 달아요. 레일 위에 올리면 런웨이와 브리지가 시야를 가려서예요. 기둥 안쪽 20 cm에 각관 프레임을 한 바퀴 돌려 기둥에 고정하고, 카메라를 그 밑에 매달아요. 프레임은 브리지보다 낮아서 브리지와 트롤리가 그 위로 지나가고, 커튼보다 안쪽이라 커튼이 시야를 막지 않아요. 기본 12대: 네 모서리, 긴 변에 3대씩, 짧은 변에 1대씩. 가운데 커튼 자리에서는 30 cm 비켜 달고, 그 커튼은 프레임이 지나가는 곳에 트임을 내요. 저각 카메라는 없어요. 프레임도 표준 갠트리에 없는 부재라 갠트리 공급업체에 같이 물어봐야 해요.',
+n3:'커버리지는 카메라 화각만 계산해요. 로봇·사람에 의한 가림, 마커 크기, 거리 한계는 빠져 있고 카메라 방향도 첫 추정이에요. 최종 배치는 모캡 공급업체 시뮬레이션으로 확인하세요.',
+n6:'로봇은 1.3 m급(Unitree G1 크기)이에요. 안전로프가 트롤리에서 등 쪽 하네스로 내려오고, 수동 브리지와 트롤리는 로봇에 끌려 따라와요.',
+langBtn:'English',layNote:'놓은 배치는 카메라를 모두 브리지 아래에 두고 낮은 카메라를 더해요. 숫자는 아래 분석에 있어요.',tKit:'벤치마크 키트',vBench:'벤치마크',roH:'케이지 안의 키트',ro1:'작업 영역 4.45 × 3.44 m',ro2:'베이 2개를 합쳐야 들어가요 (베이 하나는 2.9 × 3.9 m)',ro3:'커튼까지 양 끝 0.72 m, 긴 쪽 0.25 m',ro4:'박스 0.83 × 1.10 m, 높이 1.45 m, Seasonal Box를 얹으면 1.66 m',covNote2:'키트, 사람, 로봇이 카메라를 가려요. 3D 화면 아래의 분석을 보세요.',
+L:{kitBox:'BusyBox 벤치마크',kitHouse:'하우스 쪽',kitFactory:'팩토리 쪽',kitCart:'카트',kitStool:'스툴',kitRug:'다이닝 러그',gantry:'고정 갠트리 (기둥 6개)',bridge:'브리지 · 로봇 따라 이동',trolley:'트롤리 + 안전로프',camHi:'모캡 카메라 (갠트리 아래 프레임)',route:'출입 동선 ≈1.4 m',curtain:'검정 방염 커튼',robot:'휴머노이드 ≈1.3 m',rubber:'고무타일 바닥',desk:'이동식 데스크 A',desk2:'이동식 데스크 B',bench:'작업대 900 × 600',bench2:'작업대 900 × 600',postPad:'기둥 보호대 1.8 m',wallPad:'벽 쿠션 (커튼 뒤)',printers:'3D 프린터 보관함 2 × 3 (6대)',pillar:'건물 기둥 (쿠션으로 감쌈)',door:'출입문 (기존)',shelf:'수납 선반 ×2',cart:'공구 카트',ac:'천장형 에어컨 (따로 설치)',aisle:'통로 1.2 m · 연구실 문은 미닫이로',room1:'새 방',room2:'창고',wallB:'뒤쪽 벽',partition:'칸막이 (선택) · 선에서 0.75 m 밖',zone:'실험실 구역 10 × 5.2 m',outer:'나머지 공간 (구역 밖)',louver:'배기 → 창/루버?',bayA:'베이 A · 2.9 × 3.9 m',bayB:'베이 B · 2.9 × 3.9 m',mid:'가운데 커튼 · 모캡 땐 걷어서 한 공간'}},
+en:{title:'Humanoid lab in 3D',sub:'Drag to orbit; scroll or pinch to zoom.',
+loading:'Loading 3D…',fail:'The 3D view could not start. Reload, or open it in another browser.',
+hView:'View',vAll:'Overview',vTop:'Top',vDesk:'From the desk',vCam:'Camera view',hScene:'Scene',tSplit:'Middle curtain closed (two bays)',tOpen:'Open the front curtains',tXray:'See through the near curtains',tWalk:'Robots walking',tLab:'Labels',
+hGh:'Gantry height (top of runways)',gh:{'2.7':'Custom build · robots up to 1.3 m (G1) · 2.1 m under the bridge · cameras at about 1.9 m, near head height','3.0':'Custom build · full-size robots up to 1.8 m · 2.4 m under the bridge · cameras at about 2.2 m','3.6':'Lowest standard gantry kit (trolley at 10 ft, 3.05 m) · cameras at about 2.8 m'},
+hMocap:'Mocap cameras',model:'Model',count:'Count',tCov:'Show coverage',tFr:'Show camera views',covH:'Height',
+covNote:'Mocap runs with the middle curtain open, as one space; turning coverage on opens it. Field of view only; occlusion by the robot or people is not counted.',
+covOut:(p,a)=>['',p+'%',' of the tracked area is seen by 3+ cameras · '+a+' on average'],
+hCeil:'Clear height to the lowest duct (not measured)',
+ceilOut:(h,c)=>[h+' m',' · '+c+' m above the gantry'],
+ceilOk:'There is room above the gantry.',ceilBad:'The gantry hits the ducts: lower it.',
+cams:'',
+f1:'Capture area inside the curtains, split by a middle curtain into two 2.9 × 3.9 m bays',f2:'Mocap tracked volume, with the middle curtain open as one space',f3:'Top of the gantry runways, 6 posts and 2 bridges',f4:'Mocap cameras, on a frame under the gantry',f5:'Aisle in front of the rooms',
+nH:'What this scene assumes',
+n1:'Dimensions are scaled from the 6.6 m column bay on the floor plan (±0.3 m). The zone sits about 22° rotated on the drawing; here it is squared up and faces the same way: the wall with the door in front, the new rooms at the back, the possible window/louver wall at the left end.',
+n2:'The tallest robot sets the gantry height: runways at 2.7 m for 1.3 m robots (G1), 3.0 m for 1.8 m full-size ones. The standard gantry catalog, though, lists trolley heights of 10, 12 and 14 ft, so its lowest standard kit has the trolley at 3.05 m and stands about 3.6 m tall. Anything lower is a custom build to ask the gantry supplier about. The cameras hang under the gantry, 0.8 m below the top of the runways: at 1.9 m with 2.7 m runways, close to a tall person’s head, and at 2.2 m with 3.0 m. The camera maker sets no minimum; it says to mount cameras at the top of the volume you want to capture. The ceiling is not measured yet.',
+n4:'The two bays share the runways: 6 posts, and one bridge and trolley per bay. The middle tie beam carries only a curtain track. With the curtain closed, two experiments each get a bay; for mocap, draw it back and use one 5.9 × 3.9 m space (bridge B then parks at the right end). Tie beams are not part of a standard gantry, so ask the gantry supplier whether they can add them.',
+n7:'The aisle in front of the rooms is now 1.2 m instead of 1.8 m, which deepens the capture area from 3.3 m to 3.9 m. The width is already the most the two building pillars allow, 5.9 m. With a 1.2 m aisle the room doors should slide or open inward so they don’t block it. The desks are now folding tables on casters (1550 × 532): flip the top up and roll them away to clear the floor. Each bay has one with two chairs, facing the bay: A along the left curtain from the pillar, B between the right curtain and the zone line, with only its chairs past the line (an optional partition would go 0.75 m outside it). A workbench (900 × 600, 900 high) continues from each desk toward the aisle. One tool cart sits behind the left pillar. A walkway of about 1.4 m runs from the entrance to the aisle.',
+n9:'Anything a falling robot could hit is padded. The six gantry posts get 1.8 m post pads (PE foam in tarpaulin, Velcro). The back wall is only 7 cm behind the curtain, so 5.9 × 1.8 m of it gets 50 mm wall pads, and the two building pillars next to the curtains are wrapped in the same pads.',
+n8:'The window/louver wall holds a printer cabinet (2 rows × 3 columns, 6 cells) and two storage shelves. The cabinet is 2,280 × 750 × 1,700 mm, and each cell is 650 × 580 × 680 mm inside, so one H2D (492 × 514 × 626) fits per cell. That leaves only about 5 cm above each printer, so no AMS on top, and the bottom row sits near the floor. A HEPA and activated-carbon purifier sits on top; the external-exhaust version ducts it outside. It is made to order (about 4 weeks), so ask whether the cells can be sized to the printers. At 0.75 m deep it leaves a walkway of about 1.4 m.',
+n5:'The mocap cameras hang under the gantry, not on top of it, where the runways and bridges would block their view. A steel tube frame runs around the space 20 cm inside the posts, fixed to them, and the cameras hang from it. It sits below the bridges, so the bridges and trolleys pass over it, and inside the curtains, so no curtain blocks a camera. The default 12: the four corners, 3 along each long side and 1 on each short end. They sit 30 cm off the middle curtain line, and that curtain gets slits where the frame passes. No low cameras. The frame is not part of a standard gantry either, so ask the gantry supplier about it too.',
+n3:'Coverage counts field of view only. Occlusion by the robot or people, marker size and range are left out, and the camera aims are a first guess. Confirm the final layout with the mocap supplier’s simulation.',
+n6:'The robots are 1.3 m class (Unitree G1 size). The safety rope runs from the trolley to a harness on the back; the manual bridge and trolley are pulled along by the robot.',
+langBtn:'한국어',layNote:'Placed layouts keep every camera below the bridge and add low cameras; numbers are in the analysis below.',tKit:'Benchmark kit',vBench:'Benchmark',roH:'The kit in the cage',ro1:'Work area 4.45 × 3.44 m',ro2:'Needs both bays joined (one bay is 2.9 × 3.9 m)',ro3:'To the curtains: 0.72 m at each end, 0.25 m on each long side',ro4:'Box 0.83 × 1.10 m, 1.45 m tall, 1.66 m with the Seasonal Box',covNote2:'The kit, people and the robot block cameras; see the analysis below the 3D view.',
+L:{kitBox:'BusyBox benchmark',kitHouse:'House side',kitFactory:'Factory side',kitCart:'Cart',kitStool:'Stool',kitRug:'Dining Rug',gantry:'Fixed gantry, 6 posts',bridge:'Bridge follows the robot',trolley:'Trolley + safety rope',camHi:'Mocap camera on the frame under the gantry',route:'Walkway ≈1.4 m',curtain:'Black flame-retardant curtain',robot:'Humanoid ≈1.3 m',rubber:'Rubber tile floor',desk:'Mobile desk A',desk2:'Mobile desk B',bench:'Workbench 900 × 600',bench2:'Workbench 900 × 600',postPad:'Post pad 1.8 m',wallPad:'Wall pad (behind the curtain)',printers:'Printer cabinet, 2 × 3 (6 printers)',pillar:'Pillar, padded',door:'Entrance (existing)',shelf:'Storage shelves ×2',cart:'Tool cart',ac:'Ceiling AC (installed separately)',aisle:'Aisle 1.2 m, sliding room doors',room1:'New room',room2:'Storage',wallB:'Back wall',partition:'Optional partition, 0.75 m past the line',zone:'Lab zone, 10 × 5.2 m',outer:'Rest of the room (outside the zone)',louver:'Exhaust → window/louver?',bayA:'Bay A · 2.9 × 3.9 m',bayB:'Bay B · 2.9 × 3.9 m',mid:'Middle curtain · open it for mocap'}}
+};
+const MODELS={'13W':{h:82,v:70,info:'82° × 70° · 1.3 MP · 240 fps'}};
+const COV=[[200,58,44,165],[232,128,38,165],[242,183,5,165],[150,196,240,165],[84,146,226,175],[36,92,200,185]];
+const COVL=['0','1','2','3','4–5','6+'];
+const S={lang:'en',view:'all',split:true,open:false,xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:12,gh:2.7,h:1,H:4.5};
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+if(reduce)S.walk=false;
+
+const LABS=[];
+let LAY=[],KIT=null; // extra camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
+const jf=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+function layBtns(){const c=$('count');c.querySelectorAll('[data-l]').forEach(b=>b.remove());for(const l of LAY){const b=document.createElement('button');b.type='button';b.dataset.l=l.id;b.textContent=S.lang==='ko'?l.name_ko:l.name_en;c.appendChild(b)}press()}
+let G=null; // 3D state once built
+
+function txt(){
+ const t=T[S.lang];
+ const ko=S.lang==='ko';
+ document.documentElement.lang=S.lang;
+ $('lang').textContent=t.langBtn;$('lang').lang=ko?'en':'ko';
+ // parts list and drawings: English is in the page, Korean in data-ko
+ document.querySelectorAll('[data-ko]').forEach(e=>{e.dataset.en??=e.innerHTML;e.innerHTML=ko?e.dataset.ko:e.dataset.en});
+  document.dispatchEvent(new Event('pagelang'));
+ document.querySelectorAll('[data-t]').forEach(e=>{const v=t[e.dataset.t];if(typeof v==='string')e.textContent=v});
+ $('modelInfo').textContent=MODELS[S.model].info;
+ facts();
+ LABS.forEach(l=>{l.el.textContent=t.L[l.k];l.w=0});
+ layBtns();
+ if(G){G.coverage();G.ceil()}
+ else if(!window.THREE)$('msg').textContent=t.loading;
+}
+function facts(){
+ const t=T[S.lang];
+ $('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
+ const f=$('f3v');if(f){f.textContent=S.gh.toFixed(1)+' m';$('f4v').textContent=S.n+t.cams}
+}
+function press(){
+ for(const [id,k] of [['tSplit','split'],['tOpen','open'],['tXray','xray'],['tWalk','walk'],['tLab','lab'],['tKit','kit'],['tCov','cov'],['tFr','fr']])$(id).setAttribute('aria-pressed',S[k]);
+ document.querySelectorAll('#count button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l!==undefined?b.dataset.l===S.layout:!S.layout&&+b.dataset.n===S.n));
+ $('kitRo').hidden=!S.kit;
+ document.querySelectorAll('#gh button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gh));
+ document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.view));
+ $('covBox').hidden=!S.cov;
+ $('covH').value=S.h;$('covHv').textContent=S.h.toFixed(1)+' m';
+ $('ceil').value=S.H;
+}
+$('chips').innerHTML=COV.map((c,i)=>`<span><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${COVL[i]}</span>`).join('');
+
+function start(d){
+ if(d&&typeof d==='object')for(const k in S)if(k in d)S[k]=d[k];
+ press();txt();
+ if(!window.THREE||!THREE.OrbitControls){$('msg').textContent=T[S.lang].fail;return}
+ Promise.all([jf('cam_layouts.json'),jf('kit_lite.json')]).then(([l,k])=>{
+  const ok3=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
+  LAY=(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.cameras)&&x.cameras.length&&x.cameras.every(c=>c&&ok3(c.pos)&&ok3(c.aim)));
+  KIT=k&&Array.isArray(k.groups)?k:null;
+  if(!KIT){S.kit=false;$('tKit').hidden=true}
+  if(S.kit)S.split=false;
+  if(S.layout&&!LAY.some(x=>x.id===S.layout))S.layout='';
+  try{build()}catch(e){console.error(e);$('msg').textContent=T[S.lang].fail;return}
+  $('msg').remove();
+  press();txt();
+ });
+}
+
+function build(){
+ const view=$('view');
+ const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ R.setClearColor(0x000000,0);
+ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+ view.insertBefore(R.domElement,view.firstChild);
+ const scene=new THREE.Scene();
+ const cam=new THREE.PerspectiveCamera(42,1.5,.05,120);
+ const ctl=new THREE.OrbitControls(cam,R.domElement);
+ ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=1.54;ctl.minDistance=.3;ctl.maxDistance=90;
+ const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+
+ // lights
+ scene.add(new THREE.HemisphereLight(0xffffff,0x45423e,.55));
+ const sun=new THREE.DirectionalLight(0xffffff,.7);
+ sun.position.set(2.5,10,3.5);sun.target.position.set(.4,0,-.4);
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ Object.assign(sun.shadow.camera,{left:-7,right:7,top:6,bottom:-6,near:1,far:22});
+ sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.camera.updateProjectionMatrix();
+ scene.add(sun,sun.target);
+ const fill=new THREE.DirectionalLight(0xfff3df,.32);fill.position.set(-6,4,8);scene.add(fill);
+
+ const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o||{}));
+ const mat={
+  epoxy:M(0x9c9993,{roughness:.55}),outer:M(0x8d8a84,{roughness:.7}),
+  wB:M(0xbdbab4,{roughness:.95}),wF:M(0xcbc8c2,{roughness:.95}),wL:M(0xc4c1bb,{roughness:.95}),ceil:M(0x8f8c87,{roughness:.95}),
+  conc:M(0xc2bfb9,{roughness:.95}),steel:M(0x3b3e43,{roughness:.5,metalness:.35}),yel:M(0xf2b705,{roughness:.45,metalness:.1}),
+  dark:M(0x1c1d20,{roughness:.5,metalness:.25}),black:M(0x0b0b0c,{roughness:.35}),pad:M(0x2a2b2f,{roughness:.9}),foam:M(0x26324a,{roughness:.95}),
+  robot:M(0xe8e7e3,{roughness:.45}),joint:M(0x2c2e32,{roughness:.55}),marker:M(0xffffff,{emissive:0x8a8a8a,roughness:.25}),
+  rope:M(0xe2522b,{roughness:.7}),abs:M(0xff8a3d,{roughness:.6}),door:M(0x5b626b,{roughness:.6,metalness:.2}),
+  led:M(0x3a0b0b,{emissive:0xff3b1f,emissiveIntensity:.9}),brick:M(0xb5402a,{roughness:.7}),white:M(0xefeeea,{roughness:.6}),
+  person:M(0x8a867f,{roughness:.8}),glass:M(0x9fb4c0,{transparent:true,opacity:.22,roughness:.1,depthWrite:false}),
+  screen:M(0x1d2b38,{emissive:0x2a5578,emissiveIntensity:.55}),part:M(0xb5402a,{transparent:true,opacity:.07,side:THREE.FrontSide,depthWrite:false}),
+  tape:new THREE.MeshBasicMaterial({color:0xf2b705}),green:M(0x0a2a12,{emissive:0x22cc55,emissiveIntensity:.8}),
+  pc:M(0xbccbd3,{transparent:true,opacity:.2,roughness:.1,depthWrite:false,side:THREE.DoubleSide})
+ };
+ const Wg=new THREE.Group();Wg.scale.z=-1;scene.add(Wg); // local z = v-2.6; flipped so the view matches the drawing
+ const add=(o,p=Wg)=>{p.add(o);return o};
+ const box=(w,h,d,m,x,y,z,sh=true)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=sh;o.receiveShadow=true;return o};
+ const cyl=(r,h,m,x,y,z,seg=16)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);o.position.set(x,y,z);o.castShadow=true;return o};
+ const plane=(w,h,m,x,y,z,rx=0,ry=0)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx,ry,0);o.receiveShadow=true;return o};
+
+ // room: u 0..10 -> x -5..5, v 0..5.2 -> z -2.6..2.6
+ add(plane(10,5.2,mat.epoxy,0,0,0,-Math.PI/2));
+ add(plane(3,5.2,mat.outer,6.5,-.001,0,-Math.PI/2));
+ const zg=new THREE.MeshBasicMaterial({color:0x8fd16a});
+ for(const [w,d,x,z] of[[10,.09,0,-2.555],[10,.09,0,2.555],[.09,5.2,-4.955,0],[.09,5.2,4.955,0]])add(plane(w,d,zg,x,.005,z,-Math.PI/2));
+ const wallG=new THREE.PlaneGeometry(1,1);
+ const walls=[[mat.wB,0,-2.6,0,10],[mat.wF,0,2.6,Math.PI,10],[mat.wL,-5,0,Math.PI/2,5.2]].map(([m,x,z,ry,w])=>{const o=new THREE.Mesh(wallG,m);o.position.set(x,0,z);o.rotation.y=ry;o.userData.w=w;o.receiveShadow=true;return add(o)});
+ const ceilM=add(plane(10,5.2,mat.ceil,0,4.5,0,Math.PI/2));
+ const part=add(plane(1,1,mat.part,5.75,0,0,0,-Math.PI/2));
+ const pillars=[[-1.9,-1.5],[4.78,-1.5]].map(([x,z])=>add(box(.6,1,.6,mat.conc,x,.5,z)));
+ // the two pillars next to the curtains, wrapped in 30 mm wall pads to 1.8 m
+ for(const [x,z] of[[-1.9,-1.5],[4.78,-1.5]])add(box(.67,1.8,.67,mat.foam,x,.92,z));
+ // entrance double door on the back wall
+ add(plane(1.98,2.2,mat.dark,-3.75,1.1,-2.597));
+ const arcM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,side:THREE.DoubleSide});
+ for(const [hx,s] of[[-4.7,1],[-2.8,-1]]){const a=1.22,lf=add(box(.93,2.1,.04,mat.door,hx+s*.465*Math.cos(a),1.05,-2.58+.465*Math.sin(a)));lf.rotation.y=s>0?-a:a-Math.PI;
+  const r=add(new THREE.Mesh(new THREE.RingGeometry(.92,.95,40,1,s>0?-Math.PI/2:Math.PI,Math.PI/2),arcM));r.rotation.x=-Math.PI/2;r.position.set(hx,.006,-2.58)}
+ // louver on the left wall
+ add(plane(2,.6,mat.dark,-4.997,2.7,-.2,0,Math.PI/2));
+ for(let i=0;i<5;i++)add(box(.03,.03,1.96,mat.steel,-4.98,2.45+i*.11,-.2,false));
+ // AC cassette
+ const ac=add(box(.72,.24,.72,mat.white,-3.2,4.38,-1.25,false));
+ const acG=add(box(.5,.01,.5,mat.steel,0,-.125,0,false),ac);
+
+ // rubber tile floor
+ const X0=-1.53,X1=4.36,Z0=-2.53,Z1=1.4,CX=(X0+X1)/2,CZ=(Z0+Z1)/2,MID=CX,BA=(X0+MID)/2,BB=(MID+X1)/2;
+ const TW=Math.round((X1-X0)*200),TH=Math.round((Z1-Z0)*200),tc=document.createElement('canvas');tc.width=TW;tc.height=TH;
+ {const g=tc.getContext('2d');g.fillStyle='#212226';g.fillRect(0,0,TW,TH);
+  for(let i=0;i<14000;i++){const v=48+Math.random()*60|0;g.fillStyle=`rgb(${v},${v},${v+5})`;g.fillRect(Math.random()*TW,Math.random()*TH,1.7,1.7)}
+  g.strokeStyle='#0d0d0f';g.lineWidth=2.2;
+  for(let x=0;x<=TW;x+=100){g.beginPath();g.moveTo(x,0);g.lineTo(x,TH);g.stroke()}
+  for(let y=0;y<=TH;y+=100){g.beginPath();g.moveTo(0,y);g.lineTo(TW+12,y);g.stroke()}}
+ const tt=new THREE.CanvasTexture(tc);tt.anisotropy=R.capabilities.getMaxAnisotropy();
+ add(box(X1-X0,.02,Z1-Z0,new THREE.MeshStandardMaterial({map:tt,roughness:.93}),CX,.01,CZ,false));
+ // 50 mm wall pads on the back wall right behind the back curtain, 1.8 m high; see-through with that curtain
+ const padW=M(0x26324a,{roughness:.95,transparent:true});
+ add(box(X1-X0,1.8,.05,padW,CX,.92,-2.575));
+ // floor tape: aisle side and desk side
+ add(plane(X1-X0+.24,.06,mat.tape,CX,.004,Z1+.14,-Math.PI/2));
+ add(plane(.06,Z1-Z0+.2,mat.tape,X0-.14,.004,CZ+.03,-Math.PI/2));
+
+ // fixed gantry: 6 posts on two shared runways, tie beams at both ends and in the middle.
+ // Everything above the posts is built for 3.2 m runways inside `top` and moved down with the chosen height.
+ const PX=[-1.4,MID,X1-.12],PZ=[-2.4,Z1-.13],GY=()=>S.gh-3.2,INS=.2;
+ const top=add(new THREE.Group()),posts=[];
+ for(const x of PX)for(const z of PZ){
+  posts.push(add(box(.16,1,.16,mat.steel,x,.5,z)));
+  add(box(.4,.025,.4,mat.steel,x,.0325,z));
+  add(box(.26,1.8,.26,mat.foam,x,.92,z));
+  add(box(.27,.05,.27,mat.yel,x,1.845,z));
+  for(const d of x<0?[1]:x>3?[-1]:[-1,1]){const b=box(.07,.85,.07,mat.steel,x+d*.3,2.65,z);b.rotation.z=-d*Math.PI/4;add(b,top)}
+ }
+ for(const z of PZ)add(box(PX[2]-PX[0]+.4,.25,.14,mat.steel,(PX[0]+PX[2])/2,3.075,z),top);
+ for(const x of PX)add(box(.12,.2,PZ[1]-PZ[0]+.14,mat.steel,x,3.1,CZ),top);
+ // camera frame: a steel tube ring INS inside the posts and just below the bridges, bolted to the posts; the cameras hang from it
+ for(const z of[PZ[0]+INS,PZ[1]-INS])add(box(PX[2]-PX[0]+.05,.05,.05,mat.steel,(PX[0]+PX[2])/2,2.53,z),top);
+ for(const x of[PX[0]+INS,PX[2]-INS])add(box(.05,.05,PZ[1]-PZ[0]-2*INS,mat.steel,x,2.53,CZ),top);
+ for(const x of PX)for(const z of PZ)add(box(.05,.05,INS,mat.steel,x,2.53,z+(z<CZ?1:-1)*INS/2),top);
+ // curtain track, middle one on the middle tie beam
+ for(const [w,d,x,z] of [[X1-X0,.035,CX,Z0],[X1-X0,.035,CX,Z1],[.035,Z1-Z0,X0,CZ],[.035,Z1-Z0,X1,CZ],[.035,Z1-Z0,MID,CZ]])add(box(w,.035,d,mat.dark,x,2.96,z,false),top);
+ // one bridge + trolley per bay
+ const BR=[BA,BB].map(x=>{const b=add(new THREE.Group(),top);b.position.x=x;
+  add(box(.12,.22,PZ[1]-PZ[0]+.35,mat.yel,0,2.71,CZ),b);
+  for(const z of PZ)add(box(.42,.17,.2,mat.yel,0,2.87,z),b);
+  const t=add(new THREE.Group(),b);t.position.set(0,2.52,CZ);
+  add(box(.2,.14,.26,mat.dark,0,0,0),t);add(cyl(.035,.22,mat.abs,0,-.18,0),t);
+  return {b,t,r:add(cyl(.009,1,mat.rope,0,0,0,8))}});
+
+ // curtains: strips of vertical folds that bunch toward a stack end
+ const cMat=['b','f','l','r','m'].reduce((o,k)=>(o[k]=M(0x1b1b1e,{roughness:.97,side:THREE.DoubleSide,transparent:true}),o),{});
+ const inCap=()=>cam.position.x>X0&&cam.position.x<X1&&-cam.position.z>Z0&&-cam.position.z<Z1;
+ const sideOut={b:()=>-cam.position.z<Z0-.05,f:()=>-cam.position.z>Z1+.05,l:()=>cam.position.x<X0-.05,r:()=>cam.position.x>X1+.05,m:()=>!inCap()};
+ const CURT=[];
+ function curtain(ax,az,bx,bz,stack,side,tgt,amp=.045){
+  const L=Math.hypot(bx-ax,bz-az),n=Math.max(8,Math.ceil(L/.035)),pos=new Float32Array((n+1)*6),idx=[];
+  for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
+  const g=new THREE.BufferGeometry();g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  const m=add(new THREE.Mesh(g,cMat[side]));m.receiveShadow=true;
+  const dx=(bx-ax)/L,dz=(bz-az)/L,nx=-dz,nz=dx;
+  const c={o:-1,set(o,force){
+   if(o===c.o&&!force)return;c.o=o;
+   const k=stack<0?1:1-.86*o,A=amp*(1+(stack<0?0:1.6*o)),yt=2.95+GY();
+   for(let i=0;i<=n;i++){const s=i/n*L,s2=stack===0?s*k:stack===1?L-(L-s)*k:s,w=A*Math.sin(s/.11*Math.PI);
+    const x=ax+dx*s2,z=az+dz*s2;
+    pos.set([x+nx*w,yt,z+nz*w,x+nx*w*1.15,.03,z+nz*w*1.15],i*6)}
+   g.attributes.position.needsUpdate=true;g.computeVertexNormals();g.computeBoundingSphere()}};
+  c.set(tgt&&tgt()?1:0);CURT.push([c,stack,tgt]);return c;
+ }
+ const op=()=>S.open,BM=[(X0+MID)/2,(MID+X1)/2];
+ curtain(X0,Z0,X1,Z0,-1,'b',null,.02);
+ curtain(X1,Z0,X1,Z1,-1,'r',null,.035);
+ curtain(X0,Z1,BM[0],Z1,0,'f',op);curtain(BM[0],Z1,MID,Z1,1,'f',op);
+ curtain(MID,Z1,BM[1],Z1,0,'f',op);curtain(BM[1],Z1,X1,Z1,1,'f',op);
+ curtain(X0,Z0,X0,Z1,0,'l',op);
+ curtain(MID,Z0,MID,Z1,0,'m',()=>!S.split,.04);
+
+ // operator desks, one per bay, each seating two: A along the left curtain from the pillar, B between the right curtain and the zone line
+ // (its chairs past the line); a 1550 × 532 flip-top table on casters, two monitors, PC, e-stop;
+ // chairs (grey mesh, white frame); s = direction to the bay
+ const fab=new THREE.MeshStandardMaterial({color:0x5e6066,roughness:.95}),mesh=new THREE.MeshStandardMaterial({color:0x9c9b97,roughness:.9});
+ function chair(x,z,ry){const g=add(new THREE.Group());g.position.set(x,0,z);g.rotation.y=ry;
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5,l=add(box(.04,.035,.3,mat.white,Math.sin(a)*.15,.07,Math.cos(a)*.15),g);l.rotation.y=a;add(cyl(.028,.05,mat.dark,Math.sin(a)*.3,.025,Math.cos(a)*.3),g)}
+  add(cyl(.028,.34,mat.steel,0,.26,0),g);add(box(.5,.07,.48,fab,0,.46,.02),g);
+  const b=add(box(.46,.58,.04,mesh,0,.86,-.25),g);b.rotation.x=-.1;add(box(.3,.13,.05,mesh,0,1.26,-.29),g);
+  for(const k of[-1,1]){add(box(.04,.22,.04,mat.white,k*.27,.58,-.04),g);add(box(.07,.03,.26,mat.dark,k*.27,.7,-.02),g)}
+  return g}
+ function sitter(x,z,ry){const p=add(new THREE.Group());p.position.set(x,0,z);p.rotation.y=ry;
+  for(const k of[-1,1]){add(cyl(.055,.46,mat.person,k*.1,.23,.3),p);add(box(.12,.12,.4,mat.person,k*.1,.55,.12),p);
+   add(cyl(.05,.3,mat.person,k*.23,.95,-.08),p);add(box(.09,.08,.32,mat.person,k*.23,.79,.1),p)}
+  add(box(.38,.55,.22,mat.person,0,.9,-.1),p);add(new THREE.Mesh(new THREE.SphereGeometry(.11,20,14),mat.person),p).position.set(0,1.3,-.08);}
+ for(const [xc,c,s] of[[-1.85,-.35,1],[X1+.32,-.35,-1]]){
+  add(box(.532,.025,1.55,mat.white,xc,.733,c));
+  for(const k of[-1,1]){const z=c+k*.68;
+   add(box(.045,.66,.05,mat.steel,xc,.39,z));add(box(.48,.035,.05,mat.steel,xc,.075,z));add(box(.4,.03,.04,mat.steel,xc,.69,z));
+   for(const e of[-1,1])add(cyl(.03,.05,mat.dark,xc+e*.22,.03,z))}
+  add(box(.03,.04,1.32,mat.steel,xc,.69,c));
+  for(const k of[-1,1]){const z=c+k*.4;add(box(.04,.34,.54,mat.dark,xc+s*.19,1.03,z));add(plane(.5,.3,mat.screen,xc+s*.168,1.03,z,0,-s*Math.PI/2));add(box(.04,.2,.04,mat.dark,xc+s*.21,.85,z))}
+  add(box(.12,.06,.12,mat.yel,xc,.775,c));add(cyl(.04,.04,mat.brick,xc,.82,c));
+  add(box(.2,.45,.45,mat.dark,xc+s*.04,.23,c+.3));
+  for(const k of[-1,1])chair(xc-s*.55,c+k*.4,s*Math.PI/2);
+  sitter(xc-s*.55,c-.4,s*Math.PI/2);
+ }
+ // one workbench per bay, after each desk toward the aisle: steel workbench, 2 tiers, 900 × 600 × 900
+ const wood=M(0xa98b62,{roughness:.8});
+ for(const [wx,ry] of[[-1.85,0],[X1+.33,Math.PI]]){const w=add(new THREE.Group());w.position.set(wx,0,.93);w.rotation.y=ry;
+  for(const px of[-.28,.28])for(const pz of[-.43,.43])add(box(.035,.9,.035,mat.steel,px,.45,pz),w);
+  add(box(.6,.03,.9,wood,0,.885,0),w);add(box(.6,.02,.9,mat.steel,0,.15,0),w);
+  add(box(.16,.09,.24,mat.brick,-.12,.945,.22),w);add(box(.22,.07,.14,mat.dark,.08,.935,-.22),w);add(box(.34,.14,.28,mat.dark,0,.23,0),w);}
+ // one tool cart, behind the left pillar
+ {const c=add(new THREE.Group());c.position.set(-2.45,0,-2.15);
+  for(const px of[-.18,.18])for(const pz of[-.38,.38]){add(box(.025,.72,.025,mat.steel,px,.44,pz),c);add(cyl(.04,.04,mat.dark,px,.04,pz),c)}
+  for(const y of[.14,.46,.78])add(box(.41,.05,.8,mat.brick,0,y,0),c);
+  add(box(.36,.025,.025,mat.steel,0,.81,.4),c);}
+ // walkway: door -> aisle -> rooms, kept clear
+ const rM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8});
+ const RP=[[-3.4,-2.15],[-3.4,2.0],[3.9,2.0]];
+ for(let k=0;k<RP.length-1;k++){const [ax,az]=RP[k],[bx,bz]=RP[k+1],L=Math.hypot(bx-ax,bz-az),hz=bx!==ax;
+  for(let d=.15;d<L-.1;d+=.42){const f=d/L;add(plane(hz?.24:.07,hz?.07:.24,rM,ax+(bx-ax)*f,.007,az+(bz-az)*f,-Math.PI/2))}}
+ // window/louver wall: a 2 × 3 printer cabinet (2,280 × 750 × 1,700, cells 650 × 580 × 680, one H2D each),
+ // purifier (600 × 395 × 270) on top, external-exhaust type ducted out the louver
+ {const u=add(new THREE.Group());u.position.set(-4.625,0,-.41);
+  for(const x of[-.3,.3])for(const z of[-1.08,1.08])add(cyl(.03,.08,mat.dark,x,.04,z),u);
+  add(box(.75,.04,2.28,mat.steel,0,.1,0),u);add(box(.75,.18,2.28,mat.white,0,1.61,0),u);
+  for(const x of[-.355,.355])for(const z of[-1.12,-.38,.38,1.12])add(box(.04,1.4,.04,mat.steel,x,.82,z),u);
+  for(const z of[-.38,.38])add(plane(.71,1.4,mat.pc,0,.82,z),u);
+  add(box(.71,.04,2.24,mat.steel,0,.82,0),u);
+  for(const z of[-.76,0,.76])for(const y of[.12,.84])add(box(.51,.63,.49,mat.dark,-.04,y+.32,z),u);
+  add(plane(2.24,1.4,mat.pc,.376,.82,0,0,Math.PI/2),u);
+  for(const z of[-1.14,1.14])add(plane(.75,1.4,mat.pc,0,.82,z),u);
+  add(box(.395,.27,.6,mat.white,-.1,1.835,0),u);add(box(.01,.02,.25,mat.green,.1,1.9,-.1),u);
+  add(cyl(.075,.73,mat.white,-.1,2.335,0),u);
+  const o=add(cyl(.08,.3,mat.white,-.23,2.7,0),u);o.rotation.z=Math.PI/2;}
+ // two storage shelves on the same wall, 5 tiers, 900 × 400
+ for(const zc of[1.2,2.13]){for(const x of[-4.98,-4.62])for(const z of[zc-.43,zc+.43])add(box(.035,1.8,.035,mat.steel,x,.9,z));
+ for(let i=0;i<5;i++)add(box(.4,.02,.9,mat.white,-4.8,.05+i*.42,zc));}
+ for(const [y,z,w,m] of[[.58,1.79,.3,mat.dark],[.58,2.21,.34,mat.brick],[1,1.87,.5,mat.dark],[1.42,1.83,.3,mat.yel],[1.42,2.19,.32,mat.dark]])add(box(.32,.2,w,m,-4.79,y,z));
+
+ // mocap cameras
+ const camsG=add(new THREE.Group(),scene),frG=add(new THREE.Group(),scene),CAMS=[]; // world space, z flipped by hand
+ const cg={body:new THREE.BoxGeometry(.12,.12,.13),lens:new THREE.CylinderGeometry(.034,.034,.03,20),ring:new THREE.TorusGeometry(.047,.006,8,28),br:new THREE.CylinderGeometry(.018,.018,.14,8)};
+ function camModel(){const g=new THREE.Group(),b=new THREE.Mesh(cg.body,mat.dark);b.castShadow=true;g.add(b);
+  const l=new THREE.Mesh(cg.lens,mat.black);l.rotation.x=Math.PI/2;l.position.z=.075;g.add(l);
+  const r=new THREE.Mesh(cg.ring,mat.led);r.position.z=.066;g.add(r);return g}
+ // hung under the camera frame, evenly around the whole space: 4 corners, the long sides split into equal steps, the short ends 1 or 2 each;
+ // a camera that would land on the middle curtain line moves 0.3 m off it
+ function spots(n){
+  const ly=S.layout&&LAY.find(x=>x.id===S.layout);if(ly)return ly.cameras.map(c=>({p:c.pos,t:c.aim,m:MODELS[c.model]}));
+  const Y=S.gh-.8,o=[],xa=PX[0]+INS,xb=PX[2]-INS,za=PZ[0]+INS,zb=PZ[1]-INS;
+  const P=(x,z,kx,kz)=>o.push({p:[x,Y,z],t:[x+(CX-x)*kx,.45,z+(CZ-z)*kz]});
+  const k=n===8?2:n===12?4:5,m=n===16?2:1;
+  for(const x of[xa,xb])for(const z of[za,zb])P(x,z,.5,1);
+  for(let i=1;i<k;i++){const x0=xa+(xb-xa)*i/k;for(const z of[za,zb])P(Math.abs(x0-MID)<.2?MID+(z<CZ?.3:-.3):x0,z,.3,1)}
+  for(let i=1;i<=m;i++){const z=za+(zb-za)*i/(m+1);for(const x of[xa,xb])P(x,z,.5,.3)}
+  return o}
+ function buildCams(){
+  camsG.clear();CAMS.length=0;const sp=spots(S.n);
+  for(const s of sp){
+   const m=camModel();m.position.set(s.p[0],s.p[1],-s.p[2]);m.lookAt(V3(s.t[0],s.t[1],-s.t[2]));camsG.add(m);
+   const b=new THREE.Mesh(cg.br,mat.steel);b.position.set(s.p[0],s.p[1]+.1,-s.p[2]);camsG.add(b);
+  }
+  camsG.updateMatrixWorld(true);
+  camsG.children.filter(o=>o.isGroup).forEach((m,i)=>{const e=m.matrixWorld.elements;{const md=sp[i].m||MODELS[S.model];CAMS.push({p:m.position.clone(),r:V3(e[0],e[1],e[2]),u:V3(e[4],e[5],e[6]),f:V3(e[8],e[9],e[10]),ta:Math.tan(md.h*Math.PI/360),tb:Math.tan(md.v*Math.PI/360)})}});
+ }
+ function frustums(){
+  frG.children.forEach(o=>o.geometry.dispose());frG.clear();
+  const pts=[];
+  for(const k of CAMS){
+   const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const d=k.f.clone().addScaledVector(k.r,a*k.ta).addScaledVector(k.u,b*k.tb);let t=6/d.length();if(d.y<-1e-3)t=Math.min(t,(k.p.y-.02)/-d.y);return k.p.clone().addScaledVector(d,t)});
+   q.forEach((p,i)=>pts.push(k.p,p,p,q[(i+1)%4]));
+  }
+  frG.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xf2b705,transparent:true,opacity:.32,depthWrite:false})));
+  frG.visible=S.fr;
+ }
+
+ // coverage heatmap over the whole capture area (mocap runs with the middle curtain open)
+ const CW=60,CH=40,DX=(X1-X0)/CW,DZ=(Z1-Z0)/CH,cd=new Uint8Array(CW*CH*4),ctex=new THREE.DataTexture(cd,CW,CH,THREE.RGBAFormat);
+ ctex.magFilter=ctex.minFilter=THREE.NearestFilter;
+ const covM=add(new THREE.Mesh(new THREE.PlaneGeometry(X1-X0,Z1-Z0),new THREE.MeshBasicMaterial({map:ctex,transparent:true,depthWrite:false,side:THREE.DoubleSide})));
+ covM.rotation.x=-Math.PI/2;covM.position.set(CX,1,CZ);covM.renderOrder=5;
+ const vols=[[X0+.4,X1-.4]].map(([a,b])=>{const v=add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b-a,2,Z1-Z0-.8)),new THREE.LineDashedMaterial({color:0xf2b705,dashSize:.12,gapSize:.08})));
+  v.position.set((a+b)/2,1,CZ);v.computeLineDistances();return v});
+ function coverage(){
+  const y=S.h;
+  let good=0,tot=0,sum=0;
+  for(let j=0;j<CH;j++)for(let i=0;i<CW;i++){
+   const x=X0+(i+.5)*DX,z=Z1-(j+.5)*DZ;let c=0;
+   for(const k of CAMS){const dx=x-k.p.x,dy=y-k.p.y,dz=-z-k.p.z,f=dx*k.f.x+dy*k.f.y+dz*k.f.z;if(f<.2)continue;
+    if(Math.abs((dx*k.r.x+dy*k.r.y+dz*k.r.z)/f)<=k.ta&&Math.abs((dx*k.u.x+dy*k.u.y+dz*k.u.z)/f)<=k.tb)c++}
+   cd.set(COV[c>=6?5:c>=4?4:c],(j*CW+i)*4);
+   if(x>X0+.4&&x<X1-.4&&z>Z0+.4&&z<Z1-.4){tot++;sum+=c;if(c>=3)good++}
+  }
+  ctex.needsUpdate=true;covM.position.y=y;
+  const o=T[S.lang].covOut(Math.round(good/tot*100),(sum/tot).toFixed(1)),e=$('covOut');
+  e.textContent='';e.append(o[0]);const b=document.createElement('b');b.textContent=o[1];e.append(b,o[2]);
+  covM.visible=S.cov;vols.forEach(v=>v.visible=S.cov);
+ }
+ function ceil(){
+  const H=S.H,ct=S.gh;
+  walls.forEach(o=>{o.scale.set(o.userData.w,H,1);o.position.y=H/2});
+  ceilM.position.y=H;part.scale.set(5.2,H,1);part.position.y=H/2;
+  pillars.forEach(p=>{p.scale.y=H;p.position.y=H/2});
+  ac.position.y=H-.12;
+  const o=T[S.lang].ceilOut(H.toFixed(1),(H-ct).toFixed(2)),e=$('ceilOut');
+  e.textContent='';const b=document.createElement('b');b.textContent=o[0];e.append(b,o[1]);
+  const bad=H<ct+.1,n=$('ceilNote');n.textContent=bad?T[S.lang].ceilBad:T[S.lang].ceilOk;n.className='small'+(bad?' warn':'');
+ }
+ // gantry height: move everything above the posts, stretch the posts, rehang the curtains, remount the cameras
+ function frame(){
+  top.position.y=GY();
+  posts.forEach(p=>{p.scale.y=2.95+GY();p.position.y=(2.95+GY())/2});
+  for(const [c] of CURT)c.set(c.o,true);
+  buildCams();frustums();coverage();ceil();
+ }
+
+ // humanoid robots with markers, one per bay
+ function mkRobot(){
+  const W=mat.robot,J=mat.joint,Rg=add(new THREE.Group()),pel=add(new THREE.Group(),Rg),mk=[];
+  const mark=(p,x,y,z)=>{const s=new THREE.Mesh(mg,mat.marker);s.position.set(x,y,z);p.add(s)};
+  const mg=new THREE.SphereGeometry(.017,10,8);
+  add(box(.26,.12,.16,J,0,0,0),pel);
+  const torso=add(new THREE.Group(),pel);torso.position.y=.06;
+  add(box(.32,.4,.18,W,0,.24,0),torso);add(box(.2,.08,.14,J,0,.02,0),torso);add(box(.06,.05,.06,J,0,.465,0),torso);
+  add(box(.17,.17,.15,W,0,.57,0),torso);add(box(.14,.055,.02,mat.black,0,.58,.08),torso);
+  add(box(.12,.16,.05,J,0,.3,-.115),torso);
+  for(const [x,y,z] of[[0,.67,0],[.07,.6,-.05],[-.07,.6,-.05],[.1,.38,.1],[-.12,.3,.1],[0,.42,-.15]])mark(torso,x,y,z);
+  for(const [x,z] of[[.12,.09],[-.12,.09],[.12,-.09],[-.12,-.09]])mark(pel,x,.02,z);
+  const legs=[],arms=[];
+  for(const s of[-1,1]){
+   const hip=add(new THREE.Group(),pel);hip.position.set(s*.085,-.04,0);
+   add(box(.09,.3,.1,W,0,-.15,0),hip);
+   const knee=add(new THREE.Group(),hip);knee.position.y=-.3;add(box(.1,.06,.11,J,0,0,0),knee);add(box(.08,.3,.09,W,0,-.15,0),knee);mark(knee,s*.055,0,.03);
+   const ank=add(new THREE.Group(),knee);ank.position.y=-.3;add(box(.1,.045,.21,J,0,-.02,.04),ank);mark(ank,s*.05,0,0);mark(ank,0,-.01,.14);
+   legs.push({hip,knee,ank});
+   const sh=add(new THREE.Group(),torso);sh.position.set(s*.2,.4,0);
+   add(box(.08,.08,.08,J,0,0,0),sh);add(box(.07,.24,.07,W,0,-.14,0),sh);mark(sh,s*.045,.02,0);
+   const el=add(new THREE.Group(),sh);el.position.y=-.27;add(box(.06,.22,.06,W,0,-.11,0),el);add(box(.05,.06,.05,J,0,-.25,0),el);mark(el,s*.035,0,0);mark(el,0,-.26,.03);
+   arms.push({sh,el});
+  }
+  Rg.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  function pose(ph){
+   let ext=0;
+   const st=ph<0; // ph<0: standing
+   legs.forEach((g,i)=>{const p=ph+i*Math.PI,a=st?0:-.34*Math.sin(p),k=st?.1:.1+.62*Math.pow(Math.max(0,Math.cos(p)),1.6);
+    g.hip.rotation.x=a;g.knee.rotation.x=k;g.ank.rotation.x=-(a+k);ext=Math.max(ext,.3*Math.cos(a)+.3*Math.cos(a+k))});
+   pel.position.y=ext+.085;
+   arms.forEach((g,i)=>{g.sh.rotation.x=st?0:.28*Math.sin(ph+i*Math.PI);g.el.rotation.x=-.35});
+  }
+  return {Rg,torso,pose};
+ }
+ const RB=[mkRobot(),mkRobot()],pt=[0,Math.PI],dist=[0,0];
+ // walking loop per robot: its own bay when split; robot A takes the whole area when merged, and bridge B parks at the right end
+ const RM=[1.099-1.3,-.086]; // Robot Mark (kit 1.3, 0) in the page frame
+ const path=i=>S.kit?(i?null:{st:1,lo:X0+.35,hi:X1-.75}):S.split?(i?{cx:BB,ax:.75,lo:MID+.3,hi:X1-.35}:{cx:BA,ax:.75,lo:X0+.35,hi:MID-.3}):(i?null:{cx:CX,ax:1.9,lo:X0+.35,hi:X1-.75});
+ const up=V3(0,1,0),A=V3(),B=V3(),D=V3(),hp=V3(0,.36,-.14);
+ function robotStep(dt){
+  const f=1-Math.exp(-dt*3),az=1.2;
+  for(let i=0;i<2;i++){
+   const r=RB[i],br=BR[i],p=path(i);
+   r.Rg.visible=br.r.visible=!!p;
+   if(!p){br.b.position.x+=(X1-.35-br.b.position.x)*f;br.t.position.z+=(CZ-br.t.position.z)*f;continue}
+   if(S.walk&&!p.st){const v=Math.hypot(p.ax*Math.sin(pt[i]),az*Math.cos(pt[i]));pt[i]+=.42*dt/v;dist[i]+=.42*dt}
+   const x=p.st?RM[0]:p.cx+p.ax*Math.cos(pt[i]),z=p.st?RM[1]:CZ+az*Math.sin(pt[i]);
+   r.Rg.position.set(x,.02,z);r.Rg.rotation.y=p.st?Math.PI/2:Math.atan2(-p.ax*Math.sin(pt[i]),az*Math.cos(pt[i])); // on the mark: facing the Front Rack (+x)
+   r.pose(p.st?-1:dist[i]/.62*2*Math.PI);
+   br.b.position.x+=(Math.min(p.hi,Math.max(p.lo,x))-br.b.position.x)*f;
+   br.t.position.z+=(Math.min(PZ[1]-.4,Math.max(PZ[0]+.4,z))-br.t.position.z)*f;
+   r.Rg.updateMatrixWorld(true);
+   A.set(br.b.position.x,2.23+GY(),br.t.position.z);B.copy(hp);r.torso.localToWorld(B);Wg.worldToLocal(B);
+   D.subVectors(A,B);const L=D.length();
+   br.r.position.addVectors(A,B).multiplyScalar(.5);br.r.scale.set(1,L,1);br.r.quaternion.setFromUnitVectors(up,D.normalize());
+  }
+ }
+
+
+ // benchmark kit (kit_lite.json): kit frame (x, y, z up, box centre at the origin) -> page frame inside Wg.
+ // Seen in the page's world the kit must not be mirrored, so the page-frame matrix is a reflection: world = (1.099 - x, z, y + 0.086),
+ // page frame = world with z flipped. The envelope of floor marks + rug is centred in the cage; +0.02 lifts it onto the rubber tiles.
+ const KM=add(new THREE.Group());KM.matrixAutoUpdate=false;KM.matrix.set(-1,0,0,1.099, 0,0,1,.02, 0,-1,0,-.086, 0,0,0,1);KM.matrixWorldNeedsUpdate=true;
+ const KB={},KP=(x,y,z)=>V3(1.099-x,z+.02,-y-.086);
+ if(KIT){
+  const cols=new Map(),q=new THREE.Quaternion(),m4=new THREE.Matrix4(),sc=V3(),ps=V3(),v=V3();
+  const tb=new THREE.BoxGeometry(2,2,2),tc=new THREE.CylinderGeometry(1,1,1,10,1).rotateX(Math.PI/2);
+  const put=(g,tp,x,y,z,sx,sy,sz,qa,hx)=>{
+   const key=g.c.join(),o=cols.get(key)||(cols.set(key,{c:g.c,P:[],N:[],I:[],n:0,fl:/^(dining_rug|cable_protector|charging_strip)$/.test(g.part)}),cols.get(key));
+   q.set(qa?qa[0]:0,qa?qa[1]:0,qa?qa[2]:0,qa?qa[3]:1);m4.compose(ps.set(x,y,z),q,sc.set(sx,sy,sz));
+   const pa=tp.attributes.position,na=tp.attributes.normal;
+   for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m4);o.P.push(v.x,v.y,v.z);v.fromBufferAttribute(na,i).applyQuaternion(q);o.N.push(v.x,v.y,v.z)}
+   for(const j of tp.index.array)o.I.push(j+o.n);o.n+=pa.count;
+   const e=qa?[hx,hx,hx]:[sx,sy,sz],b=KB[g.part]||(KB[g.part]={a:[1e9,1e9,1e9],b:[-1e9,-1e9,-1e9]});
+   [x,y,z].forEach((c,k)=>{b.a[k]=Math.min(b.a[k],c-e[k]);b.b[k]=Math.max(b.b[k],c+e[k])});
+  };
+  for(const g of KIT.groups){
+   for(const a of g.b||[])put(g,tb,a[0],a[1],a[2],a[3],a[4],a[5],a.length>6?a.slice(6):null,Math.max(a[3],a[4],a[5]));
+   for(const a of g.y||[])put(g,tc,a[0],a[1],a[2],a[3],a[3],a[4],a.length>5?a.slice(5):null,Math.max(a[3],a[4]/2));
+  }
+  for(const o of cols.values()){
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.N,3));
+   g.setIndex(new THREE.BufferAttribute(new Uint32Array(o.I),1));g.computeBoundingSphere();
+   const al=o.c[3],m=M(new THREE.Color(o.c[0],o.c[1],o.c[2]),al<1?{transparent:true,opacity:al,depthWrite:false}:{});
+   const me=new THREE.Mesh(g,m);me.castShadow=al>=1&&!o.fl;me.receiveShadow=true;if(al<1)me.renderOrder=2;add(me,KM);
+  }
+ }
+ KM.visible=S.kit&&!!KIT;
+
+ // labels
+ const lw=$('labels');
+ const lab=(k,p,side,key)=>{const el=document.createElement('div');el.className='lab'+(key?' k':'');lw.appendChild(el);LABS.push({k,p,side,el,w:0,h:0})};
+ const inZ=()=>-cam.position.z>-2.6,inF=()=>-cam.position.z<2.6,inL=()=>cam.position.x>-5;
+ lab('gantry',()=>V3(-1.4,S.gh+.08,PZ[1]),null,1);
+ lab('door',V3(-3.75,1.1,-1.9),null,1);
+ lab('bridge',()=>V3(BR[0].b.position.x,S.gh-.28,.25),null,1);
+ if(KIT){const kt=()=>S.kit,kb=(p,f)=>{const b=KB[p];if(b)f((b.a[0]+b.b[0])/2,(b.a[1]+b.b[1])/2,b.b[2])};
+  lab('kitBox',KP(0,0,1.76),kt,1);lab('kitHouse',KP(.43,0,1.3),kt);lab('kitFactory',KP(-.43,0,1.3),kt);
+  kb('cart',(x,y,t)=>lab('kitCart',KP(x,y,t+.05),kt));kb('stool',(x,y,t)=>lab('kitStool',KP(x,y,t+.05),kt));kb('dining_rug',(x,y)=>lab('kitRug',KP(x,y,.06),kt))}
+ lab('printers',V3(-4.6,2.2,-.41),inL);
+ lab('bayA',V3(BA,.05,-2.05),()=>S.split,1);
+ lab('bayB',V3(BB,.05,-2.05),()=>S.split,1);
+ lab('mid',()=>V3(MID,S.gh-.55,-1.6),()=>S.split);
+ lab('zone',V3(4.95,.05,-1.6));
+ lab('trolley',()=>V3(BR[0].b.position.x,S.gh-.9,BR[0].t.position.z));
+ lab('camHi',()=>{let b=CAMS[0],d=1e9;for(const c of CAMS){const e=Math.hypot(c.p.x-BB-.5,-c.p.z-PZ[1]);if(e<d){d=e;b=c}}return V3(b.p.x,b.p.y+.12,-b.p.z)});
+ lab('robot',()=>V3(RB[0].Rg.position.x,1.5,RB[0].Rg.position.z));
+ lab('curtain',()=>V3(-.8,S.gh-.7,Z1));
+ lab('outer',V3(6.6,.03,.6));
+ lab('rubber',V3(3.6,.04,-2.2));
+ lab('desk',V3(-1.85,1.45,-.35));
+ lab('desk2',V3(X1+.32,1.45,-.35));
+ lab('bench',V3(-1.85,1.15,.93));
+ lab('bench2',V3(X1+.33,1.15,.93));
+ lab('postPad',()=>V3(MID,1.5,PZ[1]+.13));
+ lab('wallPad',V3(3.3,1.85,-2.56));
+ lab('route',V3(-3.4,.03,-.7),null,1);
+ lab('pillar',V3(-1.9,2.3,-1.2));
+ lab('shelf',V3(-4.8,2.0,1.65));
+ lab('cart',V3(-2.45,1.05,-2.15));
+ lab('louver',V3(-4.98,3.05,-.2),inL);
+ lab('ac',()=>V3(-3.2,S.H-.25,-1.25));
+ lab('aisle',V3(.4,.03,2.0));
+ lab('room1',V3(-2.6,2.4,2.59),inF);
+ lab('room2',V3(1.95,2.4,2.59),inF);
+ lab('wallB',()=>V3(-.4,Math.min(S.H-.35,4.1),-2.59),inZ);
+ lab('partition',V3(5.75,2,1.9),()=>cam.position.x<5.75);
+ const pv=V3();
+ function labels(){
+  lw.hidden=!S.lab;if(!S.lab)return;
+  const W=lw.clientWidth,H=lw.clientHeight,put=[];
+  for(const l of LABS){
+   pv.copy(typeof l.p==='function'?l.p():l.p);pv.z=-pv.z;pv.project(cam);
+   let show=pv.z>-1&&pv.z<1&&Math.abs(pv.x)<1.02&&Math.abs(pv.y)<1.02&&(!l.side||l.side());
+   if(show){
+    if(!l.w){l.w=l.el.offsetWidth;l.h=l.el.offsetHeight}
+    const x=(pv.x+1)/2*W-l.w/2,y=(1-pv.y)/2*H-l.h-8,r=[x-3,y-3,x+l.w+3,y+l.h+3];
+    if(x<0||x+l.w>W||y<0||put.some(q=>r[0]<q[2]&&r[2]>q[0]&&r[1]<q[3]&&r[3]>q[1]))show=false;
+    else{put.push(r);l.el.style.transform=`translate(${x|0}px,${y|0}px)`}
+   }
+   l.el.style.visibility=show?'visible':'hidden';
+  }
+ }
+
+ // views
+ function pose(k){
+  const a=cam.aspect||1.5;
+  if(k==='top'){const d=Math.max(8,13/a)/(2*Math.tan(9*Math.PI/180));return[V3(0,d,.25),V3(0,0,0)]} // narrow lens so tall things do not spill past the floor outline
+  if(k==='bench'){const t=V3(1.1,.7,.1);return[t.clone().add(V3(.5,2.0,-6.2).multiplyScalar(Math.max(1,1.25/a))),t]} // from the aisle side
+  if(k==='desk')return[V3(-3.55,1.95,.2),V3(1.0,.6,.75)];
+  if(k==='cam'){const c=CAMS[1],t=c.p.clone().addScaledVector(c.f,4);return[c.p.clone().addScaledVector(c.f,.2),t]}
+  const t=V3(.7,.8,.5);return[t.clone().add(V3(6.2,5.4,8.2).multiplyScalar(Math.max(1,1.45/a))),t];
+ }
+ let tw=null;
+ function go(k,now){
+  S.view=k;press();const [p,t]=pose(k);
+  const fv=k==='top'?18:42;
+  if(now||reduce){cam.position.copy(p);ctl.target.copy(t);cam.fov=fv;cam.updateProjectionMatrix();ctl.update();return}
+  tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:p,t1:t,f0:cam.fov,f1:fv,s:performance.now()};
+ }
+ ctl.addEventListener('start',()=>{tw=null;if(S.view){S.view='';press()}});
+
+ // size, visibility, loop
+ function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ const ro=new ResizeObserver(size);ro.observe(view);size();
+ let vis=true;const io=new IntersectionObserver(es=>{vis=es[0].isIntersecting});io.observe(view);
+ let last=performance.now();
+ function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!vis||document.hidden)return;
+  if(tw){const a=Math.min(1,(now-tw.s)/900),e=a<.5?4*a*a*a:1-Math.pow(2-2*a,3)/2;
+   cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);cam.fov=tw.f0+(tw.f1-tw.f0)*e;cam.updateProjectionMatrix();if(a>=1)tw=null}
+  ctl.update();
+  for(const [c,st,tg] of CURT)if(st>=0){const g=tg()?1:0,o=c.o+(g-c.o)*Math.min(1,dt*(reduce?60:3.2));c.set(Math.abs(o-g)<.002?g:o)}
+  for(const k in cMat){const m=cMat[k],g=S.xray&&sideOut[k]()?(k==='m'?.35:.16):1;m.opacity+=(g-m.opacity)*Math.min(1,dt*8);m.depthWrite=m.opacity>.98}
+  padW.opacity=cMat.b.opacity;padW.depthWrite=cMat.b.depthWrite;
+  robotStep(dt);
+  R.render(scene,cam);
+  labels();
+ }
+
+ G={coverage,ceil};
+ frame();
+ go(S.view||'all',true);
+ requestAnimationFrame(t=>{last=t;loop(t)});
+
+ // controls
+ $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+ const tg=(id,k,f)=>$(id).addEventListener('click',()=>{S[k]=!S[k];press();f&&f()});
+ tg('tSplit','split',()=>{if(S.split&&S.cov){S.cov=false;press()}if(S.split&&S.kit){S.kit=false;KM.visible=false;press()}coverage()});tg('tKit','kit',()=>{KM.visible=S.kit&&!!KIT;if(S.kit&&S.split){S.split=false;press()}});tg('tOpen','open');tg('tXray','xray');tg('tWalk','walk');tg('tLab','lab');
+ tg('tCov','cov',()=>{if(S.cov&&S.split){S.split=false;press()}coverage()});tg('tFr','fr',()=>{frG.visible=S.fr});
+ $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.l!==undefined){const l=LAY.find(x=>x.id===b.dataset.l);if(!l)return;S.layout=l.id;S.n=l.cameras.length;if(l.gh&&l.gh!==S.gh){S.gh=l.gh;press();facts();frame();return}}else{S.layout='';S.n=+b.dataset.n}
+  press();facts();buildCams();frustums();coverage()});
+ $('gh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.gh=+b.dataset.g;const ly=S.layout&&LAY.find(x=>x.id===S.layout);if(ly&&ly.gh&&ly.gh!==S.gh){S.layout='';if(![8,12,16].includes(S.n))S.n=12}press();facts();frame()});
+ $('covH').addEventListener('input',e=>{S.h=+e.target.value;$('covHv').textContent=S.h.toFixed(1)+' m';coverage()});
+ $('ceil').addEventListener('input',e=>{S.H=+e.target.value;ceil()});
+}
+
+$('lang').addEventListener('click',()=>{S.lang=S.lang==='ko'?'en':'ko';txt()});
+start({});
+}
+</script>
+</body>
+</html>

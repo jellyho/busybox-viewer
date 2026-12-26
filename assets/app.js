@@ -1679,7 +1679,7 @@
   const qOpen = () => QS().filter(q => q.status === "open");
   const QSTL = { open: "Open", parked: "Parked", answered: "Answered" };
   const qItem = q => `<li class="q ${esc(q.status)}" id="q-${esc(q.id)}"><div class="qh"><b>${esc(q.id)}</b> <span class="pst ${q.status === "answered" ? "done" : q.status === "parked" ? "wait" : "now"}">${QSTL[q.status] || esc(q.status)}</span>
-      ${(q.modules || []).map(m => { const M = ((D.kitdata || {}).modules || []).filter(x => x.id === m)[0]; return M ? `<a class="qm" href="#/assembly/${esc(m)}">${esc(M.title)}</a>` : `<span class="qm">${esc(m === "kit" ? "Purchases" : m === "jobs" ? "Jobs" : m === "frame" ? "Frame" : m)}</span>`; }).join("")}</div>
+      ${(q.modules || []).map(m => { const M = ((D.kitdata || {}).modules || []).filter(x => x.id === m)[0]; return M ? `<a class="qm" href="#/assembly/${esc(m)}">${esc(M.title)}</a>` : m === "lab" ? `<a class="qm" href="#/lab">Lab</a>` : `<span class="qm">${esc(m === "kit" ? "Purchases" : m === "jobs" ? "Jobs" : m === "frame" ? "Frame" : m)}</span>`; }).join("")}</div>
     <p class="qq">${esc(q.question)}</p>${q.finding ? `<p class="qf"><b>Finding:</b> ${esc(q.finding.replace(/^Finding: /, ""))}</p>` : ""}${q.why ? `<p class="muted"><b>Why it matters:</b> ${esc(q.why)}</p>` : ""}${q.check ? `<p class="muted"><b>How to check:</b> ${esc(q.check)}</p>` : ""}${q.fig ? zfig([{ png: q.fig }], q.figcap || "") : ""}${q.fig2 ? zfig([{ png: q.fig2 }], q.figcap2 || "") : ""}
     ${q.answer ? `<p class="qa"><b>Answer${q.date ? ` (${esc(q.date)})` : ""}:</b> ${esc(q.answer)}</p>` : ""}</li>`;
   function renderQuestions() {
@@ -1689,6 +1689,45 @@
       ${order.map(st => { const xs = qs.filter(q => q.status === st); return xs.length ? `<section class="sec"><h2>${QSTL[st]}</h2><ol class="qlist">${xs.map(qItem).join("")}</ol></section>` : ""; }).join("")}
     </div>`;
     bindZoom(main);
+  }
+  // ---------- b11: the Lab tab (site_src/lab.json, made by viewer/make_lab_tab.py from the lab concept's checked text) ----------
+  // #/lab, #/lab/<part id> and #/lab/src-<n>: one page of three parts; Part 3 ("separate") stands in its own panel
+  function renderLab() {
+    const L = D.lab;
+    if (!L) { main.innerHTML = `<div class="wrap"><p class="muted">This build has no Lab page.</p></div>`; return; }
+    // the source's **bold** and *italic* (escaped first), its URLs as links, and [n] as links to the part's source list
+    const URLS = /(https?:\/\/[^\s<>"')]*[^\s<>"').,;:])/;
+    const marks = x => esc(x).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^\w*])\*(\S(?:.*?\S)?)\*(?![\w*])/g, "$1<i>$2</i>");
+    const cites = x => x.replace(/\[(\d+(?:, \d+)*)\]/g, (m, ns) => "[" + ns.split(", ").map(n => `<a href="#/lab/src-${n}" data-lab="src-${n}">${n}</a>`).join(", ") + "]");
+    const inl = (x, src) => x.split(URLS).map((s, i) => (i % 2 ? `<a href="${esc(s)}" target="_blank" rel="noopener noreferrer">${esc(s)}</a>` : src ? cites(marks(s)) : marks(s))).join("");
+    const tbl = t => `<div class="mxwrap"><table class="deck labt"><thead><tr>${t.head.map(h => `<th>${inl(h)}</th>`).join("")}</tr></thead><tbody>${t.rows.map(r => `<tr>${r.map(c => `<td>${inl(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    // a figure: the PNG on the page (a tap opens it full size, as on the guides), the SVG as the download
+    const fig = b => `<figure class="gfig labfig" style="--ar:${(b.w / b.h).toFixed(3)}"><button type="button" class="gzoomb" data-src="${esc(b.png)}" aria-label="Open the figure full size"><img src="${esc(b.png)}" width="${b.w}" height="${b.h}" alt="${esc(b.cap)}" loading="lazy"></button>
+      <figcaption>${esc(b.cap)} <a class="labdl" href="${esc(b.svg)}" download>Download SVG</a></figcaption></figure>`;
+    // the 3D view: a page of its own in lab3d/, same origin, no sandbox (it fetches its two JSON files)
+    const v3d = b => `<div class="lab3d"><iframe src="${esc(b.view3d)}" title="3D view of the lab" allowfullscreen></iframe>
+      <p class="lab3dl"><a href="${esc(b.view3d)}" target="_blank" rel="noopener">Open the 3D view in its own tab</a></p></div>`;
+    const blk = (b, src) => b.view3d ? v3d(b) : b.fig ? fig(b) : b.table ? tbl(b.table)
+      : b.p ? (/^\*\*[^*]+\*\*$/.test(b.p) ? `<h3>${esc(b.p.slice(2, -2))}</h3>` : `<p${/^\*[^*]+\*$/.test(b.p) ? ' class="lablead"' : ""}>${inl(b.p, src)}</p>`)
+      : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x, src)}</li>`).join("")}</ol>`
+      : b.ul ? `<ul class="gbul">${b.ul.map(x => `<li>${inl(x, src)}</li>`).join("")}</ul>`
+      : b.src ? `<ol class="gsteps labsrc">${b.src.map((x, i) => `<li id="lab-src-${i + 1}">${inl(x)}</li>`).join("")}</ol>` : "";
+    const qs = QS().filter(q => (q.modules || []).indexOf("lab") >= 0);
+    main.innerHTML = `<div class="wrap prints lab">
+      <div class="pagehead"><h1>Lab</h1><span class="count">${L.parts.length} parts · ${esc(L.updated)}</span></div>
+      <nav class="labnav" aria-label="Parts of the Lab page">${L.parts.map(p => `<a href="#/lab/${esc(p.id)}" data-lab="${esc(p.id)}"><b>${p.n}</b><span>${esc(p.title)}</span></a>`).join("")}</nav>
+      ${L.parts.map(p => { const src = p.blocks.some(b => b.src); return `<section class="sec labpart${p.separate ? " labown" : ""}" id="lab-${esc(p.id)}">
+        <header class="labhd"><span class="labk">Part ${p.n}</span><h2>${esc(p.title)}</h2></header>
+        <div class="gbody">${p.blocks.map(b => blk(b, src)).join("")}</div></section>`; }).join("")}
+      ${qs.length ? `<p class="labq">Open questions about the lab: ${qs.map(q => `<a href="#/questions/${esc(q.id)}">${esc(q.id)}</a>`).join(" ")} on the <a href="#/questions">Questions page</a>.</p>` : ""}
+    </div>`;
+    bindZoom(main);
+    // a jump inside the page: scroll only, without a new render, so the 3D view keeps running
+    $$("a[data-lab]", main).forEach(a => a.addEventListener("click", e => {
+      const t = document.getElementById("lab-" + a.dataset.lab);
+      if (!t || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); t.scrollIntoView();
+    }));
   }
   // ---------- router ----------
   function route() {
@@ -1714,6 +1753,7 @@
     else if (page === "notes") { HUB.refresh = null; renderNotes(parts[1] || ""); document.title = "Notes · BusyBox"; nav = "assembly"; }
     else if (page === "questions") { renderQuestions(); document.title = "Open questions · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
+    else if (page === "lab") { renderLab(); document.title = "Lab · BusyBox"; }                    // b11: #/lab[/<part id> | /src-<n>]
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
     applyRack();                                                       // v145e: the switch's state on the new page
     $$("nav.nav a").forEach(a => a.classList.toggle("on", a.dataset.nav === nav));
@@ -1723,6 +1763,7 @@
       : page === "prints" && parts[1] === "instructions" && parts[3] ? document.getElementById("i-" + parts[3])
       : page === "instructions" && parts[2] ? document.getElementById("i-" + parts[2])
       : page === "questions" && parts[1] ? document.getElementById("q-" + parts[1])
+      : page === "lab" && parts[1] ? document.getElementById("lab-" + parts[1])
       : page === "prints" && parts[1] && parts[1] !== "order" && parts[1] !== "instructions" && parts[1] !== "assembly" ? document.getElementById("p-" + parts[1]) : null;   // #/prints/<print id>
     const jump = HUB.jump && document.getElementById(HUB.jump); HUB.jump = "";
     if (page !== "assembly" && page !== "notes") { HUB.area = ""; HUB.page = ""; HUB.refresh = null; }
