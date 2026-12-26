@@ -1174,6 +1174,10 @@
       const oldRows = dn && dn.old_prints ? dn.old_prints.filter(r => PR[r]).map(brow).join("") : "";
       const ord = Object.keys((D.order || {}).areas || {}).filter(k => D.order.areas[k].steps.some(x => (x.from || []).concat(x.pics || []).some(f => f.design === d.id)));
       const srcs = (d.sources || []).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.what)}</a>`).join(" · ");
+      // v152f: a step's own figures (d.step_pics: step number -> file stems of d.pics) and one note under the steps (d.steps_note)
+      const spic = n => ((d.step_pics || {})[n] || []).map(st => (d.pics || []).find(p => p.src.indexOf("/" + st + ".") >= 0)).filter(Boolean);
+      const steps = (d.steps || []).map((s, i) => { const ps = spic(i + 1); return `<li>${esc(s)}${ps.length ? `<span class="bsfigs">${ps.map(p =>
+        `<a href="${p.src}" target="_blank" rel="noopener" title="${esc(p.cap)}"><img src="${p.src}" width="${p.w}" height="${p.h}" alt="${esc(d.name + ", step " + (i + 1) + ": " + p.cap)}" loading="lazy"></a>`).join("")}</span>` : ""}</li>`; }).join("");
       return `<section class="sec bd" id="b-${esc(d.id)}">
         <div class="bhead"><h2>${esc(d.name)}</h2><span class="bmeta">${d.where ? esc(d.where) : ""}
           ${(d.jobs || []).length ? `<span class="pjobs">${d.jobs.map(id => pill(id)).join("")}</span>` : ""}${rows ? `<span class="brows">Prints: ${rows}</span>` : ""}${oldRows ? `<span class="brows">Old version's prints (replaced, do not print): ${oldRows}</span>` : ""}</span></div>
@@ -1186,7 +1190,7 @@
         ${verify ? `<h3>Checked in Sculta</h3>${verify}` : ""}
         ${printed ? `<h3>Printed</h3>${printed}` : ""}
         ${bought ? `<h3>Bought</h3>${bought}` : ""}
-        <div class="bcols"><div><h3>Build it</h3><ol class="bsteps">${(d.steps || []).map(s => `<li>${esc(s)}</li>`).join("")}</ol></div>
+        <div class="bcols"><div><h3>Build it</h3><ol class="bsteps">${steps}</ol>${d.steps_note ? `<p class="bsnote">${esc(d.steps_note)}</p>` : ""}</div>
           ${(d.checks || []).length ? `<div><h3>Check</h3><ul class="bchecks">${d.checks.map(s => `<li>${esc(s)}</li>`).join("")}</ul></div>` : ""}</div>
         ${srcs ? `<p class="bsrc">Sources: ${srcs}</p>` : ""}
       </section>`;
