@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Humanoid lab 3D (EN)</title>
-<meta name="description" content="An interactive 3D model of a planned humanoid robot lab: a fixed six-post overhead gantry carries motion-capture cameras, black curtains split a rubber-floored capture area into two bays, and a benchmark kit stands inside it. Orbit the room, change the gantry height and camera count, and see how many cameras cover each spot. English and Korean.">
+<title>Humanoid lab 3D</title>
+<meta name="description" content="An interactive 3D model of a planned humanoid robot lab with a motion-capture cage and the benchmark kit inside it. It opens on the recommended camera setup and shows, for every change of camera count or gantry height, how much of the body, hand and object markers stay tracked. English and Korean.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
@@ -13,58 +13,81 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
-a{color:inherit}
-header{max-width:1240px;margin:0 auto;padding:24px 16px 18px;display:flex;gap:12px 24px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap}
-h1{font-weight:800;font-size:clamp(28px,3.6vw,40px);line-height:1.08;margin:0 0 8px;letter-spacing:-.01em}
-header p{margin:0;max-width:66ch;color:var(--mut)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{max-width:1400px;margin:0 auto;padding:12px 16px 10px;display:flex;gap:8px 24px;align-items:center;justify-content:space-between}
+h1{font-weight:800;font-size:clamp(22px,3vw,32px);line-height:1.1;margin:0 0 2px;letter-spacing:-.01em}
+header p{margin:0;max-width:70ch;color:var(--mut);font-size:14px;line-height:1.4}
 button{font:inherit;font-size:15px;color:inherit;background:#26282c;border:1px solid #3a3d42;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
-button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--y);outline-offset:2px}
-#lang{background:transparent;border-color:var(--line);color:var(--ink)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+#lang{background:transparent;border-color:var(--line);color:var(--ink);flex:none}
 .stage{display:grid;grid-template-columns:minmax(0,1fr);background:#18191c;color:#ecebe7;color-scheme:dark}
-@media(min-width:980px){.stage{grid-template-columns:minmax(0,1fr) 320px}}
-#view{position:relative;height:clamp(440px,74vh,820px);overflow:hidden;touch-action:none;background:radial-gradient(120% 95% at 45% 35%,#34363b,#141517 70%)}
-#view canvas{display:block;width:100%;height:100%;outline:none}
-@media(max-width:600px){#view{height:62vh;min-height:380px}}
+@media(min-width:980px){.stage{grid-template-columns:minmax(0,1fr) 370px}}
+#view{position:relative;height:clamp(420px,72vh,780px);overflow:hidden;touch-action:none;background:radial-gradient(120% 95% at 45% 35%,#34363b,#141517 70%)}
+#view canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+@media(max-width:600px){#view{height:min(44vh,380px);min-height:270px}header p{display:none}}
 #msg{position:absolute;inset:0;display:grid;place-items:center;color:#c9c6bf;font-size:15px;padding:16px;text-align:center}
 #labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .lab{position:absolute;left:0;top:0;padding:3px 8px;border-radius:4px;background:rgba(12,13,15,.84);color:#f4f2ee;font-size:13px;line-height:1.3;white-space:nowrap;visibility:hidden}
 .lab::after{content:"";position:absolute;left:50%;top:100%;width:1px;height:8px;background:rgba(244,242,238,.75)}
 .lab.k{background:var(--y);color:#151515;font-weight:600}
 .lab.k::after{background:var(--y)}
-.panel{padding:16px 16px 22px;display:grid;gap:20px;align-content:start;border-left:1px solid #2b2d31}
-@media(max-width:979px){.panel{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));border-left:0;border-top:1px solid #2b2d31}}
-.panel h3{margin:0 0 8px;font-size:13px;font-weight:600;color:#aeaba4}
+.vbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#1e1f23;border-top:1px solid #2b2d31}
+.vbar button{min-height:40px;padding:0 11px;font-size:14px}
+.vbar button[aria-pressed=true]{background:var(--y);color:#151515;border-color:var(--y);font-weight:600}
+.vbar .rst{margin-inline-start:auto;border-style:dashed}
+@media(max-width:600px){.vbar{display:grid;grid-template-columns:repeat(3,1fr)}.vbar .rst{margin:0}}
+.panel{padding:14px 16px 22px;display:grid;gap:18px;align-content:start;border-top:1px solid #2b2d31}
+@media(min-width:980px){.main{position:sticky;top:0;align-self:start}.panel{border-top:0;border-left:1px solid #2b2d31}}
+@media(min-width:640px) and (max-width:979px){.panel{grid-template-columns:1fr 1fr}#res,#chartBox{grid-column:1/-1}}
+h2,h3{margin:0}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.panel h2{font-size:17px;font-weight:800}
+.panel h3{font-size:13px;font-weight:600;color:#aeaba4;margin:12px 0 6px}
+.panel h3 em{font-style:normal;font-weight:400}
+.hrow h3{margin:0}
+.badge{display:inline-block;font-size:12px;font-weight:800;padding:2px 9px;border-radius:10px;background:#3a3d42;color:#ecebe7}
+.badge.on{background:var(--y);color:#151515}
+.cfg{margin:2px 0 8px;font-size:14px;color:#d4d1cb}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cell{background:#222428;border-radius:8px;padding:8px 9px 9px}
+.cell h4{margin:0;font-size:12px;font-weight:600;color:#aeaba4}
+.cell b{display:block;font-size:26px;font-weight:800;line-height:1.15}
+.cell small{display:block;font-size:12px;line-height:1.3;min-height:31px}
+.dn{color:#ff9f82}.up{color:#8fe08a}.eq{color:#aeaba4}
+#sent{margin:10px 0 0;font-size:15px;line-height:1.45}
+#chart{margin-top:10px}
+#chart svg{display:block;width:100%;height:auto}
+#chart text{fill:#c9c6bf;font:11px Figtree,"Noto Sans KR",sans-serif}
+.cl{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:#d4d1cb;margin:2px 0 0}
+.cl span{white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 52px;padding:0 8px}
 .seg button[aria-pressed=true]{background:var(--y);color:#151515;border-color:var(--y);font-weight:600}
-.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
+.recb{min-height:36px;font-size:14px;font-weight:600;border-color:var(--y)}
+.recb[aria-pressed=true]{background:var(--y);color:#151515}
 .tg{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:transparent;border:0;border-bottom:1px solid #2b2d31;border-radius:0;padding:0 2px;text-align:start}
 .tg i{flex:none;width:40px;height:24px;border-radius:12px;background:#3a3d42;position:relative;transition:background .2s}
 .tg i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#ecebe7;transition:transform .2s}
 .tg[aria-pressed=true] i{background:var(--y)}
 .tg[aria-pressed=true] i::after{transform:translateX(16px);background:#151515}
 input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--y);font-size:16px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:6px}
 .ro{margin:10px 0 0;font-size:13px;color:#d4d1cb}.ro h4{margin:0 0 4px;font-size:13px;font-weight:600;color:#aeaba4}.ro ul{margin:0;padding-inline-start:18px}.ro li{margin:0 0 3px}
 .out{margin:2px 0 0;font-size:15px}
-.out b{font-size:22px;font-weight:800;margin-inline-end:6px}
-.small{font-size:13px;color:#aeaba4;margin:6px 0 0}
+.out b{font-size:20px;font-weight:800;margin-inline-end:6px}
+.small{font-size:13px;color:#aeaba4;margin:6px 0 0;line-height:1.45}
 .warn{color:#ff8a65}
 .chips{display:flex;gap:4px 10px;flex-wrap:wrap;margin-top:8px;font-size:13px;color:#d4d1cb}
 .chips span{display:inline-flex;align-items:center;gap:5px}
-.chips i{width:14px;height:14px;border-radius:3px;display:inline-block}
-#covBox[hidden]{display:none}
-.facts{background:var(--y);color:#151515}
-.facts div{max-width:1240px;margin:0 auto;padding:22px 16px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:16px 24px}
-.facts b{display:block;font-size:clamp(24px,2.6vw,30px);font-weight:800;line-height:1.1;margin-bottom:4px}
-.facts span{font-size:15px;line-height:1.4;display:block}
-.notes{max-width:1240px;margin:0 auto;padding:32px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:8px 40px}
-@media(min-width:860px){.notes{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}}
-.notes h2{font-size:clamp(22px,2.4vw,28px);line-height:1.15;margin:0}
-.notes ul{margin:0;padding-inline-start:20px;max-width:70ch}
-.notes li{margin:0 0 10px}
-.notes p{margin:6px 0 0;color:var(--mut)}
-.top{display:flex;align-items:center;gap:8px 20px}
-.jump{color:var(--ink);font-weight:600;text-decoration-color:var(--y);text-decoration-thickness:2px;text-underline-offset:4px;padding:10px 0}
+.chips i{width:14px;height:14px;border-radius:3px;display:inline-block;flex:none}
+details{border-top:1px solid #2b2d31;padding-top:4px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;border-right:2px solid #aeaba4;border-bottom:2px solid #aeaba4;transform:rotate(-45deg);transition:transform .15s;flex:none}
+details[open]>summary::before{transform:rotate(45deg)}
+summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
+.mut{font-weight:400;color:#aeaba4}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -72,173 +95,240 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--y);font-siz
 <header>
  <div>
   <h1 data-t="title">Humanoid lab in 3D</h1>
-  <p data-t="sub">Drag to orbit; scroll or pinch to zoom.</p>
+  <p data-t="sub"></p>
  </div>
  <div class="top"><button id="lang" type="button">한국어</button></div>
 </header>
 
 <div class="stage">
- <div id="view">
-  <div id="labels"></div>
-  <div id="msg" data-t="loading">3D 불러오는 중…</div>
+ <div class="main">
+  <div id="view">
+   <div id="labels"></div>
+   <div id="msg" data-t="loading">Loading 3D…</div>
+  </div>
+  <div class="vbar" id="views" role="group" data-label="vGroup">
+   <button type="button" data-v="all" data-t="vAll">Overview</button>
+   <button type="button" data-v="top" data-t="vTop">Top</button>
+   <button type="button" data-v="desk" data-t="vDesk">From the desk</button>
+   <button type="button" data-v="cam" data-t="vCam">Camera view</button>
+   <button type="button" data-v="bench" data-t="vBench">Benchmark</button>
+   <button type="button" class="rst" id="reset" data-t="vReset">Reset view</button>
+  </div>
  </div>
  <aside class="panel">
-  <section>
-   <h3 data-t="hView">보기</h3>
-   <div class="seg" id="views">
-    <button type="button" data-v="all" data-t="vAll">전체</button>
-    <button type="button" data-v="top" data-t="vTop">위에서</button>
-    <button type="button" data-v="desk" data-t="vDesk">데스크에서</button>
-    <button type="button" data-v="cam" data-t="vCam">카메라 시점</button>
-    <button type="button" data-v="bench" data-t="vBench">벤치마크</button>
-   </div>
+  <section id="res" aria-live="polite">
+   <div class="hrow"><h2 data-t="hRes">Result</h2><span class="badge" id="badge"></span></div>
+   <p class="cfg" id="cfg"></p>
+   <div class="trio" id="trio"></div>
+   <p id="sent"></p>
+   <p class="small" data-t="modelNote"></p>
   </section>
-  <section>
-   <h3 data-t="hScene">장면</h3>
-   <button type="button" class="tg" id="tSplit" aria-pressed="true"><span data-t="tSplit">가운데 커튼 치기 (베이 2개)</span><i></i></button>
-   <button type="button" class="tg" id="tOpen" aria-pressed="false"><span data-t="tOpen">앞쪽 커튼 열기</span><i></i></button>
-   <button type="button" class="tg" id="tXray" aria-pressed="true"><span data-t="tXray">가까운 쪽 커튼 투명하게</span><i></i></button>
-   <button type="button" class="tg" id="tWalk" aria-pressed="true"><span data-t="tWalk">로봇 걷기</span><i></i></button>
-   <button type="button" class="tg" id="tLab" aria-pressed="true"><span data-t="tLab">라벨</span><i></i></button>
-   <button type="button" class="tg" id="tKit" aria-pressed="true"><span data-t="tKit">벤치마크 키트</span><i></i></button>
-   <div class="ro" id="kitRo"><h4 data-t="roH">케이지 안의 키트</h4><ul><li data-t="ro1"></li><li data-t="ro2"></li><li data-t="ro3"></li><li data-t="ro4"></li></ul></div>
-  </section>
-  <section>
-   <h3 data-t="hGh">갠트리 높이 (레일 윗면)</h3>
+  <section id="setup">
+   <div class="hrow"><h3 style="margin:0"><span data-t="hSetup">Setup</span> <em data-t="hSetupS">changes the numbers</em></h3><button id="rec" type="button" class="recb" data-t="rec">Recommended</button></div>
+   <p class="small" data-t="recDesc"></p>
+   <h3 data-t="hCams">Cameras</h3>
+   <div class="seg" id="count"><button type="button" data-n="8">8</button><button type="button" data-n="12">12</button><button type="button" data-n="16">16</button><button type="button" data-n="20">20</button><button type="button" data-n="24">24</button></div>
+   <p class="small" id="posNote"></p>
+   <div class="chips" id="camLeg"></div>
+   <h3 data-t="hGh">Gantry height (top of runways)</h3>
    <div class="seg" id="gh"><button type="button" data-g="2.7">2.7 m</button><button type="button" data-g="3">3.0 m</button><button type="button" data-g="3.6">3.6 m</button></div>
    <p class="small" id="ghNote"></p>
-  </section>
-  <section>
-   <h3 data-t="hMocap">모캡 카메라</h3>
-   <div class="row"><span data-t="model">모델</span><b>OptiTrack PrimeX 13W</b></div>
    <p class="small" id="modelInfo"></p>
-   <div class="row"><span data-t="count">대수</span>
-    <div class="seg" id="count"><button type="button" data-n="8">8</button><button type="button" data-n="12">12</button><button type="button" data-n="16">16</button></div></div>
-   <p class="small" data-t="layNote"></p>
-   <button type="button" class="tg" id="tCov" aria-pressed="false" style="margin-top:8px"><span data-t="tCov">커버리지 보기</span><i></i></button>
-   <button type="button" class="tg" id="tFr" aria-pressed="false"><span data-t="tFr">카메라 시야 표시</span><i></i></button>
-   <div id="covBox" hidden>
-    <label for="covH" class="row" style="margin-top:10px"><span data-t="covH">측정 높이</span><b id="covHv"></b></label>
-    <input type="range" id="covH" min="0.2" max="2" step="0.1" value="1">
-    <p class="out" id="covOut"></p>
-    <div class="chips" id="chips"></div>
-    <p class="small" data-t="covNote">모캡은 가운데 커튼을 걷고 한 공간으로 써요. 커버리지를 켜면 커튼이 걷혀요. 화각만 계산했고, 로봇·사람에 의한 가림은 빠져 있어요.</p>
-    <p class="small" data-t="covNote2"></p>
-   </div>
   </section>
-  <section>
-   <h3 data-t="hCeil">가장 낮은 덕트까지 높이 (미실측)</h3>
+  <section id="chartBox">
+   <h3 id="chartH" style="margin-top:0"></h3>
+   <div id="chart"></div>
+  </section>
+  <details id="viewFold" open>
+   <summary><span data-t="hViewF">View</span> <em data-t="hViewS">changes only the picture</em></summary>
+   <button type="button" class="tg" id="tXray" aria-pressed="true"><span data-t="tXray">See through the near curtains</span><i></i></button>
+   <button type="button" class="tg" id="tLab" aria-pressed="true"><span data-t="tLab">Labels</span><i></i></button>
+   <button type="button" class="tg" id="tKit" aria-pressed="true"><span data-t="tKit">Benchmark kit</span><i></i></button>
+   <div class="ro" id="kitRo"><h4 data-t="roH">The kit in the cage</h4><ul><li data-t="ro1"></li><li data-t="ro3"></li><li data-t="ro4"></li></ul></div>
+   <button type="button" class="tg" id="tCov" aria-pressed="false" style="margin-top:8px"><span data-t="tCov">Coverage picture</span><i></i></button>
+   <div id="covBox" hidden>
+    <label for="covH" class="row" style="margin-top:6px"><span data-t="covH">Height of the coverage layer</span><b id="covHv"></b></label>
+    <input type="range" id="covH" min="0.2" max="2" step="0.1" value="1">
+    <div class="chips" id="chips"></div>
+    <p class="small" data-t="covLeg"></p>
+   </div>
+   <button type="button" class="tg" id="tFr" aria-pressed="false"><span data-t="tFr">Camera field of view</span><i></i></button>
+   <p class="small" id="frLeg" hidden><span style="display:inline-block;width:18px;height:0;border-top:2px solid #8fe3ff;vertical-align:middle;margin-inline-end:6px"></span><span data-t="frLeg"></span></p>
+   <h3 data-t="hCeil">Ceiling height (not measured)</h3>
    <input type="range" id="ceil" min="2.8" max="7" step="0.1" value="4.5" aria-describedby="ceilOut">
    <p class="out" id="ceilOut"></p>
    <p class="small" id="ceilNote"></p>
-  </section>
+  </details>
  </aside>
 </div>
-
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i);
+// Model results (checked): share of marker positions, over all benchmark places and poses, that enough cameras see.
+// [body, hands, objects] in %, by gantry height and camera count. Nothing else is computed or invented.
+const RES={'3.0':{8:[41,42,42],12:[63,62,75],16:[72,72,76],20:[78,78,77],24:[81,78,80]},
+ '2.7':{12:[64,59,67],16:[74,60,68],20:[78,62,74],24:[80,65,76]},
+ '3.6':{12:[60,59,72],16:[70,73,75],20:[75,77,76],24:[79,79,80]}};
+const REC={n:20,gh:3};
+const CC=['#f2b705','#5ec8ff','#e39bff']; // body, hands, objects (chart)
+const pts=n=>n===1?'1 point':n+' points';
 const T={
-ko:{title:'휴머노이드 실험실 3D',sub:'끌어서 돌리고, 휠이나 두 손가락으로 확대하세요.',
+ko:{title:'휴머노이드 실험실 3D',sub:'끌어서 돌리고, 휠이나 두 손가락으로 확대하고, 두 손가락(또는 오른쪽 버튼)으로 옮겨요.',
 loading:'3D 불러오는 중…',fail:'3D를 띄우지 못했어요. 새로고침하거나 다른 브라우저에서 열어보세요.',
-hView:'보기',vAll:'전체',vTop:'위에서',vDesk:'데스크에서',vCam:'카메라 시점',hScene:'장면',tSplit:'가운데 커튼 치기 (베이 2개)',tOpen:'앞쪽 커튼 열기',tXray:'가까운 쪽 커튼 투명하게',tWalk:'로봇 걷기',tLab:'라벨',
+vGroup:'시점',vAll:'전체',vTop:'위에서',vDesk:'데스크에서',vCam:'카메라 시점',vBench:'벤치마크',vReset:'보기 초기화',
+hRes:'결과',badgeRec:'추천 설정',badgeOther:'추천 설정이 아님',
+cfg:(n,g)=>'카메라 '+n+'대 · 갠트리 '+g+' m',
+lab:['몸','손','물체'],
+dRec:'추천',dSame:'추천과 같음',dLow:n=>'추천보다 '+n+'%p 낮음',dHigh:n=>'추천보다 '+n+'%p 높음',
+chartT:g=>'카메라 수별 추적 비율 · 갠트리 '+g+' m',chartX:'카메라 수 (대)',chartY:'추적 비율 (%)',chartNow:'지금 설정',
+modelNote:'추적 비율 = 모든 벤치마크 위치·자세에서, 필요한 수 이상의 카메라가 보는 마커 위치의 비율이에요. 모델 값이고, 실제 방은 아직 실측해야 해요.',
+sRec:(r,a,d)=>'추천 설정이에요. 마커 위치의 몸 '+r[0]+' %, 손 '+r[1]+' %, 물체 '+r[2]+' %를 추적해요. 처음 16대만 달아도 '+a[0]+' / '+a[1]+' / '+a[2]+' %이고, 나머지 4대가 몸 '+d[0]+', 손 '+d[1]+', 물체 '+d[2]+'%p를 더해요.',
+sOther:(dn,g,lose,gain,same)=>{
+ const c=[dn<0?'카메라를 '+(-dn)+'대 줄이':dn>0?'카메라를 '+dn+'대 늘리':'',g!==3?'갠트리를 '+g.toFixed(1)+' m로 하':''].filter(Boolean).join('고 ')+'면 ';
+ const it=a=>a.map(([k,n])=>k+' '+n+'%p').join(', ');
+ const o=[];if(lose.length)o.push('추천 설정보다 '+it(lose)+' 낮아져요.');if(gain.length)o.push((lose.length?'':'추천 설정보다 ')+it(gain)+' 높아져요.');
+ if(!o.length)return c+'세 항목 모두 추천 설정과 1%p 이내예요.';
+ return c+o.join(' ')+(same.length?' '+same.map(x=>x[0]).join(', ')+': 1%p 이내.':'')},
+s27:'2.7 m에서는 카메라를 몇 대로 해도 손이 59~65 %에 머물러요.',
+hSetup:'설정',hSetupS:'숫자가 바뀌어요',rec:'추천',
+recDesc:'추천: 카메라 20대 (16대를 먼저 달고, 4대는 나중에), 갠트리 3.0 m, 둘레 카메라는 2.2 m와 1.7 m, 낮은 카메라 3대 (0.9 m와 0.5 m), 마커 14 mm.',
+hCams:'카메라 수',c8:'8대 결과는 갠트리 3.0 m에만 있어요.',
+posYes:n=>'이 설정의 카메라 '+n+'대 위치를 그렸어요.',
+posNo:'카메라 위치는 갠트리 3.0 m에서 12·16·20대인 배치만 그려져 있어요. 이 설정은 숫자만 있고 카메라는 그리지 않았어요.',
+legFirst:n=>'먼저 달 카메라 '+n+'대',legLater:n=>'나중에 더할 카메라 '+n+'대',legSub:n=>'추천 20대 중 처음 16대 안에서 고른 '+n+'대',
 hGh:'갠트리 높이 (레일 윗면)',gh:{'2.7':'맞춤 제작 · 1.3 m급 로봇(G1)까지 · 브리지 밑 2.1 m · 카메라 약 1.9 m, 머리 높이에 가까워요','3.0':'맞춤 제작 · 1.8 m급 풀사이즈까지 · 브리지 밑 2.4 m · 카메라 약 2.2 m','3.6':'표준 갠트리 중 가장 낮은 높이 (트롤리 3.05 m) · 카메라 약 2.8 m'},
-hMocap:'모캡 카메라',model:'모델',count:'대수',tCov:'커버리지 보기',tFr:'카메라 시야 표시',covH:'측정 높이',
-covNote:'모캡은 가운데 커튼을 걷고 한 공간으로 써요. 커버리지를 켜면 커튼이 걷혀요. 화각만 계산했고, 로봇·사람에 의한 가림은 빠져 있어요.',
-covOut:(p,a)=>['추적 영역의 ',p+'%','를 3대 이상이 봐요 · 평균 '+a+'대'],
-hCeil:'가장 낮은 덕트까지 높이 (미실측)',
-ceilOut:(h,c)=>[h+' m',' · 갠트리 위 여유 '+c+' m'],
-ceilOk:'갠트리 위로 여유가 있어요.',ceilBad:'갠트리가 덕트에 걸려요. 갠트리를 낮춰야 해요.',
-cams:'대',
-f1:'커튼 안쪽 캡처 공간, 가운데 커튼으로 2.9 × 3.9 m 베이 2개',f2:'모캡 추적 볼륨, 가운데 커튼을 걷고 한 공간으로',f3:'갠트리 레일 윗면, 기둥 6개 · 브리지 2개',f4:'모캡 카메라, 갠트리 아래 둘레 프레임',f5:'연구실 앞 통로 폭',
-nH:'이 장면이 가정한 것',
-n1:'치수는 평면도의 6.6 m 기둥 간격으로 환산했어요 (±0.3 m). 도면에서 약 22° 돌아가 있는 구역을 똑바로 세웠고, 방향은 도면과 같아요: 앞쪽이 문 있는 벽, 안쪽이 새 연구실들, 왼쪽 끝이 창/루버 벽이에요.',
-n2:'갠트리 높이는 가장 큰 로봇이 정해요. 1.3 m급(G1)이면 레일 윗면 2.7 m, 1.8 m급 풀사이즈면 3.0 m면 돼요. 다만 표준 갠트리 카탈로그의 트롤리 높이는 10·12·14 ft라, 가장 낮은 표준품도 트롤리가 3.05 m, 전체가 약 3.6 m예요. 그보다 낮추려면 갠트리 공급업체에 맞춤 제작을 물어봐야 해요. 카메라는 갠트리 아래에 달아서 레일 윗면보다 0.8 m 낮아요: 2.7 m면 1.9 m라 키 큰 사람 머리에 닿을 수 있고, 3.0 m면 2.2 m예요. 카메라 제조사는 최소 높이를 정해두지 않고, 추적할 공간의 가장 높은 곳에 카메라를 달라고 해요. 천장은 아직 실측 전이에요.',
-n4:'두 베이는 런웨이를 같이 쓰고, 기둥 6개에 브리지·트롤리를 베이마다 하나씩 달아요. 가운데 연결보에는 커튼 트랙만 달아요. 커튼을 치면 두 실험이 각자 베이를 쓰고, 모캡을 쓸 때는 커튼을 걷어 5.9 × 3.9 m 한 공간으로 합쳐요 (그때 브리지 B는 오른쪽 끝에 세워둬요). 연결보는 표준 갠트리에 없는 부재라 갠트리 공급업체에 가능한지 물어봐야 해요.',
-n7:'통로를 1.8 m에서 1.2 m로 줄이고, 그만큼 캡처 공간 깊이를 3.3 m에서 3.9 m로 늘렸어요. 폭은 양쪽 건물 기둥 사이라 5.9 m가 최대예요. 통로가 1.2 m라 연구실 문은 미닫이로 하거나 방 안쪽으로 열리게 해야 통로가 막히지 않아요. 데스크는 바퀴 달린 이동식 접이 테이블(1550 × 532)로 바꿨어요. 상판을 세워 접으면 밀어서 치울 수 있어요. 베이마다 1개, 의자 2개씩이고, A는 왼쪽 기둥에서부터 커튼을 따라, B는 오른쪽 커튼과 초록 구역 선 사이에 둬서 각자 자기 베이를 마주 봐요. B는 의자만 선 밖으로 나가요(칸막이를 세운다면 선에서 0.75 m 밖). 두 데스크 옆, 통로 쪽으로 작업대(900 × 600, 높이 900)를 하나씩 이어 놨어요. 공구 카트는 왼쪽 기둥 뒤에 1개예요. 출입문에서 통로까지는 약 1.4 m 동선이 남아요.',
-n9:'로봇이 넘어질 때 부딪힐 만한 곳은 감쌌어요. 갠트리 기둥 6개는 바닥부터 1.8 m까지 기둥 보호대(PE 폼 + 타포린, 벨크로)로 감싸요. 뒤쪽 벽은 커튼에서 7 cm밖에 안 떨어져 있어서 5.9 × 1.8 m를 50 mm 벽 쿠션으로 덮고, 커튼 옆에 붙은 건물 기둥 2개도 같은 쿠션으로 감싸요.',
-n8:'창/루버 벽에는 3D 프린터 보관함(위아래 2단 × 가로 3칸, 6칸)과 수납 선반 2개를 놨어요. 보관함은 2,280 × 750 × 1,700 mm이고 칸 하나 안쪽이 650 × 580 × 680 mm라 H2D(492 × 514 × 626)가 1대씩 들어가요. 다만 위로 5 cm쯤만 남아서 AMS는 위에 못 올리고, 아래 단은 바닥 가까이 있어요. 위에 HEPA·활성탄 정화기가 있고, 외부배기형으로 사서 덕트를 건물 밖으로 이어요. 주문 제작(약 4주)이라 칸 크기를 프린터에 맞출 수 있는지 주문 전에 물어보세요. 깊이가 0.75 m라 출입 동선은 약 1.4 m예요.',
-n5:'모캡 카메라는 갠트리 위가 아니라 아래에 달아요. 레일 위에 올리면 런웨이와 브리지가 시야를 가려서예요. 기둥 안쪽 20 cm에 각관 프레임을 한 바퀴 돌려 기둥에 고정하고, 카메라를 그 밑에 매달아요. 프레임은 브리지보다 낮아서 브리지와 트롤리가 그 위로 지나가고, 커튼보다 안쪽이라 커튼이 시야를 막지 않아요. 기본 12대: 네 모서리, 긴 변에 3대씩, 짧은 변에 1대씩. 가운데 커튼 자리에서는 30 cm 비켜 달고, 그 커튼은 프레임이 지나가는 곳에 트임을 내요. 저각 카메라는 없어요. 프레임도 표준 갠트리에 없는 부재라 갠트리 공급업체에 같이 물어봐야 해요.',
-n3:'커버리지는 카메라 화각만 계산해요. 로봇·사람에 의한 가림, 마커 크기, 거리 한계는 빠져 있고 카메라 방향도 첫 추정이에요. 최종 배치는 모캡 공급업체 시뮬레이션으로 확인하세요.',
-n6:'로봇은 1.3 m급(Unitree G1 크기)이에요. 안전로프가 트롤리에서 등 쪽 하네스로 내려오고, 수동 브리지와 트롤리는 로봇에 끌려 따라와요.',
-langBtn:'English',layNote:'놓은 배치는 카메라를 모두 브리지 아래에 두고 낮은 카메라를 더해요. 숫자는 아래 분석에 있어요.',tKit:'벤치마크 키트',vBench:'벤치마크',roH:'케이지 안의 키트',ro1:'작업 영역 4.45 × 3.35 m',ro2:'베이 2개를 합쳐야 들어가요 (베이 하나는 2.9 × 3.9 m)',ro3:'커튼까지 양 끝 0.72 m, 긴 쪽 0.24 m와 0.34 m',ro4:'박스 0.83 × 1.10 m, 높이 1.45 m, Seasonal Box를 얹으면 1.66 m',covNote2:'키트, 사람, 로봇이 카메라를 가려요. 3D 화면 아래의 분석을 보세요.',
+hViewF:'보기',hViewS:'그림만 바뀌어요',
+tXray:'가까운 쪽 커튼 투명하게',tLab:'라벨',tKit:'벤치마크 키트',tCov:'커버리지 그림',tFr:'카메라 시야',covH:'커버리지 층 높이',
+covLeg:'색 = 그 높이에서 그 자리를 보는 카메라 수 (0대는 어두운 빨강, 6대 이상은 파랑). 화각만 계산했고 키트·사람·로봇이 가리는 건 빠져 있어서, 결과의 숫자와는 달라요.',
+frLeg:'하늘색 선: 카메라마다의 시야 (82° × 70°), 6 m 또는 바닥까지.',
+hCeil:'천장 높이 (미실측)',ceilOut:(h,c)=>[h+' m',' · 갠트리 위 여유 '+c+' m'],ceilOk:'갠트리 위로 여유가 있어요.',ceilBad:'갠트리가 덕트에 걸려요. 갠트리를 낮춰야 해요.',ceilMv:'그려진 천장과 벽만 움직여요.',
+roH:'케이지 안의 키트',ro1:'작업 영역 4.45 × 3.35 m',ro3:'커튼까지 양 끝 0.72 m, 긴 쪽 0.24 m와 0.34 m',ro4:'박스 0.83 × 1.10 m, 높이 1.45 m, Seasonal Box를 얹으면 1.66 m',
+covLegHead:'카메라 수',
+langBtn:'English',
 L:{kitBox:'BusyBox 벤치마크',kitHouse:'하우스 쪽',kitFactory:'팩토리 쪽',kitCart:'카트',kitStool:'스툴',gantry:'고정 갠트리 (기둥 6개)',bridge:'브리지 · 로봇 따라 이동',trolley:'트롤리 + 안전로프',camHi:'모캡 카메라 (갠트리 아래 프레임)',route:'출입 동선 ≈1.4 m',curtain:'검정 방염 커튼',robot:'휴머노이드 ≈1.3 m',rubber:'고무타일 바닥',desk:'이동식 데스크 A',desk2:'이동식 데스크 B',bench:'작업대 900 × 600',bench2:'작업대 900 × 600',postPad:'기둥 보호대 1.8 m',wallPad:'벽 쿠션 (커튼 뒤)',printers:'3D 프린터 보관함 2 × 3 (6대)',pillar:'건물 기둥 (쿠션으로 감쌈)',door:'출입문 (기존)',shelf:'수납 선반 ×2',cart:'공구 카트',ac:'천장형 에어컨 (따로 설치)',aisle:'통로 1.2 m · 연구실 문은 미닫이로',room1:'새 방',room2:'창고',wallB:'뒤쪽 벽',partition:'칸막이 (선택) · 선에서 0.75 m 밖',zone:'실험실 구역 10 × 5.2 m',outer:'나머지 공간 (구역 밖)',louver:'배기 → 창/루버?',bayA:'베이 A · 2.9 × 3.9 m',bayB:'베이 B · 2.9 × 3.9 m',mid:'가운데 커튼 · 모캡 땐 걷어서 한 공간'}},
-en:{title:'Humanoid lab in 3D',sub:'Drag to orbit; scroll or pinch to zoom.',
+en:{title:'Humanoid lab in 3D',sub:'Drag to rotate · scroll or pinch to zoom · two fingers or right-drag to pan.',
 loading:'Loading 3D…',fail:'The 3D view could not start. Reload, or open it in another browser.',
-hView:'View',vAll:'Overview',vTop:'Top',vDesk:'From the desk',vCam:'Camera view',hScene:'Scene',tSplit:'Middle curtain closed (two bays)',tOpen:'Open the front curtains',tXray:'See through the near curtains',tWalk:'Robots walking',tLab:'Labels',
+vGroup:'Views',vAll:'Overview',vTop:'Top',vDesk:'From the desk',vCam:'Camera view',vBench:'Benchmark',vReset:'Reset view',
+hRes:'Result',badgeRec:'Recommended setup',badgeOther:'Not the recommended setup',
+cfg:(n,g)=>n+' cameras · gantry '+g+' m',
+lab:['Body','Hands','Objects'],
+dRec:'recommended',dSame:'same as recommended',dLow:n=>pts(n)+' lower',dHigh:n=>pts(n)+' higher',
+chartT:g=>'Tracked share by camera count, gantry '+g+' m',chartX:'Cameras',chartY:'Tracked share (%)',chartNow:'this setting',
+modelNote:'Tracked share = the share of marker positions, over all benchmark places and poses, that at least the needed number of cameras see. These are model values; the room still has to be measured.',
+sRec:(r,a,d)=>'This is the recommended setup. It tracks '+r[0]+' % of body, '+r[1]+' % of hand and '+r[2]+' % of object marker positions. The first 16 cameras alone give '+a[0]+' / '+a[1]+' / '+a[2]+' %; the last 4 add '+d[0]+' / '+d[1]+' / '+d[2]+' points.',
+sOther:(dn,g,lose,gain,same)=>{
+ const c=[dn<0?(-dn)+' fewer cameras':dn>0?dn+' more cameras':'',g!==3?'a '+g.toFixed(1)+' m gantry':''].filter(Boolean).join(' and ');
+ const L=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+ const it=a=>L(a.map(([k,n])=>n+' points of '+k.toLowerCase()));
+ const o=[];if(lose.length)o.push('lose '+it(lose));if(gain.length)o.push('gain '+it(gain));
+ if(!o.length)return 'With '+c+', all three shares stay within 1 point of the recommended setup.';
+ return 'With '+c+' you '+o.join(', but ')+' compared with the recommended setup'+(same.length?'; within 1 point: '+L(same.map(x=>x[0].toLowerCase())):'')+'.'},
+s27:'At 2.7 m the hands stay between 59 % and 65 % whatever the camera count.',
+hSetup:'Setup',hSetupS:'changes the numbers',rec:'Recommended',
+recDesc:'Recommended: 20 cameras (hang 16 first, add 4 later), gantry 3.0 m, ring cameras at 2.2 m and 1.7 m, three low cameras (0.9 m and 0.5 m), 14 mm markers.',
+hCams:'Cameras',c8:'The 8-camera result exists only for the 3.0 m gantry.',
+posYes:n=>'Drawn: the positions of the '+n+' cameras of this setting.',
+posNo:'Camera positions are drawn only for the 3.0 m layouts with 12, 16 and 20 cameras. This setting has numbers but no drawn cameras.',
+legFirst:n=>'Hang first ('+n+')',legLater:n=>'Add later ('+n+')',legSub:n=>n+' cameras, all among the first 16 of the recommended 20',
 hGh:'Gantry height (top of runways)',gh:{'2.7':'Custom build · robots up to 1.3 m (G1) · 2.1 m under the bridge · cameras at about 1.9 m, near head height','3.0':'Custom build · full-size robots up to 1.8 m · 2.4 m under the bridge · cameras at about 2.2 m','3.6':'Lowest standard gantry kit (trolley at 10 ft, 3.05 m) · cameras at about 2.8 m'},
-hMocap:'Mocap cameras',model:'Model',count:'Count',tCov:'Show coverage',tFr:'Show camera views',covH:'Height',
-covNote:'Mocap runs with the middle curtain open, as one space; turning coverage on opens it. Field of view only; occlusion by the robot or people is not counted.',
-covOut:(p,a)=>['',p+'%',' of the tracked area is seen by 3+ cameras · '+a+' on average'],
-hCeil:'Clear height to the lowest duct (not measured)',
-ceilOut:(h,c)=>[h+' m',' · '+c+' m above the gantry'],
-ceilOk:'There is room above the gantry.',ceilBad:'The gantry hits the ducts: lower it.',
-cams:'',
-f1:'Capture area inside the curtains, split by a middle curtain into two 2.9 × 3.9 m bays',f2:'Mocap tracked volume, with the middle curtain open as one space',f3:'Top of the gantry runways, 6 posts and 2 bridges',f4:'Mocap cameras, on a frame under the gantry',f5:'Aisle in front of the rooms',
-nH:'What this scene assumes',
-n1:'Dimensions are scaled from the 6.6 m column bay on the floor plan (±0.3 m). The zone sits about 22° rotated on the drawing; here it is squared up and faces the same way: the wall with the door in front, the new rooms at the back, the possible window/louver wall at the left end.',
-n2:'The tallest robot sets the gantry height: runways at 2.7 m for 1.3 m robots (G1), 3.0 m for 1.8 m full-size ones. The standard gantry catalog, though, lists trolley heights of 10, 12 and 14 ft, so its lowest standard kit has the trolley at 3.05 m and stands about 3.6 m tall. Anything lower is a custom build to ask the gantry supplier about. The cameras hang under the gantry, 0.8 m below the top of the runways: at 1.9 m with 2.7 m runways, close to a tall person’s head, and at 2.2 m with 3.0 m. The camera maker sets no minimum; it says to mount cameras at the top of the volume you want to capture. The ceiling is not measured yet.',
-n4:'The two bays share the runways: 6 posts, and one bridge and trolley per bay. The middle tie beam carries only a curtain track. With the curtain closed, two experiments each get a bay; for mocap, draw it back and use one 5.9 × 3.9 m space (bridge B then parks at the right end). Tie beams are not part of a standard gantry, so ask the gantry supplier whether they can add them.',
-n7:'The aisle in front of the rooms is now 1.2 m instead of 1.8 m, which deepens the capture area from 3.3 m to 3.9 m. The width is already the most the two building pillars allow, 5.9 m. With a 1.2 m aisle the room doors should slide or open inward so they don’t block it. The desks are now folding tables on casters (1550 × 532): flip the top up and roll them away to clear the floor. Each bay has one with two chairs, facing the bay: A along the left curtain from the pillar, B between the right curtain and the zone line, with only its chairs past the line (an optional partition would go 0.75 m outside it). A workbench (900 × 600, 900 high) continues from each desk toward the aisle. One tool cart sits behind the left pillar. A walkway of about 1.4 m runs from the entrance to the aisle.',
-n9:'Anything a falling robot could hit is padded. The six gantry posts get 1.8 m post pads (PE foam in tarpaulin, Velcro). The back wall is only 7 cm behind the curtain, so 5.9 × 1.8 m of it gets 50 mm wall pads, and the two building pillars next to the curtains are wrapped in the same pads.',
-n8:'The window/louver wall holds a printer cabinet (2 rows × 3 columns, 6 cells) and two storage shelves. The cabinet is 2,280 × 750 × 1,700 mm, and each cell is 650 × 580 × 680 mm inside, so one H2D (492 × 514 × 626) fits per cell. That leaves only about 5 cm above each printer, so no AMS on top, and the bottom row sits near the floor. A HEPA and activated-carbon purifier sits on top; the external-exhaust version ducts it outside. It is made to order (about 4 weeks), so ask whether the cells can be sized to the printers. At 0.75 m deep it leaves a walkway of about 1.4 m.',
-n5:'The mocap cameras hang under the gantry, not on top of it, where the runways and bridges would block their view. A steel tube frame runs around the space 20 cm inside the posts, fixed to them, and the cameras hang from it. It sits below the bridges, so the bridges and trolleys pass over it, and inside the curtains, so no curtain blocks a camera. The default 12: the four corners, 3 along each long side and 1 on each short end. They sit 30 cm off the middle curtain line, and that curtain gets slits where the frame passes. No low cameras. The frame is not part of a standard gantry either, so ask the gantry supplier about it too.',
-n3:'Coverage counts field of view only. Occlusion by the robot or people, marker size and range are left out, and the camera aims are a first guess. Confirm the final layout with the mocap supplier’s simulation.',
-n6:'The robots are 1.3 m class (Unitree G1 size). The safety rope runs from the trolley to a harness on the back; the manual bridge and trolley are pulled along by the robot.',
-langBtn:'한국어',layNote:'Placed layouts keep every camera below the bridge and add low cameras; numbers are in the analysis below.',tKit:'Benchmark kit',vBench:'Benchmark',roH:'The kit in the cage',ro1:'Work area 4.45 × 3.35 m',ro2:'Needs both bays joined (one bay is 2.9 × 3.9 m)',ro3:'To the curtains: 0.72 m at each end, 0.24 m and 0.34 m on the long sides',ro4:'Box 0.83 × 1.10 m, 1.45 m tall, 1.66 m with the Seasonal Box',covNote2:'The kit, people and the robot block cameras; see the analysis below the 3D view.',
+hViewF:'View',hViewS:'changes only the picture',
+tXray:'See through the near curtains',tLab:'Labels',tKit:'Benchmark kit',tCov:'Coverage picture',tFr:'Camera field of view',covH:'Height of the coverage layer',
+covLeg:'Colour = how many cameras see that spot at the chosen height (dark red none, blue 6 or more). Field of view only: nothing blocks the cameras here, so this is not the same as the numbers in the result.',
+frLeg:'Light-blue lines: the field of view of each camera (82° × 70°), drawn out to 6 m or the floor.',
+hCeil:'Ceiling height (not measured)',ceilOut:(h,c)=>[h+' m',' · '+c+' m above the gantry'],ceilOk:'There is room above the gantry.',ceilBad:'The gantry hits the ducts: lower it.',ceilMv:'Moves only the drawn ceiling and walls.',
+roH:'The kit in the cage',ro1:'Work area 4.45 × 3.35 m',ro3:'To the curtains: 0.72 m at each end, 0.24 m and 0.34 m on the long sides',ro4:'Box 0.83 × 1.10 m, 1.45 m tall, 1.66 m with the Seasonal Box',
+covLegHead:'Cameras',
+langBtn:'한국어',
 L:{kitBox:'BusyBox benchmark',kitHouse:'House side',kitFactory:'Factory side',kitCart:'Cart',kitStool:'Stool',gantry:'Fixed gantry, 6 posts',bridge:'Bridge follows the robot',trolley:'Trolley + safety rope',camHi:'Mocap camera on the frame under the gantry',route:'Walkway ≈1.4 m',curtain:'Black flame-retardant curtain',robot:'Humanoid ≈1.3 m',rubber:'Rubber tile floor',desk:'Mobile desk A',desk2:'Mobile desk B',bench:'Workbench 900 × 600',bench2:'Workbench 900 × 600',postPad:'Post pad 1.8 m',wallPad:'Wall pad (behind the curtain)',printers:'Printer cabinet, 2 × 3 (6 printers)',pillar:'Pillar, padded',door:'Entrance (existing)',shelf:'Storage shelves ×2',cart:'Tool cart',ac:'Ceiling AC (installed separately)',aisle:'Aisle 1.2 m, sliding room doors',room1:'New room',room2:'Storage',wallB:'Back wall',partition:'Optional partition, 0.75 m past the line',zone:'Lab zone, 10 × 5.2 m',outer:'Rest of the room (outside the zone)',louver:'Exhaust → window/louver?',bayA:'Bay A · 2.9 × 3.9 m',bayB:'Bay B · 2.9 × 3.9 m',mid:'Middle curtain · open it for mocap'}}
 };
-const MODELS={'13W':{h:82,v:70,info:'82° × 70° · 1.3 MP · 240 fps'}};
+const MODELS={'13W':{h:82,v:70,info:'OptiTrack PrimeX 13W · 82° × 70° · 1.3 MP · 240 fps'}};
 const COV=[[200,58,44,165],[232,128,38,165],[242,183,5,165],[150,196,240,165],[84,146,226,175],[36,92,200,185]];
 const COVL=['0','1','2','3','4–5','6+'];
-const S={lang:'en',view:'all',split:true,open:false,xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:12,gh:2.7,h:1,H:4.5};
+const S={lang:'en',view:'all',xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:REC.n,gh:REC.gh,h:1,H:4.5,drawn:0,split:false,open:false};
+{const q=new URLSearchParams(location.search).get('lang');if(q==='ko'||q==='en')S.lang=q}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(reduce)S.walk=false;
 
 const LABS=[];
-let LAY=[],KIT=null; // extra camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
+let LAY=[],KIT=null,kick=()=>{}; // camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
 const jf=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
-function layBtns(){const c=$('count');c.querySelectorAll('[data-l]').forEach(b=>b.remove());for(const l of LAY){const b=document.createElement('button');b.type='button';b.dataset.l=l.id;b.textContent=S.lang==='ko'?l.name_ko:l.name_en;c.appendChild(b)}press()}
+const layFor=(n,g)=>LAY.find(x=>x.gh===g&&x.cameras.length===n)||null;
 let G=null; // 3D state once built
 
 function txt(){
  const t=T[S.lang];
- const ko=S.lang==='ko';
  document.documentElement.lang=S.lang;
- $('lang').textContent=t.langBtn;$('lang').lang=ko?'en':'ko';
- // parts list and drawings: English is in the page, Korean in data-ko
- document.querySelectorAll('[data-ko]').forEach(e=>{e.dataset.en??=e.innerHTML;e.innerHTML=ko?e.dataset.ko:e.dataset.en});
-  document.dispatchEvent(new Event('pagelang'));
+ $('lang').textContent=t.langBtn;$('lang').lang=S.lang==='ko'?'en':'ko';
  document.querySelectorAll('[data-t]').forEach(e=>{const v=t[e.dataset.t];if(typeof v==='string')e.textContent=v});
+ document.querySelectorAll('[data-label]').forEach(e=>e.setAttribute('aria-label',t[e.dataset.label]));
+ $('chips').innerHTML='<span>'+t.covLegHead+':</span>'+COV.map((c,i)=>`<span><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${COVL[i]}</span>`).join('');
  $('modelInfo').textContent=MODELS[S.model].info;
- facts();
+ $('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
  LABS.forEach(l=>{l.el.textContent=t.L[l.k];l.w=0});
- layBtns();
+ press();
  if(G){G.coverage();G.ceil()}
  else if(!window.THREE)$('msg').textContent=t.loading;
 }
-function facts(){
- const t=T[S.lang];
- $('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
- const f=$('f3v');if(f){f.textContent=S.gh.toFixed(1)+' m';$('f4v').textContent=S.n+t.cams}
+function chart(){
+ const t=T[S.lang],g=S.gh.toFixed(1),d=RES[g],ns=[8,12,16,20,24];
+ const X=n=>46+(n-8)/16*256,Y=v=>128-(v-30)/60*112;
+ let s=`<svg viewBox="0 0 320 188" role="img" aria-label="${t.chartT(g)}">`;
+ for(const v of[40,60,80])s+=`<line x1="40" x2="310" y1="${Y(v)}" y2="${Y(v)}" stroke="#34373c"/><text x="36" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ for(const n of ns)s+=`<text x="${X(n)}" y="146" text-anchor="middle"${n===S.n?' style="font-weight:800;fill:#fff"':''}>${n}</text>`;
+ s+=`<text x="175" y="162" text-anchor="middle">${t.chartX}</text><text x="40" y="9" text-anchor="start">${t.chartY}</text>`;
+ s+=`<line x1="${X(S.n)}" x2="${X(S.n)}" y1="14" y2="130" stroke="#ecebe7" stroke-dasharray="3 3"/>`;
+ const mk=(k,x,y,big)=>{const r=big?5.5:3.5,f=CC[k],st=big?'#fff':'none';
+  return k===0?`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" stroke="${st}" stroke-width="1.5"/>`
+   :k===1?`<rect x="${x-r}" y="${y-r}" width="${2*r}" height="${2*r}" fill="${f}" stroke="${st}" stroke-width="1.5"/>`
+   :`<path d="M${x} ${y-r-1}L${x+r+1} ${y}L${x} ${y+r+1}L${x-r-1} ${y}Z" fill="${f}" stroke="${st}" stroke-width="1.5"/>`};
+ for(let k=0;k<3;k++){
+  const p=ns.filter(n=>d[n]).map(n=>[X(n),Y(d[n][k]),n]);
+  s+=`<polyline points="${p.map(q=>q[0]+','+q[1]).join(' ')}" fill="none" stroke="${CC[k]}" stroke-width="2"/>`;
+  for(const q of p)if(q[2]!==S.n)s+=mk(k,q[0],q[1],false)}
+ for(let k=0;k<3;k++){const v=d[S.n];if(v)s+=mk(k,X(S.n),Y(v[k]),true)}
+ s+='</svg><div class="cl">'+[0,1,2].map(k=>`<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">${mk(k,6,6,false).replace(/r="3.5"/,'r="4.5"')}</svg>${t.lab[k]}</span>`).join('')+`<span><svg width="14" height="12" aria-hidden="true"><line x1="7" x2="7" y1="0" y2="12" stroke="#ecebe7" stroke-dasharray="3 3"/></svg>${t.chartNow}</span></div>`;
+ $('chart').innerHTML=s;$('chartH').textContent=t.chartT(g);
+}
+function result(){
+ const t=T[S.lang],r=RES[S.gh.toFixed(1)]&&RES[S.gh.toFixed(1)][S.n],rec=RES['3.0'][20];
+ if(!r)return;
+ const isRec=S.n===REC.n&&S.gh===REC.gh;
+ $('badge').textContent=isRec?t.badgeRec:t.badgeOther;$('badge').className='badge'+(isRec?' on':'');
+ $('cfg').textContent=t.cfg(S.n,S.gh.toFixed(1));
+ $('trio').innerHTML=r.map((v,i)=>{const d=v-rec[i];
+  const c=isRec?['eq',t.dRec]:d===0?['eq',t.dSame]:d<0?['dn','↓ '+t.dLow(-d)]:['up','↑ '+t.dHigh(d)];
+  return `<div class="cell"><h4>${t.lab[i]}</h4><b>${v} %</b><small class="${c[0]}">${c[1]}</small></div>`}).join('');
+ let s;
+ if(isRec){const a=RES['3.0'][16];s=t.sRec(rec,a,rec.map((v,i)=>v-a[i]))}
+ else{const lose=[],gain=[],same=[];r.forEach((v,i)=>{const d=v-rec[i];(d<=-2?lose:d>=2?gain:same).push([t.lab[i],Math.abs(d)])});
+  s=t.sOther(S.n-REC.n,S.gh,lose,gain,same)+(S.gh===2.7?' '+t.s27:'')}
+ $('sent').textContent=s;
+ chart();
 }
 function press(){
- for(const [id,k] of [['tSplit','split'],['tOpen','open'],['tXray','xray'],['tWalk','walk'],['tLab','lab'],['tKit','kit'],['tCov','cov'],['tFr','fr']])$(id).setAttribute('aria-pressed',S[k]);
- document.querySelectorAll('#count button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l!==undefined?b.dataset.l===S.layout:!S.layout&&+b.dataset.n===S.n));
+ for(const [id,k] of [['tXray','xray'],['tLab','lab'],['tKit','kit'],['tCov','cov'],['tFr','fr']])$(id).setAttribute('aria-pressed',S[k]);
+ const has=S.drawn>0,t=T[S.lang];
+ $('tCov').disabled=!has;$('tFr').disabled=!has;
+ $('covBox').hidden=!(S.cov&&has);$('frLeg').hidden=!(S.fr&&has);
  $('kitRo').hidden=!S.kit;
+ document.querySelectorAll('#count button').forEach(b=>{const n=+b.dataset.n;b.setAttribute('aria-pressed',n===S.n);b.disabled=!RES[S.gh.toFixed(1)][n];b.title=b.disabled?t.c8:''});
  document.querySelectorAll('#gh button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gh));
- document.querySelectorAll('#views button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===S.view));
- $('covBox').hidden=!S.cov;
+ document.querySelectorAll('#views button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S.view);if(b.dataset.v==='cam')b.disabled=!has});
+ $('rec').setAttribute('aria-pressed',S.n===REC.n&&S.gh===REC.gh);
  $('covH').value=S.h;$('covHv').textContent=S.h.toFixed(1)+' m';
- $('ceil').value=S.H;
+ $('ceil').value=S.H;$('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
+ $('posNote').textContent=has?t.posYes(S.drawn):t.posNo;
+ const cl=$('camLeg');
+ cl.hidden=!has;
+ if(has){const sw=c=>`<span><i style="background:${c}"></i>`;
+  cl.innerHTML=S.n===20?sw('#f2b705')+t.legFirst(16)+'</span>'+sw('#3b8bff')+t.legLater(4)+'</span>':sw('#f2b705')+t.legSub(S.n)+'</span>'}
+ result();kick();
 }
-$('chips').innerHTML=COV.map((c,i)=>`<span><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${COVL[i]}</span>`).join('');
 
-function start(d){
- if(d&&typeof d==='object')for(const k in S)if(k in d)S[k]=d[k];
+function start(){
  press();txt();
  if(!window.THREE||!THREE.OrbitControls){$('msg').textContent=T[S.lang].fail;return}
  Promise.all([jf('cam_layouts.json'),jf('kit_lite.json')]).then(([l,k])=>{
@@ -246,32 +336,42 @@ function start(d){
   LAY=(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.cameras)&&x.cameras.length&&x.cameras.every(c=>c&&ok3(c.pos)&&ok3(c.aim)));
   KIT=k&&Array.isArray(k.groups)?k:null;
   if(!KIT){S.kit=false;$('tKit').hidden=true}
-  if(S.kit)S.split=false;
-  if(S.layout&&!LAY.some(x=>x.id===S.layout))S.layout='';
+  S.layout=(layFor(S.n,S.gh)||{}).id||'';
   try{build()}catch(e){console.error(e);$('msg').textContent=T[S.lang].fail;return}
   $('msg').remove();
+  if(matchMedia('(max-width:700px)').matches)$('viewFold').open=false;
   press();txt();
  });
 }
-
 function build(){
+ let dirty=90;kick=()=>{dirty=Math.max(dirty,90)};
  const view=$('view');
  const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
- R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ R.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<700?1.5:2));
  R.setClearColor(0x000000,0);
  R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
  view.insertBefore(R.domElement,view.firstChild);
  const scene=new THREE.Scene();
  const cam=new THREE.PerspectiveCamera(42,1.5,.05,120);
  const ctl=new THREE.OrbitControls(cam,R.domElement);
- ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.maxPolarAngle=1.54;ctl.minDistance=.3;ctl.maxDistance=90;
+ ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.rotateSpeed=.8;ctl.zoomSpeed=.9;ctl.panSpeed=.8;
+ ctl.maxPolarAngle=1.5;ctl.minPolarAngle=.05;ctl.minDistance=.6;ctl.maxDistance=36;ctl.screenSpacePanning=false;
+ // wheel zoom in proportion to the scroll amount (one mouse notch about 4 %, trackpads stay smooth)
+ R.domElement.parentNode.addEventListener('wheel',e=>{
+  if(e.target!==R.domElement)return;e.preventDefault();e.stopPropagation();
+  let dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);dy=Math.max(-50,Math.min(50,dy));
+  const off=cam.position.clone().sub(ctl.target),d=off.length(),nd=Math.max(ctl.minDistance,Math.min(ctl.maxDistance,d*Math.exp(dy*.0008)));
+  cam.position.copy(ctl.target).add(off.multiplyScalar(nd/d));tw=null;ctl.update();dirty=Math.max(dirty,2);
+ },{capture:true,passive:false});
+ const BT=new THREE.Vector3(1.1,.7,.1),TMIN=new THREE.Vector3(-3,.3,-3),TMAX=new THREE.Vector3(5.2,2.2,3); // orbit centre = the benchmark; pan stays inside this box
+ ctl.target.copy(BT);
  const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
 
  // lights
  scene.add(new THREE.HemisphereLight(0xffffff,0x45423e,.55));
  const sun=new THREE.DirectionalLight(0xffffff,.7);
  sun.position.set(2.5,10,3.5);sun.target.position.set(.4,0,-.4);
- sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+ sun.castShadow=true;const sm=innerWidth<700?1024:2048;sun.shadow.mapSize.set(sm,sm);
  Object.assign(sun.shadow.camera,{left:-7,right:7,top:6,bottom:-6,near:1,far:22});
  sun.shadow.bias=-.0004;sun.shadow.normalBias=.02;sun.shadow.camera.updateProjectionMatrix();
  scene.add(sun,sun.target);
@@ -289,7 +389,7 @@ function build(){
   person:M(0x8a867f,{roughness:.8}),glass:M(0x9fb4c0,{transparent:true,opacity:.22,roughness:.1,depthWrite:false}),
   screen:M(0x1d2b38,{emissive:0x2a5578,emissiveIntensity:.55}),part:M(0xb5402a,{transparent:true,opacity:.07,side:THREE.FrontSide,depthWrite:false}),
   tape:new THREE.MeshBasicMaterial({color:0xf2b705}),green:M(0x0a2a12,{emissive:0x22cc55,emissiveIntensity:.8}),
-  pc:M(0xbccbd3,{transparent:true,opacity:.2,roughness:.1,depthWrite:false,side:THREE.DoubleSide})
+  first:M(0xf2b705,{roughness:.5}),late:M(0x3b8bff,{roughness:.5}),pc:M(0xbccbd3,{transparent:true,opacity:.2,roughness:.1,depthWrite:false,side:THREE.DoubleSide})
  };
  const Wg=new THREE.Group();Wg.scale.z=-1;scene.add(Wg); // local z = v-2.6; flipped so the view matches the drawing
  const add=(o,p=Wg)=>{p.add(o);return o};
@@ -300,8 +400,6 @@ function build(){
  // room: u 0..10 -> x -5..5, v 0..5.2 -> z -2.6..2.6
  add(plane(10,5.2,mat.epoxy,0,0,0,-Math.PI/2));
  add(plane(3,5.2,mat.outer,6.5,-.001,0,-Math.PI/2));
- const zg=new THREE.MeshBasicMaterial({color:0x8fd16a});
- for(const [w,d,x,z] of[[10,.09,0,-2.555],[10,.09,0,2.555],[.09,5.2,-4.955,0],[.09,5.2,4.955,0]])add(plane(w,d,zg,x,.005,z,-Math.PI/2));
  const wallG=new THREE.PlaneGeometry(1,1);
  const walls=[[mat.wB,0,-2.6,0,10],[mat.wF,0,2.6,Math.PI,10],[mat.wL,-5,0,Math.PI/2,5.2]].map(([m,x,z,ry,w])=>{const o=new THREE.Mesh(wallG,m);o.position.set(x,0,z);o.rotation.y=ry;o.userData.w=w;o.receiveShadow=true;return add(o)});
  const ceilM=add(plane(10,5.2,mat.ceil,0,4.5,0,Math.PI/2));
@@ -334,9 +432,6 @@ function build(){
  // 50 mm wall pads on the back wall right behind the back curtain, 1.8 m high; see-through with that curtain
  const padW=M(0x26324a,{roughness:.95,transparent:true});
  add(box(X1-X0,1.8,.05,padW,CX,.92,-2.575));
- // floor tape: aisle side and desk side
- add(plane(X1-X0+.24,.06,mat.tape,CX,.004,Z1+.14,-Math.PI/2));
- add(plane(.06,Z1-Z0+.2,mat.tape,X0-.14,.004,CZ+.03,-Math.PI/2));
 
  // fixed gantry: 6 posts on two shared runways, tie beams at both ends and in the middle.
  // Everything above the posts is built for 3.2 m runways inside `top` and moved down with the chosen height.
@@ -430,11 +525,6 @@ function build(){
   for(const px of[-.18,.18])for(const pz of[-.38,.38]){add(box(.025,.72,.025,mat.steel,px,.44,pz),c);add(cyl(.04,.04,mat.dark,px,.04,pz),c)}
   for(const y of[.14,.46,.78])add(box(.41,.05,.8,mat.brick,0,y,0),c);
   add(box(.36,.025,.025,mat.steel,0,.81,.4),c);}
- // walkway: door -> aisle -> rooms, kept clear
- const rM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8});
- const RP=[[-3.4,-2.15],[-3.4,2.0],[3.9,2.0]];
- for(let k=0;k<RP.length-1;k++){const [ax,az]=RP[k],[bx,bz]=RP[k+1],L=Math.hypot(bx-ax,bz-az),hz=bx!==ax;
-  for(let d=.15;d<L-.1;d+=.42){const f=d/L;add(plane(hz?.24:.07,hz?.07:.24,rM,ax+(bx-ax)*f,.007,az+(bz-az)*f,-Math.PI/2))}}
  // window/louver wall: a 2 × 3 printer cabinet (2,280 × 750 × 1,700, cells 650 × 580 × 680, one H2D each),
  // purifier (600 × 395 × 270) on top, external-exhaust type ducted out the louver
  {const u=add(new THREE.Group());u.position.set(-4.625,0,-.41);
@@ -457,24 +547,15 @@ function build(){
  // mocap cameras
  const camsG=add(new THREE.Group(),scene),frG=add(new THREE.Group(),scene),CAMS=[]; // world space, z flipped by hand
  const cg={body:new THREE.BoxGeometry(.12,.12,.13),lens:new THREE.CylinderGeometry(.034,.034,.03,20),ring:new THREE.TorusGeometry(.047,.006,8,28),br:new THREE.CylinderGeometry(.018,.018,.14,8)};
- function camModel(){const g=new THREE.Group(),b=new THREE.Mesh(cg.body,mat.dark);b.castShadow=true;g.add(b);
+ function camModel(late){const g=new THREE.Group(),b=new THREE.Mesh(cg.body,late?mat.late:mat.first);b.castShadow=true;g.add(b);
   const l=new THREE.Mesh(cg.lens,mat.black);l.rotation.x=Math.PI/2;l.position.z=.075;g.add(l);
   const r=new THREE.Mesh(cg.ring,mat.led);r.position.z=.066;g.add(r);return g}
- // hung under the camera frame, evenly around the whole space: 4 corners, the long sides split into equal steps, the short ends 1 or 2 each;
- // a camera that would land on the middle curtain line moves 0.3 m off it
- function spots(n){
-  const ly=S.layout&&LAY.find(x=>x.id===S.layout);if(ly)return ly.cameras.map(c=>({p:c.pos,t:c.aim,m:MODELS[c.model]}));
-  const Y=S.gh-.8,o=[],xa=PX[0]+INS,xb=PX[2]-INS,za=PZ[0]+INS,zb=PZ[1]-INS;
-  const P=(x,z,kx,kz)=>o.push({p:[x,Y,z],t:[x+(CX-x)*kx,.45,z+(CZ-z)*kz]});
-  const k=n===8?2:n===12?4:5,m=n===16?2:1;
-  for(const x of[xa,xb])for(const z of[za,zb])P(x,z,.5,1);
-  for(let i=1;i<k;i++){const x0=xa+(xb-xa)*i/k;for(const z of[za,zb])P(Math.abs(x0-MID)<.2?MID+(z<CZ?.3:-.3):x0,z,.3,1)}
-  for(let i=1;i<=m;i++){const z=za+(zb-za)*i/(m+1);for(const x of[xa,xb])P(x,z,.5,.3)}
-  return o}
+ // only the drawn layouts of cam_layouts.json (3.0 m gantry, 12 / 16 / 20 cameras); first 16 hang first, the rest come later
+ function spots(n){const ly=layFor(n,S.gh);return ly?ly.cameras.map((c,i)=>({p:c.pos,t:c.aim,m:MODELS[c.model],late:i>=16})):[]}
  function buildCams(){
   camsG.clear();CAMS.length=0;const sp=spots(S.n);
   for(const s of sp){
-   const m=camModel();m.position.set(s.p[0],s.p[1],-s.p[2]);m.lookAt(V3(s.t[0],s.t[1],-s.t[2]));camsG.add(m);
+   const m=camModel(s.late);m.position.set(s.p[0],s.p[1],-s.p[2]);m.lookAt(V3(s.t[0],s.t[1],-s.t[2]));camsG.add(m);
    const b=new THREE.Mesh(cg.br,mat.steel);b.position.set(s.p[0],s.p[1]+.1,-s.p[2]);camsG.add(b);
   }
   camsG.updateMatrixWorld(true);
@@ -487,8 +568,8 @@ function build(){
    const q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const d=k.f.clone().addScaledVector(k.r,a*k.ta).addScaledVector(k.u,b*k.tb);let t=6/d.length();if(d.y<-1e-3)t=Math.min(t,(k.p.y-.02)/-d.y);return k.p.clone().addScaledVector(d,t)});
    q.forEach((p,i)=>pts.push(k.p,p,p,q[(i+1)%4]));
   }
-  frG.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xf2b705,transparent:true,opacity:.32,depthWrite:false})));
-  frG.visible=S.fr;
+  frG.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x8fe3ff,transparent:true,opacity:.4,depthWrite:false})));
+  frG.visible=S.fr&&CAMS.length>0;
  }
 
  // coverage heatmap over the whole capture area (mocap runs with the middle curtain open)
@@ -496,22 +577,18 @@ function build(){
  ctex.magFilter=ctex.minFilter=THREE.NearestFilter;
  const covM=add(new THREE.Mesh(new THREE.PlaneGeometry(X1-X0,Z1-Z0),new THREE.MeshBasicMaterial({map:ctex,transparent:true,depthWrite:false,side:THREE.DoubleSide})));
  covM.rotation.x=-Math.PI/2;covM.position.set(CX,1,CZ);covM.renderOrder=5;
- const vols=[[X0+.4,X1-.4]].map(([a,b])=>{const v=add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(b-a,2,Z1-Z0-.8)),new THREE.LineDashedMaterial({color:0xf2b705,dashSize:.12,gapSize:.08})));
-  v.position.set((a+b)/2,1,CZ);v.computeLineDistances();return v});
+ const vols=[];
  function coverage(){
-  const y=S.h;
-  let good=0,tot=0,sum=0;
+  const y=S.h,on=S.cov&&CAMS.length>0;
+  covM.visible=on;
+  if(!on){kick();return}
   for(let j=0;j<CH;j++)for(let i=0;i<CW;i++){
    const x=X0+(i+.5)*DX,z=Z1-(j+.5)*DZ;let c=0;
    for(const k of CAMS){const dx=x-k.p.x,dy=y-k.p.y,dz=-z-k.p.z,f=dx*k.f.x+dy*k.f.y+dz*k.f.z;if(f<.2)continue;
     if(Math.abs((dx*k.r.x+dy*k.r.y+dz*k.r.z)/f)<=k.ta&&Math.abs((dx*k.u.x+dy*k.u.y+dz*k.u.z)/f)<=k.tb)c++}
    cd.set(COV[c>=6?5:c>=4?4:c],(j*CW+i)*4);
-   if(x>X0+.4&&x<X1-.4&&z>Z0+.4&&z<Z1-.4){tot++;sum+=c;if(c>=3)good++}
   }
-  ctex.needsUpdate=true;covM.position.y=y;
-  const o=T[S.lang].covOut(Math.round(good/tot*100),(sum/tot).toFixed(1)),e=$('covOut');
-  e.textContent='';e.append(o[0]);const b=document.createElement('b');b.textContent=o[1];e.append(b,o[2]);
-  covM.visible=S.cov;vols.forEach(v=>v.visible=S.cov);
+  ctex.needsUpdate=true;covM.position.y=y;kick();
  }
  function ceil(){
   const H=S.H,ct=S.gh;
@@ -521,14 +598,14 @@ function build(){
   ac.position.y=H-.12;
   const o=T[S.lang].ceilOut(H.toFixed(1),(H-ct).toFixed(2)),e=$('ceilOut');
   e.textContent='';const b=document.createElement('b');b.textContent=o[0];e.append(b,o[1]);
-  const bad=H<ct+.1,n=$('ceilNote');n.textContent=bad?T[S.lang].ceilBad:T[S.lang].ceilOk;n.className='small'+(bad?' warn':'');
+  const bad=H<ct+.1,n=$('ceilNote');n.textContent=bad?T[S.lang].ceilBad:T[S.lang].ceilOk;n.className='small'+(bad?' warn':'');n.append(' '+T[S.lang].ceilMv);kick();
  }
  // gantry height: move everything above the posts, stretch the posts, rehang the curtains, remount the cameras
  function frame(){
   top.position.y=GY();
   posts.forEach(p=>{p.scale.y=2.95+GY();p.position.y=(2.95+GY())/2});
   for(const [c] of CURT)c.set(c.o,true);
-  buildCams();frustums();coverage();ceil();
+  buildCams();frustums();coverage();ceil();S.drawn=CAMS.length;press();kick();
  }
 
  // humanoid robots with markers, one per bay
@@ -632,12 +709,8 @@ function build(){
   lab('kitBox',KP(0,0,1.76),kt,1);lab('kitHouse',KP(.43,0,1.3),kt);lab('kitFactory',KP(-.43,0,1.3),kt);
   kb('cart',(x,y,t)=>lab('kitCart',KP(x,y,t+.05),kt));kb('stool',(x,y,t)=>lab('kitStool',KP(x,y,t+.05),kt))}
  lab('printers',V3(-4.6,2.2,-.41),inL);
- lab('bayA',V3(BA,.05,-2.05),()=>S.split,1);
- lab('bayB',V3(BB,.05,-2.05),()=>S.split,1);
- lab('mid',()=>V3(MID,S.gh-.55,-1.6),()=>S.split);
- lab('zone',V3(4.95,.05,-1.6));
  lab('trolley',()=>V3(BR[0].b.position.x,S.gh-.9,BR[0].t.position.z));
- lab('camHi',()=>{let b=CAMS[0],d=1e9;for(const c of CAMS){const e=Math.hypot(c.p.x-BB-.5,-c.p.z-PZ[1]);if(e<d){d=e;b=c}}return V3(b.p.x,b.p.y+.12,-b.p.z)});
+ lab('camHi',()=>{let b=CAMS[0],d=1e9;if(!b)return V3(0,-9,0);for(const c of CAMS){const e=Math.hypot(c.p.x-BB-.5,-c.p.z-PZ[1]);if(e<d){d=e;b=c}}return V3(b.p.x,b.p.y+.12,-b.p.z)});
  lab('robot',()=>V3(RB[0].Rg.position.x,1.5,RB[0].Rg.position.z));
  lab('curtain',()=>V3(-.8,S.gh-.7,Z1));
  lab('outer',V3(6.6,.03,.6));
@@ -648,15 +721,12 @@ function build(){
  lab('bench2',V3(X1+.33,1.15,.93));
  lab('postPad',()=>V3(MID,1.5,PZ[1]+.13));
  lab('wallPad',V3(3.3,1.85,-2.56));
- lab('route',V3(-3.4,.03,-.7),null,1);
  lab('pillar',V3(-1.9,2.3,-1.2));
  lab('shelf',V3(-4.8,2.0,1.65));
  lab('cart',V3(-2.45,1.05,-2.15));
  lab('louver',V3(-4.98,3.05,-.2),inL);
  lab('ac',()=>V3(-3.2,S.H-.25,-1.25));
  lab('aisle',V3(.4,.03,2.0));
- lab('room1',V3(-2.6,2.4,2.59),inF);
- lab('room2',V3(1.95,2.4,2.59),inF);
  lab('wallB',()=>V3(-.4,Math.min(S.H-.35,4.1),-2.59),inZ);
  lab('partition',V3(5.75,2,1.9),()=>cam.position.x<5.75);
  const pv=V3();
@@ -676,26 +746,28 @@ function build(){
   }
  }
 
- // views
+ // views: every preset orbits the benchmark
  function pose(k){
   const a=cam.aspect||1.5;
-  if(k==='top'){const d=Math.max(8,13/a)/(2*Math.tan(9*Math.PI/180));return[V3(0,d,.25),V3(0,0,0)]} // narrow lens so tall things do not spill past the floor outline
-  if(k==='bench'){const t=V3(1.1,.7,.1);return[t.clone().add(V3(.5,2.0,-6.2).multiplyScalar(Math.max(1,1.25/a))),t]} // from the aisle side
-  if(k==='desk')return[V3(-3.55,1.95,.2),V3(1.0,.6,.75)];
-  if(k==='cam'){const c=CAMS[1],t=c.p.clone().addScaledVector(c.f,4);return[c.p.clone().addScaledVector(c.f,.2),t]}
-  const t=V3(.7,.8,.5);return[t.clone().add(V3(6.2,5.4,8.2).multiplyScalar(Math.max(1,1.45/a))),t];
+  if(k==='top'){const H=Math.max(5.8,8.2/a),d=H/(2*Math.tan(15*Math.PI/180));return[BT.clone().add(V3(0,d,.2)),BT.clone()]}
+  if(k==='bench')return[BT.clone().add(V3(.5,2.0,-6.2).multiplyScalar(Math.max(1,1.25/a))),BT.clone()]; // from the aisle side
+  if(k==='desk')return[V3(-3.55,1.95,.2),BT.clone()];
+  if(k==='cam'&&CAMS.length){const c=CAMS[0];return[c.p.clone().addScaledVector(c.f,.2),BT.clone()]}
+  return[BT.clone().add(V3(6.2,4.9,8.2).multiplyScalar(Math.max(1,1.2/a))),BT.clone()];
  }
  let tw=null;
  function go(k,now){
+  if(k==='cam'&&!CAMS.length)k='all';
   S.view=k;press();const [p,t]=pose(k);
-  const fv=k==='top'?18:42;
-  if(now||reduce){cam.position.copy(p);ctl.target.copy(t);cam.fov=fv;cam.updateProjectionMatrix();ctl.update();return}
-  tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:p,t1:t,f0:cam.fov,f1:fv,s:performance.now()};
+  const fv=k==='top'?30:k==='cam'?70:42;
+  if(now||reduce){cam.position.copy(p);ctl.target.copy(t);cam.fov=fv;cam.updateProjectionMatrix();ctl.update();kick();return}
+  tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:p,t1:t,f0:cam.fov,f1:fv,s:performance.now()};kick();
  }
  ctl.addEventListener('start',()=>{tw=null;if(S.view){S.view='';press()}});
+ ctl.addEventListener('change',()=>{dirty=Math.max(dirty,2)});
 
  // size, visibility, loop
- function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+ function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();kick()}
  const ro=new ResizeObserver(size);ro.observe(view);size();
  let vis=true;const io=new IntersectionObserver(es=>{vis=es[0].isIntersecting});io.observe(view);
  let last=performance.now();
@@ -704,10 +776,13 @@ function build(){
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(!vis||document.hidden)return;
   if(tw){const a=Math.min(1,(now-tw.s)/900),e=a<.5?4*a*a*a:1-Math.pow(2-2*a,3)/2;
-   cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);cam.fov=tw.f0+(tw.f1-tw.f0)*e;cam.updateProjectionMatrix();if(a>=1)tw=null}
+   cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);cam.fov=tw.f0+(tw.f1-tw.f0)*e;cam.updateProjectionMatrix();if(a>=1)tw=null;dirty=Math.max(dirty,2)}
   ctl.update();
-  for(const [c,st,tg] of CURT)if(st>=0){const g=tg()?1:0,o=c.o+(g-c.o)*Math.min(1,dt*(reduce?60:3.2));c.set(Math.abs(o-g)<.002?g:o)}
-  for(const k in cMat){const m=cMat[k],g=S.xray&&sideOut[k]()?(k==='m'?.35:.16):1;m.opacity+=(g-m.opacity)*Math.min(1,dt*8);m.depthWrite=m.opacity>.98}
+  ctl.target.clamp(TMIN,TMAX);
+  for(const [c,st,tg] of CURT)if(st>=0){const g=tg()?1:0;if(c.o!==g)dirty=Math.max(dirty,2);const o=c.o+(g-c.o)*Math.min(1,dt*(reduce?60:3.2));c.set(Math.abs(o-g)<.002?g:o)}
+  for(const k in cMat){const m=cMat[k],g=S.xray&&sideOut[k]()?(k==='m'?.35:.16):1;if(Math.abs(g-m.opacity)>.002)dirty=Math.max(dirty,2);m.opacity+=(g-m.opacity)*Math.min(1,dt*8);m.depthWrite=m.opacity>.98}
+  if(S.walk&&!S.kit)dirty=Math.max(dirty,2); // the robot walks only when the kit is hidden
+  if(dirty<=0)return;dirty--;
   padW.opacity=cMat.b.opacity;padW.depthWrite=cMat.b.depthWrite;
   robotStep(dt);
   R.render(scene,cam);
@@ -720,20 +795,27 @@ function build(){
  requestAnimationFrame(t=>{last=t;loop(t)});
 
  // controls
- $('views').addEventListener('click',e=>{const b=e.target.closest('button');if(b)go(b.dataset.v)});
+ function setup(n,g){
+  S.n=n;S.gh=g;
+  if(!RES[g.toFixed(1)][n])S.n=12;
+  S.layout=(layFor(S.n,S.gh)||{}).id||'';
+  frame();
+ }
+ $('views').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b&&!b.disabled)go(b.dataset.v)});
  const tg=(id,k,f)=>$(id).addEventListener('click',()=>{S[k]=!S[k];press();f&&f()});
- tg('tSplit','split',()=>{if(S.split&&S.cov){S.cov=false;press()}if(S.split&&S.kit){S.kit=false;KM.visible=false;press()}coverage()});tg('tKit','kit',()=>{KM.visible=S.kit&&!!KIT;if(S.kit&&S.split){S.split=false;press()}});tg('tOpen','open');tg('tXray','xray');tg('tWalk','walk');tg('tLab','lab');
- tg('tCov','cov',()=>{if(S.cov&&S.split){S.split=false;press()}coverage()});tg('tFr','fr',()=>{frG.visible=S.fr});
- $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.l!==undefined){const l=LAY.find(x=>x.id===b.dataset.l);if(!l)return;S.layout=l.id;S.n=l.cameras.length;if(l.gh&&l.gh!==S.gh){S.gh=l.gh;press();facts();frame();return}}else{S.layout='';S.n=+b.dataset.n}
-  press();facts();buildCams();frustums();coverage()});
- $('gh').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.gh=+b.dataset.g;const ly=S.layout&&LAY.find(x=>x.id===S.layout);if(ly&&ly.gh&&ly.gh!==S.gh){S.layout='';if(![8,12,16].includes(S.n))S.n=12}press();facts();frame()});
+ tg('tKit','kit',()=>{KM.visible=S.kit&&!!KIT});tg('tXray','xray');tg('tLab','lab');
+ tg('tCov','cov',coverage);tg('tFr','fr',()=>{frG.visible=S.fr&&CAMS.length>0});
+ $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)setup(+b.dataset.n,S.gh)});
+ $('gh').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setup(S.n,+b.dataset.g)});
+ $('rec').addEventListener('click',()=>setup(REC.n,REC.gh));
  $('covH').addEventListener('input',e=>{S.h=+e.target.value;$('covHv').textContent=S.h.toFixed(1)+' m';coverage()});
  $('ceil').addEventListener('input',e=>{S.H=+e.target.value;ceil()});
+ $('reset').addEventListener('click',()=>{Object.assign(S,{xray:true,lab:true,kit:!!KIT,cov:false,fr:false,h:1,H:4.5});KM.visible=S.kit;frG.visible=false;ceil();coverage();go('all')});
+ window.__lab3d={R,S,cam,ctl,kick:()=>kick(),go,setup}; // handle for the page tests
 }
 
 $('lang').addEventListener('click',()=>{S.lang=S.lang==='ko'?'en':'ko';txt()});
-start({});
+start();
 }
 </script>
 </body>
