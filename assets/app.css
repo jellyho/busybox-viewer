@@ -961,3 +961,8 @@ details.hubwait{display:block}
 /* b13j: the replay page shows the 3D canvas, the scrub bar with the tracking strip and the main controls without inner scrolling (bottom of the controls at 876 px wide, 806 px narrow); the side panel is reached by scrolling inside the frame */
 .lab3d.replay3d iframe { height: 960px; }
 @media (max-width: 760px) { .lab3d.replay3d iframe { height: 860px; } }
+
+/* b13l: the hole-count guide's drawings are made for a 390 px column: native width on a wide screen, the full column width on a phone */
+#g-drive-pegboard .gfig { display: block; }
+#g-drive-pegboard .gfig .gzoomb { display: block; width: fit-content; max-width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+#g-drive-pegboard .gfig img { width: auto; max-width: 100%; height: auto; display: block; }
