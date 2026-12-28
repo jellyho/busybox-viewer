@@ -88,6 +88,14 @@ summary::before{content:"";width:8px;height:8px;border-right:2px solid #aeaba4;b
 details[open]>summary::before{transform:rotate(45deg)}
 summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
 .mut{font-weight:400;color:#aeaba4}
+#perfBox{margin:0;padding:10px 10px 12px}
+#perfBox .prow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
+#perfBox .prow>b{font-weight:800;font-size:15px}
+#perfBox .seg{flex:0 1 auto}#perfBox .seg button{flex:0 0 auto;padding:0 12px}
+#perfH{font-size:14px;color:#d4d1cb}
+.ck{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px;cursor:pointer}
+.ck input{width:20px;height:20px;accent-color:var(--y);flex:none;margin:0}
+.shbar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.shbar button{flex:1 1 120px;padding:0 8px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -113,6 +121,12 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <button type="button" data-v="cam" data-t="vCam">Camera view</button>
    <button type="button" data-v="bench" data-t="vBench">Benchmark</button>
    <button type="button" class="rst" id="reset" data-t="vReset">Reset view</button>
+  </div>
+  <div id="perfBox">
+   <div class="prow"><b data-t="perfL">Performer:</b>
+    <div class="seg" id="perf" role="group" data-label="perfL"><button type="button" data-p="g1" data-t="perfG">G1 robot</button><button type="button" data-p="person" data-t="perfP">Person (1.78 m)</button></div>
+    <span id="perfH"></span></div>
+   <p class="small" data-t="perfNote"></p>
   </div>
  </div>
  <aside class="panel">
@@ -145,6 +159,10 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <button type="button" class="tg" id="tLab" aria-pressed="true"><span data-t="tLab">Labels</span><i></i></button>
    <button type="button" class="tg" id="tKit" aria-pressed="true"><span data-t="tKit">Benchmark kit</span><i></i></button>
    <div class="ro" id="kitRo"><h4 data-t="roH">The kit in the cage</h4><ul><li data-t="ro1"></li><li data-t="ro3"></li><li data-t="ro4"></li></ul></div>
+   <h3 data-t="hShow" style="margin:12px 0 2px">Show</h3>
+   <div id="shows"></div>
+   <div class="shbar"><button type="button" id="hideObs" data-t="shHide">Hide obstructions</button><button type="button" id="showAll" data-t="shAll">Show all</button></div>
+   <p class="small" data-t="shHint"></p>
    <button type="button" class="tg" id="tCov" aria-pressed="false" style="margin-top:8px"><span data-t="tCov">Coverage picture</span><i></i></button>
    <div id="covBox" hidden>
     <label for="covH" class="row" style="margin-top:6px"><span data-t="covH">Height of the coverage layer</span><b id="covHv"></b></label>
@@ -161,6 +179,7 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
   </details>
  </aside>
 </div>
+<p class="small" id="credit" style="padding:8px 10px 14px;margin:0;color:var(--mut)">G1 figure: simplified from the Unitree G1 model of MuJoCo Menagerie (BSD 3-Clause licence, Copyright (c) 2016-2023 HangZhou YuShu TECHNOLOGY CO.,LTD. (&quot;Unitree Robotics&quot;); licence text in g1_LICENSE.txt). Person figure: segment lengths after Winter, Biomechanics and Motor Control of Human Movement, 4th ed., table 4.1; marker positions follow the Plug-in Gait full-body set (39 dots) plus one more dot on the back of each hand.</p>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
@@ -205,10 +224,12 @@ tXray:'가까운 쪽 커튼 투명하게',tLab:'라벨',tKit:'벤치마크 키�
 covLeg:'색 = 그 높이에서 그 자리를 보는 카메라 수 (0대는 어두운 빨강, 6대 이상은 파랑). 화각만 계산했고 키트·사람·로봇이 가리는 건 빠져 있어서, 결과의 숫자와는 달라요.',
 frLeg:'하늘색 선: 카메라마다의 시야 (82° × 70°), 6 m 또는 바닥까지.',
 hCeil:'천장 높이 (미실측)',ceilOut:(h,c)=>[h+' m',' · 갠트리 위 여유 '+c+' m'],ceilOk:'갠트리 위로 여유가 있어요.',ceilBad:'갠트리가 덕트에 걸려요. 갠트리를 낮춰야 해요.',ceilMv:'그려진 천장과 벽만 움직여요.',
-roH:'케이지 안의 키트',ro1:'작업 영역 4.45 × 3.35 m',ro3:'커튼까지 양 끝 0.72 m, 긴 쪽 0.24 m와 0.34 m',ro4:'박스 0.83 × 1.10 m, 높이 1.45 m, Seasonal Box를 얹으면 1.66 m',
+roH:'케이지 안의 키트',ro1:'작업 영역 4.45 × 3.35 m',ro3:'커튼까지 양 끝 0.72 m, 긴 쪽 0.24 m와 0.34 m',ro4:'박스 0.83 × 1.10 m, 높이 1.43 m, Seasonal Box를 얹으면 1.64 m',
 covLegHead:'카메라 수',
 langBtn:'English',
-L:{kitBox:'BusyBox 벤치마크',kitHouse:'하우스 쪽',kitFactory:'팩토리 쪽',kitCart:'카트',kitStool:'스툴',gantry:'고정 갠트리 (기둥 6개)',bridge:'브리지 · 로봇 따라 이동',trolley:'트롤리 + 안전로프',camHi:'모캡 카메라 (갠트리 아래 프레임)',route:'출입 동선 ≈1.4 m',curtain:'검정 방염 커튼',robot:'휴머노이드 ≈1.3 m',rubber:'고무타일 바닥',desk:'이동식 데스크 A',desk2:'이동식 데스크 B',bench:'작업대 900 × 600',bench2:'작업대 900 × 600',postPad:'기둥 보호대 1.8 m',wallPad:'벽 쿠션 (커튼 뒤)',printers:'3D 프린터 보관함 2 × 3 (6대)',pillar:'건물 기둥 (쿠션으로 감쌈)',door:'출입문 (기존)',shelf:'수납 선반 ×2',cart:'공구 카트',ac:'천장형 에어컨 (따로 설치)',aisle:'통로 1.2 m · 연구실 문은 미닫이로',room1:'새 방',room2:'창고',wallB:'뒤쪽 벽',partition:'칸막이 (선택) · 선에서 0.75 m 밖',zone:'실험실 구역 10 × 5.2 m',outer:'나머지 공간 (구역 밖)',louver:'배기 → 창/루버?',bayA:'베이 A · 2.9 × 3.9 m',bayB:'베이 B · 2.9 × 3.9 m',mid:'가운데 커튼 · 모캡 땐 걷어서 한 공간'}},
+perfL:'Performer:',perfG:'G1 robot',perfP:'Person (1.78 m)',perfNote:'Tracking figures were computed for a 1.75 m person; both figures here are drawings only and change no number.',hShow:'Show',shHide:'Hide obstructions',shAll:'Show all',shHint:'Hiding is visual only: hidden parts still block cameras in the tracking figures.',shCurtains:'Curtains and their rails',shKitcurtain:'Kit curtain',shKitroof:'Kit roof and eave panels',shGantry:'Gantry, bridge and rope',shCameras:'Mocap cameras',shWalls:'Walls, ceiling and door',shFurniture:'Desks, shelves, pillars and seated people',perfHt:(a,b)=>'Height '+a+' m (the other figure: '+b+' m)',
+
+L:{hG:'G1 1.32 m',hP:'Person 1.78 m',kitBox:'BusyBox 벤치마크',kitHouse:'하우스 쪽',kitFactory:'팩토리 쪽',kitCart:'카트',kitStool:'스툴',gantry:'고정 갠트리 (기둥 6개)',bridge:'브리지 · 로봇 따라 이동',trolley:'트롤리 + 안전로프',camHi:'모캡 카메라 (갠트리 아래 프레임)',route:'출입 동선 ≈1.4 m',curtain:'검정 방염 커튼',robot:'휴머노이드 ≈1.3 m',rubber:'고무타일 바닥',desk:'이동식 데스크 A',desk2:'이동식 데스크 B',bench:'작업대 900 × 600',bench2:'작업대 900 × 600',postPad:'기둥 보호대 1.8 m',wallPad:'벽 쿠션 (커튼 뒤)',printers:'3D 프린터 보관함 2 × 3 (6대)',pillar:'건물 기둥 (쿠션으로 감쌈)',door:'출입문 (기존)',shelf:'수납 선반 ×2',cart:'공구 카트',ac:'천장형 에어컨 (따로 설치)',aisle:'통로 1.2 m · 연구실 문은 미닫이로',room1:'새 방',room2:'창고',wallB:'뒤쪽 벽',partition:'칸막이 (선택) · 선에서 0.75 m 밖',zone:'실험실 구역 10 × 5.2 m',outer:'나머지 공간 (구역 밖)',louver:'배기 → 창/루버?',bayA:'베이 A · 2.9 × 3.9 m',bayB:'베이 B · 2.9 × 3.9 m',mid:'가운데 커튼 · 모캡 땐 걷어서 한 공간'}},
 en:{title:'Humanoid lab in 3D',sub:'Drag to rotate · scroll or pinch to zoom · two fingers or right-drag to pan.',
 loading:'Loading 3D…',fail:'The 3D view could not start. Reload, or open it in another browser.',
 vGroup:'Views',vAll:'Overview',vTop:'Top',vDesk:'From the desk',vCam:'Camera view',vBench:'Benchmark',vReset:'Reset view',
@@ -239,21 +260,28 @@ tXray:'See through the near curtains',tLab:'Labels',tKit:'Benchmark kit',tCov:'C
 covLeg:'Colour = how many cameras see that spot at the chosen height (dark red none, blue 6 or more). Field of view only: nothing blocks the cameras here, so this is not the same as the numbers in the result.',
 frLeg:'Light-blue lines: the field of view of each camera (82° × 70°), drawn out to 6 m or the floor.',
 hCeil:'Ceiling height (not measured)',ceilOut:(h,c)=>[h+' m',' · '+c+' m above the gantry'],ceilOk:'There is room above the gantry.',ceilBad:'The gantry hits the ducts: lower it.',ceilMv:'Moves only the drawn ceiling and walls.',
-roH:'The kit in the cage',ro1:'Work area 4.45 × 3.35 m',ro3:'To the curtains: 0.72 m at each end, 0.24 m and 0.34 m on the long sides',ro4:'Box 0.83 × 1.10 m, 1.45 m tall, 1.66 m with the Seasonal Box',
+roH:'The kit in the cage',ro1:'Work area 4.45 × 3.35 m',ro3:'To the curtains: 0.72 m at each end, 0.24 m and 0.34 m on the long sides',ro4:'Box 0.83 × 1.10 m, 1.43 m tall, 1.64 m with the Seasonal Box',
 covLegHead:'Cameras',
 langBtn:'한국어',
-L:{kitBox:'BusyBox benchmark',kitHouse:'House side',kitFactory:'Factory side',kitCart:'Cart',kitStool:'Stool',gantry:'Fixed gantry, 6 posts',bridge:'Bridge follows the robot',trolley:'Trolley + safety rope',camHi:'Mocap camera on the frame under the gantry',route:'Walkway ≈1.4 m',curtain:'Black flame-retardant curtain',robot:'Humanoid ≈1.3 m',rubber:'Rubber tile floor',desk:'Mobile desk A',desk2:'Mobile desk B',bench:'Workbench 900 × 600',bench2:'Workbench 900 × 600',postPad:'Post pad 1.8 m',wallPad:'Wall pad (behind the curtain)',printers:'Printer cabinet, 2 × 3 (6 printers)',pillar:'Pillar, padded',door:'Entrance (existing)',shelf:'Storage shelves ×2',cart:'Tool cart',ac:'Ceiling AC (installed separately)',aisle:'Aisle 1.2 m, sliding room doors',room1:'New room',room2:'Storage',wallB:'Back wall',partition:'Optional partition, 0.75 m past the line',zone:'Lab zone, 10 × 5.2 m',outer:'Rest of the room (outside the zone)',louver:'Exhaust → window/louver?',bayA:'Bay A · 2.9 × 3.9 m',bayB:'Bay B · 2.9 × 3.9 m',mid:'Middle curtain · open it for mocap'}}
+perfL:'Performer:',perfG:'G1 robot',perfP:'Person (1.78 m)',perfNote:'Tracking figures were computed for a 1.75 m person; both figures here are drawings only and change no number.',hShow:'Show',shHide:'Hide obstructions',shAll:'Show all',shHint:'Hiding is visual only: hidden parts still block cameras in the tracking figures.',shCurtains:'Curtains and their rails',shKitcurtain:'Kit curtain',shKitroof:'Kit roof and eave panels',shGantry:'Gantry, bridge and rope',shCameras:'Mocap cameras',shWalls:'Walls, ceiling and door',shFurniture:'Desks, shelves, pillars and seated people',perfHt:(a,b)=>'Height '+a+' m (the other figure: '+b+' m)',
+
+L:{hG:'G1 1.32 m',hP:'Person 1.78 m',kitBox:'BusyBox benchmark',kitHouse:'House side',kitFactory:'Factory side',kitCart:'Cart',kitStool:'Stool',gantry:'Fixed gantry, 6 posts',bridge:'Bridge follows the robot',trolley:'Trolley + safety rope',camHi:'Mocap camera on the frame under the gantry',route:'Walkway ≈1.4 m',curtain:'Black flame-retardant curtain',robot:'Humanoid ≈1.3 m',rubber:'Rubber tile floor',desk:'Mobile desk A',desk2:'Mobile desk B',bench:'Workbench 900 × 600',bench2:'Workbench 900 × 600',postPad:'Post pad 1.8 m',wallPad:'Wall pad (behind the curtain)',printers:'Printer cabinet, 2 × 3 (6 printers)',pillar:'Pillar, padded',door:'Entrance (existing)',shelf:'Storage shelves ×2',cart:'Tool cart',ac:'Ceiling AC (installed separately)',aisle:'Aisle 1.2 m, sliding room doors',room1:'New room',room2:'Storage',wallB:'Back wall',partition:'Optional partition, 0.75 m past the line',zone:'Lab zone, 10 × 5.2 m',outer:'Rest of the room (outside the zone)',louver:'Exhaust → window/louver?',bayA:'Bay A · 2.9 × 3.9 m',bayB:'Bay B · 2.9 × 3.9 m',mid:'Middle curtain · open it for mocap'}}
 };
 const MODELS={'13W':{h:82,v:70,info:'OptiTrack PrimeX 13W · 82° × 70° · 1.3 MP · 240 fps'}};
 const COV=[[200,58,44,165],[232,128,38,165],[242,183,5,165],[150,196,240,165],[84,146,226,175],[36,92,200,185]];
 const COVL=['0','1','2','3','4–5','6+'];
-const S={lang:'en',view:'all',xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:REC.n,gh:REC.gh,h:1,H:4.5,drawn:0,split:false,open:false};
+const S={lang:'en',perf:'person',hide:{},view:'all',xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:REC.n,gh:REC.gh,h:1,H:4.5,drawn:0,split:false,open:false};
 {const q=new URLSearchParams(location.search).get('lang');if(q==='ko'||q==='en')S.lang=q}
+const OCK=['curtains','kitcurtain','kitroof','gantry','cameras','walls','furniture'],OBS=['curtains','kitcurtain','kitroof','gantry','walls'];
+{const h=new URLSearchParams(location.hash.slice(1)),p=h.get('perf');if(p==='g1'||p==='person')S.perf=p;
+ (h.get('hide')||'').split(',').forEach(k=>{if(OCK.includes(k))S.hide[k]=true})}
+function writeHash(){const hd=OCK.filter(k=>S.hide[k]);
+ try{history.replaceState(null,'',location.pathname+location.search+'#perf='+S.perf+(hd.length?'&hide='+hd.join(','):''))}catch(e){}}
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 if(reduce)S.walk=false;
 
 const LABS=[];
-let LAY=[],KIT=null,kick=()=>{}; // camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
+let LAY=[],KIT=null,GD=null,kick=()=>{},applyHide=()=>{}; // camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
 const jf=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
 const layFor=(n,g)=>LAY.find(x=>x.gh===g&&x.cameras.length===n)||null;
 let G=null; // 3D state once built
@@ -308,6 +336,12 @@ function result(){
  $('sent').textContent=s;
  chart();
 }
+function perfUI(){
+ document.querySelectorAll('#perf button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===S.perf));
+ const t=T[S.lang],g=GD?GD.j.hG:1.32,a=S.perf==='g1'?g:1.78,o=S.perf==='g1'?1.78:g;
+ $('perfH').textContent=t.perfHt(a.toFixed(2),o.toFixed(2));
+ document.querySelectorAll('#shows input').forEach(c=>{c.checked=!S.hide[c.dataset.k]});
+}
 function press(){
  for(const [id,k] of [['tXray','xray'],['tLab','lab'],['tKit','kit'],['tCov','cov'],['tFr','fr']])$(id).setAttribute('aria-pressed',S[k]);
  const has=S.drawn>0,t=T[S.lang];
@@ -318,6 +352,7 @@ function press(){
  document.querySelectorAll('#gh button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gh));
  document.querySelectorAll('#views button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S.view);if(b.dataset.v==='cam')b.disabled=!has});
  $('rec').setAttribute('aria-pressed',S.n===REC.n&&S.gh===REC.gh);
+ perfUI();
  $('covH').value=S.h;$('covHv').textContent=S.h.toFixed(1)+' m';
  $('ceil').value=S.H;$('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
  $('posNote').textContent=has?t.posYes(S.drawn):t.posNo;
@@ -331,12 +366,15 @@ function press(){
 function start(){
  press();txt();
  if(!window.THREE||!THREE.OrbitControls){$('msg').textContent=T[S.lang].fail;return}
- Promise.all([jf('cam_layouts.json'),jf('kit_lite.json')]).then(([l,k])=>{
+ Promise.all([jf('cam_layouts.json'),jf('kit_lite.json'),jf('g1_lite.json'),fetch('g1_lite.bin').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)]).then(([l,k,gj,gb])=>{
+  if(gj&&gb&&Array.isArray(gj.meshes)&&gb.byteLength>1000){gj.hG=Math.round(gj.height_standing_keyframe_m*100)/100;GD={j:gj,buf:gb}}
+  else{$('perf').querySelector('[data-p=g1]').hidden=true;S.perf='person'}
   const ok3=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);
   LAY=(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.cameras)&&x.cameras.length&&x.cameras.every(c=>c&&ok3(c.pos)&&ok3(c.aim)));
   KIT=k&&Array.isArray(k.groups)?k:null;
   if(!KIT){S.kit=false;$('tKit').hidden=true}
   S.layout=(layFor(S.n,S.gh)||{}).id||'';
+  $('shows').innerHTML=OCK.map(k=>`<label class="ck"><input type="checkbox" data-k="${k}" checked><span data-t="sh${k[0].toUpperCase()+k.slice(1)}"></span></label>`).join('');
   try{build()}catch(e){console.error(e);$('msg').textContent=T[S.lang].fail;return}
   $('msg').remove();
   if(matchMedia('(max-width:700px)').matches)$('viewFold').open=false;
@@ -397,16 +435,21 @@ function build(){
  const cyl=(r,h,m,x,y,z,seg=16)=>{const o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,seg),m);o.position.set(x,y,z);o.castShadow=true;return o};
  const plane=(w,h,m,x,y,z,rx=0,ry=0)=>{const o=new THREE.Mesh(new THREE.PlaneGeometry(w,h),m);o.position.set(x,y,z);o.rotation.set(rx,ry,0);o.receiveShadow=true;return o};
 
+ const OC={curtains:[],kitcurtain:[],kitroof:[],gantry:[],cameras:[],walls:[],furniture:[]};
+ const tag=(k,a,b)=>{for(let i=a;i<(b===undefined?Wg.children.length:b);i++)OC[k].push(Wg.children[i])};
  // room: u 0..10 -> x -5..5, v 0..5.2 -> z -2.6..2.6
  add(plane(10,5.2,mat.epoxy,0,0,0,-Math.PI/2));
  add(plane(3,5.2,mat.outer,6.5,-.001,0,-Math.PI/2));
+ const w0=Wg.children.length;
  const wallG=new THREE.PlaneGeometry(1,1);
  const walls=[[mat.wB,0,-2.6,0,10],[mat.wF,0,2.6,Math.PI,10],[mat.wL,-5,0,Math.PI/2,5.2]].map(([m,x,z,ry,w])=>{const o=new THREE.Mesh(wallG,m);o.position.set(x,0,z);o.rotation.y=ry;o.userData.w=w;o.receiveShadow=true;return add(o)});
  const ceilM=add(plane(10,5.2,mat.ceil,0,4.5,0,Math.PI/2));
  const part=add(plane(1,1,mat.part,5.75,0,0,0,-Math.PI/2));
+ const w1=Wg.children.length;
  const pillars=[[-1.9,-1.5],[4.78,-1.5]].map(([x,z])=>add(box(.6,1,.6,mat.conc,x,.5,z)));
  // the two pillars next to the curtains, wrapped in 30 mm wall pads to 1.8 m
  for(const [x,z] of[[-1.9,-1.5],[4.78,-1.5]])add(box(.67,1.8,.67,mat.foam,x,.92,z));
+ const w2=Wg.children.length;tag('furniture',w1,w2);
  // entrance double door on the back wall
  add(plane(1.98,2.2,mat.dark,-3.75,1.1,-2.597));
  const arcM=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,side:THREE.DoubleSide});
@@ -419,6 +462,7 @@ function build(){
  const ac=add(box(.72,.24,.72,mat.white,-3.2,4.38,-1.25,false));
  const acG=add(box(.5,.01,.5,mat.steel,0,-.125,0,false),ac);
 
+ tag('walls',w0,w1);tag('walls',w2);
  // rubber tile floor
  const X0=-1.53,X1=4.36,Z0=-2.53,Z1=1.4,CX=(X0+X1)/2,CZ=(Z0+Z1)/2,MID=CX,BA=(X0+MID)/2,BB=(MID+X1)/2;
  const TW=Math.round((X1-X0)*200),TH=Math.round((Z1-Z0)*200),tc=document.createElement('canvas');tc.width=TW;tc.height=TH;
@@ -431,10 +475,11 @@ function build(){
  add(box(X1-X0,.02,Z1-Z0,new THREE.MeshStandardMaterial({map:tt,roughness:.93}),CX,.01,CZ,false));
  // 50 mm wall pads on the back wall right behind the back curtain, 1.8 m high; see-through with that curtain
  const padW=M(0x26324a,{roughness:.95,transparent:true});
- add(box(X1-X0,1.8,.05,padW,CX,.92,-2.575));
+ OC.walls.push(add(box(X1-X0,1.8,.05,padW,CX,.92,-2.575)));
 
  // fixed gantry: 6 posts on two shared runways, tie beams at both ends and in the middle.
  // Everything above the posts is built for 3.2 m runways inside `top` and moved down with the chosen height.
+ const g0=Wg.children.length;
  const PX=[-1.4,MID,X1-.12],PZ=[-2.4,Z1-.13],GY=()=>S.gh-3.2,INS=.2;
  const top=add(new THREE.Group()),posts=[];
  for(const x of PX)for(const z of PZ){
@@ -451,7 +496,7 @@ function build(){
  for(const x of[PX[0]+INS,PX[2]-INS])add(box(.05,.05,PZ[1]-PZ[0]-2*INS,mat.steel,x,2.53,CZ),top);
  for(const x of PX)for(const z of PZ)add(box(.05,.05,INS,mat.steel,x,2.53,z+(z<CZ?1:-1)*INS/2),top);
  // curtain track, middle one on the middle tie beam
- for(const [w,d,x,z] of [[X1-X0,.035,CX,Z0],[X1-X0,.035,CX,Z1],[.035,Z1-Z0,X0,CZ],[.035,Z1-Z0,X1,CZ],[.035,Z1-Z0,MID,CZ]])add(box(w,.035,d,mat.dark,x,2.96,z,false),top);
+ for(const [w,d,x,z] of [[X1-X0,.035,CX,Z0],[X1-X0,.035,CX,Z1],[.035,Z1-Z0,X0,CZ],[.035,Z1-Z0,X1,CZ],[.035,Z1-Z0,MID,CZ]])OC.curtains.push(add(box(w,.035,d,mat.dark,x,2.96,z,false),top));
  // one bridge + trolley per bay
  const BR=[BA,BB].map(x=>{const b=add(new THREE.Group(),top);b.position.x=x;
   add(box(.12,.22,PZ[1]-PZ[0]+.35,mat.yel,0,2.71,CZ),b);
@@ -459,12 +504,13 @@ function build(){
   const t=add(new THREE.Group(),b);t.position.set(0,2.52,CZ);
   add(box(.2,.14,.26,mat.dark,0,0,0),t);add(cyl(.035,.22,mat.abs,0,-.18,0),t);
   return {b,t,r:add(cyl(.009,1,mat.rope,0,0,0,8))}});
+ tag('gantry',g0);
 
  // curtains: strips of vertical folds that bunch toward a stack end
  const cMat=['b','f','l','r','m'].reduce((o,k)=>(o[k]=M(0x1b1b1e,{roughness:.97,side:THREE.DoubleSide,transparent:true}),o),{});
  const inCap=()=>cam.position.x>X0&&cam.position.x<X1&&-cam.position.z>Z0&&-cam.position.z<Z1;
  const sideOut={b:()=>-cam.position.z<Z0-.05,f:()=>-cam.position.z>Z1+.05,l:()=>cam.position.x<X0-.05,r:()=>cam.position.x>X1+.05,m:()=>!inCap()};
- const CURT=[];
+ const CURT=[],c0=Wg.children.length;
  function curtain(ax,az,bx,bz,stack,side,tgt,amp=.045){
   const L=Math.hypot(bx-ax,bz-az),n=Math.max(8,Math.ceil(L/.035)),pos=new Float32Array((n+1)*6),idx=[];
   for(let i=0;i<n;i++){const a=i*2;idx.push(a,a+2,a+1,a+1,a+2,a+3)}
@@ -487,10 +533,12 @@ function build(){
  curtain(MID,Z1,BM[1],Z1,0,'f',op);curtain(BM[1],Z1,X1,Z1,1,'f',op);
  curtain(X0,Z0,X0,Z1,0,'l',op);
  curtain(MID,Z0,MID,Z1,0,'m',()=>!S.split,.04);
+ tag('curtains',c0);
 
  // operator desks, one per bay, each seating two: A along the left curtain from the pillar, B between the right curtain and the zone line
  // (its chairs past the line); a 1550 × 532 flip-top table on casters, two monitors, PC, e-stop;
  // chairs (grey mesh, white frame); s = direction to the bay
+ const f0=Wg.children.length;
  const fab=new THREE.MeshStandardMaterial({color:0x5e6066,roughness:.95}),mesh=new THREE.MeshStandardMaterial({color:0x9c9b97,roughness:.9});
  function chair(x,z,ry){const g=add(new THREE.Group());g.position.set(x,0,z);g.rotation.y=ry;
   for(let i=0;i<5;i++){const a=i*Math.PI*2/5,l=add(box(.04,.035,.3,mat.white,Math.sin(a)*.15,.07,Math.cos(a)*.15),g);l.rotation.y=a;add(cyl(.028,.05,mat.dark,Math.sin(a)*.3,.025,Math.cos(a)*.3),g)}
@@ -544,8 +592,10 @@ function build(){
  for(let i=0;i<5;i++)add(box(.4,.02,.9,mat.white,-4.8,.05+i*.42,zc));}
  for(const [y,z,w,m] of[[.58,1.79,.3,mat.dark],[.58,2.21,.34,mat.brick],[1,1.87,.5,mat.dark],[1.42,1.83,.3,mat.yel],[1.42,2.19,.32,mat.dark]])add(box(.32,.2,w,m,-4.79,y,z));
 
+ tag('furniture',f0);
  // mocap cameras
  const camsG=add(new THREE.Group(),scene),frG=add(new THREE.Group(),scene),CAMS=[]; // world space, z flipped by hand
+ OC.cameras.push(camsG);
  const cg={body:new THREE.BoxGeometry(.12,.12,.13),lens:new THREE.CylinderGeometry(.034,.034,.03,20),ring:new THREE.TorusGeometry(.047,.006,8,28),br:new THREE.CylinderGeometry(.018,.018,.14,8)};
  function camModel(late){const g=new THREE.Group(),b=new THREE.Mesh(cg.body,late?mat.late:mat.first);b.castShadow=true;g.add(b);
   const l=new THREE.Mesh(cg.lens,mat.black);l.rotation.x=Math.PI/2;l.position.z=.075;g.add(l);
@@ -608,51 +658,135 @@ function build(){
   buildCams();frustums();coverage();ceil();S.drawn=CAMS.length;press();kick();
  }
 
- // humanoid robots with markers, one per bay
- function mkRobot(){
-  const W=mat.robot,J=mat.joint,Rg=add(new THREE.Group()),pel=add(new THREE.Group(),Rg),mk=[];
-  const mark=(p,x,y,z)=>{const s=new THREE.Mesh(mg,mat.marker);s.position.set(x,y,z);p.add(s)};
-  const mg=new THREE.SphereGeometry(.017,10,8);
-  add(box(.26,.12,.16,J,0,0,0),pel);
-  const torso=add(new THREE.Group(),pel);torso.position.y=.06;
-  add(box(.32,.4,.18,W,0,.24,0),torso);add(box(.2,.08,.14,J,0,.02,0),torso);add(box(.06,.05,.06,J,0,.465,0),torso);
-  add(box(.17,.17,.15,W,0,.57,0),torso);add(box(.14,.055,.02,mat.black,0,.58,.08),torso);
-  add(box(.12,.16,.05,J,0,.3,-.115),torso);
-  for(const [x,y,z] of[[0,.67,0],[.07,.6,-.05],[-.07,.6,-.05],[.1,.38,.1],[-.12,.3,.1],[0,.42,-.15]])mark(torso,x,y,z);
-  for(const [x,z] of[[.12,.09],[-.12,.09],[.12,-.09],[-.12,-.09]])mark(pel,x,.02,z);
+ // performers: a person of 1.78 m (segment lengths of Winter 2009, table 4.1, as fractions of body height) with a 41-dot marker set,
+ // and the Unitree G1 from g1_lite.bin / g1_lite.json (see the notes). Both take the same pose(ph): ph < 0 standing, else a walking phase.
+ const HP=1.78,HG=GD?GD.j.hG:1.32;
+ const mkMark=new THREE.SphereGeometry(.0125,10,8),mkMat=mat.marker;
+ const dot=(p,x,y,z)=>{const s=new THREE.Mesh(mkMark,mkMat);s.position.set(x,y,z);p.add(s);return s};
+ // height mark beside a figure: a thin line to 1.78 m with a tick at 1.32 m (G1) and one at 1.78 m (person)
+ const hmM1=new THREE.LineBasicMaterial({color:0xb9b6ae}),hmG=new THREE.LineBasicMaterial({color:0x66d9ff}),hmP=new THREE.LineBasicMaterial({color:0xff9d4d});
+ const HX=-.5; // local x (the figure's left is +x), so the mark stands on its right
+ function heightMark(Rg){
+  const ln=(m,pts)=>Rg.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts.map(p=>V3(...p))),m));
+  ln(hmM1,[[HX,0,0],[HX,HP,0]]);ln(hmG,[[HX-.07,HG,0],[HX+.07,HG,0]]);ln(hmP,[[HX-.07,HP,0],[HX+.07,HP,0]]);
+ }
+ function mkPerson(){
+  const suit=M(0x59626f,{roughness:.85}),skin=M(0xb9b3aa,{roughness:.8}),shoe=M(0x1d1e21,{roughness:.7});
+  const Rg=add(new THREE.Group()),pel=add(new THREE.Group(),Rg);
+  const F=f=>f*HP,L1=F(.245),L2=F(.246),LA=F(.186),LF=F(.146),LH=F(.108),AH=F(.039),HIP=F(.530);
+  const cap=(r,len,m,p,x,y,z,sx=1,sz=1)=>{const o=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(0,len-2*r),6,14),m);o.position.set(x,y,z);o.scale.set(sx,1,sz);o.castShadow=true;p.add(o);return o};
+  const ell=(rx,ry,rz,m,p,x,y,z)=>{const o=new THREE.Mesh(new THREE.SphereGeometry(1,20,14),m);o.scale.set(rx,ry,rz);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o};
+  // pelvis and trunk: hip joint centres at the pelvis origin, shoulders F(.818)-HIP above it
+  const SH=F(.818)-HIP;
+  ell(.17,.1,.115,suit,pel,0,.03,0);
+  const torso=new THREE.Group();pel.add(torso);
+  ell(.175,SH*.52,.105,suit,torso,0,SH*.52+.04,0);  // chest and belly
+  ell(.2,.07,.095,suit,torso,0,SH-.02,0);          // shoulder girdle
+  cap(.05,.14,skin,torso,0,SH+.07,0);                // neck
+  const head=new THREE.Group();head.position.set(0,F(.870)-HIP,0);torso.add(head);
+  ell(.077,.117,.096,skin,head,0,.113,0);
+  // markers: Plug-in Gait full-body positions, in the segment frame (person's left is +x)
+  for(const s of[-1,1]){
+   dot(head,s*.058,.165,.078);dot(head,s*.062,.15,-.078);                  // front / back head
+   dot(torso,s*.235,SH+.02,0);                                              // shoulder
+   dot(pel,s*.13,.07,.098);dot(pel,s*.05,.075,-.118);                       // ASIS, PSIS
+  }
+  dot(torso,0,SH+.05,-.095);dot(torso,0,SH*.62,-.118);dot(torso,0,SH-.03,.098);dot(torso,0,SH*.62,.128);dot(torso,-.11,SH*.8,-.12); // C7, T10, clavicle, sternum, right scapula
   const legs=[],arms=[];
   for(const s of[-1,1]){
-   const hip=add(new THREE.Group(),pel);hip.position.set(s*.085,-.04,0);
-   add(box(.09,.3,.1,W,0,-.15,0),hip);
-   const knee=add(new THREE.Group(),hip);knee.position.y=-.3;add(box(.1,.06,.11,J,0,0,0),knee);add(box(.08,.3,.09,W,0,-.15,0),knee);mark(knee,s*.055,0,.03);
-   const ank=add(new THREE.Group(),knee);ank.position.y=-.3;add(box(.1,.045,.21,J,0,-.02,.04),ank);mark(ank,s*.05,0,0);mark(ank,0,-.01,.14);
+   const hip=new THREE.Group();hip.position.set(s*.1,0,0);pel.add(hip);
+   cap(.08,L1,suit,hip,0,-L1/2,0);dot(hip,s*.085,-L1*.5,0);               // thigh, THI
+   const knee=new THREE.Group();knee.position.y=-L1;hip.add(knee);
+   cap(.056,L2,suit,knee,0,-L2/2,0);dot(knee,s*.068,0,0);dot(knee,s*.062,-L2*.5,0); // shank, KNE, TIB
+   const ank=new THREE.Group();ank.position.y=-L2;knee.add(ank);
+   const ft=new THREE.Mesh(new THREE.BoxGeometry(.095,AH,F(.152)),shoe);ft.position.set(0,-AH/2,F(.152)/2-.07);ft.castShadow=true;ank.add(ft);
+   dot(ank,s*.052,0,0);dot(ank,0,-.05,-.075);dot(ank,0,.002,.16);        // ANK, HEE, TOE
    legs.push({hip,knee,ank});
-   const sh=add(new THREE.Group(),torso);sh.position.set(s*.2,.4,0);
-   add(box(.08,.08,.08,J,0,0,0),sh);add(box(.07,.24,.07,W,0,-.14,0),sh);mark(sh,s*.045,.02,0);
-   const el=add(new THREE.Group(),sh);el.position.y=-.27;add(box(.06,.22,.06,W,0,-.11,0),el);add(box(.05,.06,.05,J,0,-.25,0),el);mark(el,s*.035,0,0);mark(el,0,-.26,.03);
+   const sh=new THREE.Group();sh.position.set(s*.23,SH,0);torso.add(sh);
+   ell(.055,.055,.055,suit,sh,0,0,0);cap(.044,LA,suit,sh,0,-LA/2,0);dot(sh,s*.05,-LA*.55,0); // UPA
+   const el=new THREE.Group();el.position.y=-LA;sh.add(el);
+   cap(.037,LF,suit,el,0,-LF/2,0);dot(el,s*.046,0,0);dot(el,s*.042,-LF*.5,0); // ELB, FRM
+   dot(el,s*.03,-LF,.032);dot(el,s*.03,-LF,-.032);                           // WRA, WRB
+   const hand=new THREE.Mesh(new THREE.BoxGeometry(.05,LH,.085),skin);hand.position.set(0,-LF-LH/2,0);hand.castShadow=true;el.add(hand);
+   dot(el,s*.03,-LF-LH*.55,.028);dot(el,s*.03,-LF-LH*.55,-.028);              // hand back: two dots (FIN and a second one)
    arms.push({sh,el});
   }
-  Rg.traverse(o=>{if(o.isMesh)o.castShadow=true});
   function pose(ph){
-   let ext=0;
-   const st=ph<0; // ph<0: standing
-   legs.forEach((g,i)=>{const p=ph+i*Math.PI,a=st?0:-.34*Math.sin(p),k=st?.1:.1+.62*Math.pow(Math.max(0,Math.cos(p)),1.6);
-    g.hip.rotation.x=a;g.knee.rotation.x=k;g.ank.rotation.x=-(a+k);ext=Math.max(ext,.3*Math.cos(a)+.3*Math.cos(a+k))});
-   pel.position.y=ext+.085;
-   arms.forEach((g,i)=>{g.sh.rotation.x=st?0:.28*Math.sin(ph+i*Math.PI);g.el.rotation.x=-.35});
+   let ext=0;const st=ph<0;
+   legs.forEach((g,i)=>{const p=ph+i*Math.PI,a=st?0:-.34*Math.sin(p),k=st?.08:.1+.62*Math.pow(Math.max(0,Math.cos(p)),1.6);
+    g.hip.rotation.x=a;g.knee.rotation.x=k;g.ank.rotation.x=-(a+k);ext=Math.max(ext,L1*Math.cos(a)+L2*Math.cos(a+k))});
+   pel.position.y=ext+AH;
+   arms.forEach((g,i)=>{g.sh.rotation.x=st?0:.28*Math.sin(ph+i*Math.PI);g.el.rotation.x=-.25});
   }
-  return {Rg,torso,pose};
+  heightMark(Rg);
+  Rg.traverse(o=>{if(o.isMesh)o.castShadow=true});
+  return {Rg,torso,pose,hp:V3(0,SH*.55,-.12),g1:false};
  }
- const RB=[mkRobot(),mkRobot()],pt=[0,Math.PI],dist=[0,0];
+ // G1: shared geometry from the binary file, one body tree per figure
+ let G1GEO=null;
+ function g1Geo(){
+  if(G1GEO)return G1GEO;
+  const j=GD.j,buf=GD.buf,posB=j.nverts*12;G1GEO={};
+  for(const m of j.meshes){
+   const g=new THREE.BufferGeometry();
+   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buf.slice(m.v[0]*4,m.v[0]*4+m.v[1]*12)),3));
+   g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(posB+m.f[0]*2,posB+m.f[0]*2+m.f[1]*6)),1));
+   g.computeBoundingSphere();g.computeBoundingBox();(G1GEO[m.body]=G1GEO[m.body]||[]).push([g,m.col]);
+  }
+  return G1GEO;
+ }
+ const g1Mat={silver:M(0xc8cacd,{roughness:.38,metalness:.35,flatShading:true}),dark:M(0x2b2d31,{roughness:.55,flatShading:true})};
+ function mkG1(){
+  const j=GD.j,geo=g1Geo(),Rg=add(new THREE.Group()),G={},J={};
+  for(const b of j.bodies){
+   const g=new THREE.Group();g.position.set(...b.pos);g.quaternion.set(...b.quat);G[b.name]=g;
+   if(b.parent==='world'){Rg.add(g);g.position.set(0,0,0)}else G[b.parent].add(g);
+   if(b.joint)J[b.joint.name]={g,q0:g.quaternion.clone(),ax:V3(...b.joint.axis)};
+   for(const [bg,col] of geo[b.name]||[]){const me=new THREE.Mesh(bg,g1Mat[col]);me.castShadow=true;g.add(me)}
+  }
+  const pel=G.pelvis,torso=G.torso_link,qa=new THREE.Quaternion();
+  const set=(n,a)=>{const o=J[n];if(o)o.g.quaternion.copy(o.q0).multiply(qa.setFromAxisAngle(o.ax,a))};
+  // marker dots on the outermost vertex of a link in a direction (link frame)
+  const onLink=(body,dx,dy,dz)=>{let best=-1e9,bp=null,d=V3(dx,dy,dz).normalize();
+   for(const [bg] of geo[body]||[]){const p=bg.attributes.position;for(let i=0;i<p.count;i++){const s=p.getX(i)*d.x+p.getY(i)*d.y+p.getZ(i)*d.z;if(s>best){best=s;bp=V3(p.getX(i),p.getY(i),p.getZ(i))}}}
+   if(bp)dot(G[body],bp.x+d.x*.008,bp.y+d.y*.008,bp.z+d.z*.008)};
+  for(const s of[['left',1],['right',-1]]){const [n,k]=s;
+   onLink(n+'_hip_pitch_link',k,0,.3);onLink(n+'_knee_link',k*.3,0,1);onLink(n+'_ankle_roll_link',k,.1,0);onLink(n+'_ankle_roll_link',0,.2,1);
+   onLink(n+'_shoulder_yaw_link',k,.3,0);onLink(n+'_elbow_link',k,0,-.3);onLink(n+'_wrist_yaw_link',k,0,0);
+  }
+  onLink('pelvis',0,1,1);onLink('pelvis',0,.3,-1);onLink('torso_link',0,1,-.5);onLink('torso_link',.7,.6,.7);onLink('torso_link',-.7,.6,.7);onLink('torso_link',0,-.2,-1);
+  // rope point: back of the torso link, 60 % up
+  let lo=1e9,hi=-1e9,zb=1e9;for(const [bg] of geo.torso_link||[]){const b=bg.boundingBox;lo=Math.min(lo,b.min.y);hi=Math.max(hi,b.max.y);zb=Math.min(zb,b.min.z)}
+  const feet=[];for(const n of['left_ankle_roll_link','right_ankle_roll_link'])G[n].children.forEach(o=>{if(o.isMesh&&o.geometry!==mkMark)feet.push(o)});const bx=new THREE.Box3();
+  function pose(ph){
+   const st=ph<0;
+   for(const n in j.stand)set(n,j.stand[n]);
+   for(const side of['left','right']){
+    const i=side==='left'?0:1,p=ph+i*Math.PI,a=st?0:-.34*Math.sin(p),k=st?.12:.12+.62*Math.pow(Math.max(0,Math.cos(p)),1.6);
+    set(side+'_hip_pitch_joint',a);set(side+'_knee_joint',k);set(side+'_ankle_pitch_joint',-(a+k));
+    const u=side==='left'?1:-1;
+    set(side+'_shoulder_pitch_joint',st?.05:.05+.28*Math.sin(ph+i*Math.PI));set(side+'_shoulder_roll_joint',u*.1);set(side+'_elbow_joint',.5);
+    set(side+'_wrist_pitch_joint',0);
+   }
+   pel.position.y=0;Rg.updateMatrixWorld(true);
+   let mn=1e9;for(const f of feet){bx.makeEmpty();bx.expandByObject(f,true);mn=Math.min(mn,bx.min.y)}
+   pel.position.y=Rg.position.y-mn;Rg.updateMatrixWorld(true);
+  }
+  heightMark(Rg);
+  return {Rg,torso,pose,hp:V3(0,lo+(hi-lo)*.6,zb),g1:true};
+ }
+ const RP=[mkPerson(),mkPerson()],RG=GD?[mkG1(),mkG1()]:null,cur=i=>S.perf==='g1'&&RG?RG[i]:RP[i];
+ const pt=[0,Math.PI],dist=[0,0];
  // walking loop per robot: its own bay when split; robot A takes the whole area when merged, and bridge B parks at the right end
  const RM=[1.099-1.3,-.086]; // Robot Mark (kit 1.3, 0) in the page frame
  const path=i=>S.kit?(i?null:{st:1,lo:X0+.35,hi:X1-.75}):S.split?(i?{cx:BB,ax:.75,lo:MID+.3,hi:X1-.35}:{cx:BA,ax:.75,lo:X0+.35,hi:MID-.3}):(i?null:{cx:CX,ax:1.9,lo:X0+.35,hi:X1-.75});
- const up=V3(0,1,0),A=V3(),B=V3(),D=V3(),hp=V3(0,.36,-.14);
+ const up=V3(0,1,0),A=V3(),B=V3(),D=V3();
  function robotStep(dt){
   const f=1-Math.exp(-dt*3),az=1.2;
   for(let i=0;i<2;i++){
-   const r=RB[i],br=BR[i],p=path(i);
-   r.Rg.visible=br.r.visible=!!p;
+   const r=cur(i),br=BR[i],p=path(i),ot=(RG?(r===RG[i]?RP[i]:RG[i]):null);
+   if(ot)ot.Rg.visible=false;
+   r.Rg.visible=!!p;br.r.visible=!!p&&!S.hide.gantry;
    if(!p){br.b.position.x+=(X1-.35-br.b.position.x)*f;br.t.position.z+=(CZ-br.t.position.z)*f;continue}
    if(S.walk&&!p.st){const v=Math.hypot(p.ax*Math.sin(pt[i]),az*Math.cos(pt[i]));pt[i]+=.42*dt/v;dist[i]+=.42*dt}
    const x=p.st?RM[0]:p.cx+p.ax*Math.cos(pt[i]),z=p.st?RM[1]:CZ+az*Math.sin(pt[i]);
@@ -661,7 +795,7 @@ function build(){
    br.b.position.x+=(Math.min(p.hi,Math.max(p.lo,x))-br.b.position.x)*f;
    br.t.position.z+=(Math.min(PZ[1]-.4,Math.max(PZ[0]+.4,z))-br.t.position.z)*f;
    r.Rg.updateMatrixWorld(true);
-   A.set(br.b.position.x,2.23+GY(),br.t.position.z);B.copy(hp);r.torso.localToWorld(B);Wg.worldToLocal(B);
+   A.set(br.b.position.x,2.23+GY(),br.t.position.z);B.copy(r.hp);r.torso.localToWorld(B);Wg.worldToLocal(B);
    D.subVectors(A,B);const L=D.length();
    br.r.position.addVectors(A,B).multiplyScalar(.5);br.r.scale.set(1,L,1);br.r.quaternion.setFromUnitVectors(up,D.normalize());
   }
@@ -677,7 +811,7 @@ function build(){
   const cols=new Map(),q=new THREE.Quaternion(),m4=new THREE.Matrix4(),sc=V3(),ps=V3(),v=V3();
   const tb=new THREE.BoxGeometry(2,2,2),tc=new THREE.CylinderGeometry(1,1,1,10,1).rotateX(Math.PI/2);
   const put=(g,tp,x,y,z,sx,sy,sz,qa,hx)=>{
-   const key=g.c.join(),o=cols.get(key)||(cols.set(key,{c:g.c,P:[],N:[],I:[],n:0,fl:/^(cable_protector|charging_strip)$/.test(g.part)}),cols.get(key));
+   const cls=g.part==='roof_top'||g.part==='under_board'?'kitroof':g.part==='curtain'?'kitcurtain':'',key=g.c.join()+'|'+cls+'|'+(/^(cable_protector|charging_strip)$/.test(g.part)?1:0),o=cols.get(key)||(cols.set(key,{c:g.c,cls,P:[],N:[],I:[],n:0,fl:/^(cable_protector|charging_strip)$/.test(g.part)}),cols.get(key));
    q.set(qa?qa[0]:0,qa?qa[1]:0,qa?qa[2]:0,qa?qa[3]:1);m4.compose(ps.set(x,y,z),q,sc.set(sx,sy,sz));
    const pa=tp.attributes.position,na=tp.attributes.normal;
    for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m4);o.P.push(v.x,v.y,v.z);v.fromBufferAttribute(na,i).applyQuaternion(q);o.N.push(v.x,v.y,v.z)}
@@ -693,10 +827,12 @@ function build(){
    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.N,3));
    g.setIndex(new THREE.BufferAttribute(new Uint32Array(o.I),1));g.computeBoundingSphere();
    const al=o.c[3],m=M(new THREE.Color(o.c[0],o.c[1],o.c[2]),al<1?{transparent:true,opacity:al,depthWrite:false}:{});
-   const me=new THREE.Mesh(g,m);me.castShadow=al>=1&&!o.fl;me.receiveShadow=true;if(al<1)me.renderOrder=2;add(me,KM);
+   const me=new THREE.Mesh(g,m);me.castShadow=al>=1&&!o.fl;me.receiveShadow=true;if(al<1)me.renderOrder=2;add(me,KM);if(o.cls)OC[o.cls].push(me);
   }
  }
  KM.visible=S.kit&&!!KIT;
+ const LG={gantry:'gantry',bridge:'gantry',trolley:'gantry',postPad:'gantry',curtain:'curtains',camHi:'cameras',door:'walls',louver:'walls',ac:'walls',wallB:'walls',wallPad:'walls',partition:'walls',desk:'furniture',desk2:'furniture',bench:'furniture',bench2:'furniture',printers:'furniture',shelf:'furniture',cart:'furniture',pillar:'furniture'};
+ applyHide=()=>{for(const k in OC)OC[k].forEach(o=>{o.visible=!S.hide[k]});kick()};applyHide();
 
  // labels
  const lw=$('labels');
@@ -711,7 +847,8 @@ function build(){
  lab('printers',V3(-4.6,2.2,-.41),inL);
  lab('trolley',()=>V3(BR[0].b.position.x,S.gh-.9,BR[0].t.position.z));
  lab('camHi',()=>{let b=CAMS[0],d=1e9;if(!b)return V3(0,-9,0);for(const c of CAMS){const e=Math.hypot(c.p.x-BB-.5,-c.p.z-PZ[1]);if(e<d){d=e;b=c}}return V3(b.p.x,b.p.y+.12,-b.p.z)});
- lab('robot',()=>V3(RB[0].Rg.position.x,1.5,RB[0].Rg.position.z));
+ const tickAt=h=>()=>{const v=V3(HX,h,0);cur(0).Rg.localToWorld(v);return Wg.worldToLocal(v)},perfOn=()=>cur(0).Rg.visible;
+ lab('hG',tickAt(HG),perfOn);lab('hP',tickAt(HP),perfOn);
  lab('curtain',()=>V3(-.8,S.gh-.7,Z1));
  lab('outer',V3(6.6,.03,.6));
  lab('rubber',V3(3.6,.04,-2.2));
@@ -734,6 +871,7 @@ function build(){
   lw.hidden=!S.lab;if(!S.lab)return;
   const W=lw.clientWidth,H=lw.clientHeight,put=[];
   for(const l of LABS){
+   if(LG[l.k]&&S.hide[LG[l.k]]){l.el.style.visibility='hidden';continue}
    pv.copy(typeof l.p==='function'?l.p():l.p);pv.z=-pv.z;pv.project(cam);
    let show=pv.z>-1&&pv.z<1&&Math.abs(pv.x)<1.02&&Math.abs(pv.y)<1.02&&(!l.side||l.side());
    if(show){
@@ -801,6 +939,10 @@ function build(){
   S.layout=(layFor(S.n,S.gh)||{}).id||'';
   frame();
  }
+ $('perf').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b&&!b.hidden){S.perf=b.dataset.p;press();writeHash();kick()}});
+ $('shows').addEventListener('change',e=>{const c=e.target.closest('input[data-k]');if(c){S.hide[c.dataset.k]=!c.checked;applyHide();writeHash()}});
+ $('hideObs').addEventListener('click',()=>{OBS.forEach(k=>S.hide[k]=true);applyHide();perfUI();writeHash()});
+ $('showAll').addEventListener('click',()=>{S.hide={};applyHide();perfUI();writeHash()});
  $('views').addEventListener('click',e=>{const b=e.target.closest('button[data-v]');if(b&&!b.disabled)go(b.dataset.v)});
  const tg=(id,k,f)=>$(id).addEventListener('click',()=>{S[k]=!S[k];press();f&&f()});
  tg('tKit','kit',()=>{KM.visible=S.kit&&!!KIT});tg('tXray','xray');tg('tLab','lab');
@@ -810,8 +952,8 @@ function build(){
  $('rec').addEventListener('click',()=>setup(REC.n,REC.gh));
  $('covH').addEventListener('input',e=>{S.h=+e.target.value;$('covHv').textContent=S.h.toFixed(1)+' m';coverage()});
  $('ceil').addEventListener('input',e=>{S.H=+e.target.value;ceil()});
- $('reset').addEventListener('click',()=>{Object.assign(S,{xray:true,lab:true,kit:!!KIT,cov:false,fr:false,h:1,H:4.5});KM.visible=S.kit;frG.visible=false;ceil();coverage();go('all')});
- window.__lab3d={R,S,cam,ctl,kick:()=>kick(),go,setup}; // handle for the page tests
+ $('reset').addEventListener('click',()=>{Object.assign(S,{xray:true,lab:true,kit:!!KIT,cov:false,fr:false,h:1,H:4.5,hide:{}});applyHide();writeHash();KM.visible=S.kit;frG.visible=false;ceil();coverage();go('all')});
+ window.__lab3d={R,S,cam,ctl,kick:()=>kick(),go,setup,OC,RP,RG,cur,HG,HP}; // handle for the page tests
 }
 
 $('lang').addEventListener('click',()=>{S.lang=S.lang==='ko'?'en':'ko';txt()});
