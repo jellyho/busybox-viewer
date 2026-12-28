@@ -966,3 +966,8 @@ details.hubwait{display:block}
 #g-drive-pegboard .gfig { display: block; }
 #g-drive-pegboard .gfig .gzoomb { display: block; width: fit-content; max-width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 #g-drive-pegboard .gfig img { width: auto; max-width: 100%; height: auto; display: block; }
+
+/* b13o: guide tables scroll sideways inside their own box (390 px) */
+.guide .mxwrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.guide table.gtab { min-width: 560px; }
+.guide table.gtab th, .guide table.gtab td { min-width: 110px; }
