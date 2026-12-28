@@ -98,6 +98,19 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
 .ck{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px;cursor:pointer}
 .ck input{width:20px;height:20px;accent-color:var(--y);flex:none;margin:0}
 .shbar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}.shbar button{flex:1 1 120px;padding:0 8px}
+#trkL{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#trkL .tn{position:absolute;left:0;top:0;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;font-size:12px;font-weight:800;line-height:1;pointer-events:auto;display:grid;place-items:center;visibility:hidden;touch-action:manipulation}
+#trkL .tn[aria-pressed=true]{outline:3px solid var(--y);outline-offset:1px}
+@media(pointer:coarse){#trkL .tn{width:34px;height:34px;font-size:14px}}
+#trkTip{position:absolute;left:0;top:0;width:min(250px,calc(100% - 16px));padding:9px 11px;border-radius:8px;background:rgba(12,13,15,.94);border:1px solid #4a4d53;color:#f4f2ee;font-size:13px;line-height:1.4;z-index:3;pointer-events:auto}
+#trkTip b{font-weight:800}#trkTip .x{position:absolute;right:2px;top:2px;min-height:30px;width:30px;padding:0;background:transparent;border:0;font-size:18px}
+#trkTip p{margin:2px 0}
+#trkBox select{width:100%;min-height:44px;font:inherit;font-size:15px;color:inherit;background:#26282c;border:1px solid #3a3d42;border-radius:6px;padding:0 8px}
+#trkBox .seg{margin:6px 0}
+#trkBar{height:12px;border-radius:3px;border:1px solid #4a4d53;margin:4px 0 0}
+#trkTicks{display:flex;justify-content:space-between;font-size:12px;color:#aeaba4}
+#trkSum p,#trkCard p{margin:4px 0}
+#trkCard{border-top:1px solid #2b2d31;margin-top:8px;padding-top:6px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -114,6 +127,7 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
  <div class="main">
   <div id="view">
    <div id="labels"></div>
+   <div id="trkL"></div><div id="trkTip" hidden role="status"></div>
    <div id="msg" data-t="loading">Loading 3D…</div>
   </div>
   <div class="vbar" id="views" role="group" data-label="vGroup">
@@ -132,6 +146,19 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
     <div class="seg" id="perf" role="group" data-label="perfL"><button type="button" data-p="g1" data-t="perfG">G1 robot</button><button type="button" data-p="person" data-t="perfP">Person (1.78 m)</button></div>
     <span id="perfH"></span></div>
    <p class="small" data-t="perfNote"></p>
+  </section>
+
+  <section id="trkBox" hidden>
+   <div class="hrow"><h2 id="trkH"></h2></div>
+   <button type="button" class="tg" id="tTrk" aria-pressed="true"><span id="trkTg"></span><i></i></button>
+   <label for="trkJob" class="small" id="trkJobL" style="display:block;margin-top:8px"></label>
+   <select id="trkJob"></select>
+   <div class="seg" id="trkMet" role="group"><button type="button" data-m="body"></button><button type="button" data-m="hands"></button></div>
+   <div id="trkBar"></div><div id="trkTicks"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50 %</span></div>
+   <p class="small" id="trkLeg"></p>
+   <div id="trkSum" class="small"></div>
+   <div id="trkCard" class="small"></div>
+   <p class="small" id="trkNote"></p>
   </section>
 
   <section id="res" aria-live="polite">
@@ -400,8 +427,56 @@ function press(){
  result();kick();
 }
 
+// b13v: tracking by camera (trk.json = per_camera.json of the IKEA-kit job replay; model visibility counts, not measurements)
+const TRK={d:null,on:true,job:'all',met:'body',sel:-1,hov:-1,paint:()=>{},sync:()=>{}};
+const TR={en:{h:'Tracking by camera position',tg:'Colour the cameras by what they see',job:'Job',all:'All jobs (19)',body:'Body markers',hands:'Hand-back markers',
+ leg:'Colour = share of marker-frames this camera sees (darker = more). Tap or hover a camera number for its figures.',
+ note:'Model numbers, not measurements: a marker counts as seen when the camera has it in view and in range, within 75 degrees of the marker normal, with a clear line. No reflections, calibration or marker swaps; no glove or finger markers. The performer is the G1 robot replaying the job motions, whatever the performer button above says. In a single job the blocker figures stay those of all jobs (marked *).',
+ tit:'Seen by this camera',seen:'Body markers seen',hseen:'Hand-back markers seen',crit:'Critical share, body',critd:'of body marker-frames: without this camera the marker would drop below 2 cameras',crit3:'below 3 cameras',
+ blk:'What blocks it most',away:'marker faces away from the camera',kit:'the kit',own:'own body',cart:'the Cart',out:'outside field of view or range',lost:'of the views it loses',largest:'largest named blocker',allonly:'(figure for all jobs)',
+ cam:'Camera',allS:'All jobs',seenS:'Body seen',handsS:'hands',critS:'Critical (2 / 3 cameras):',blkS:'Lost views:',awayS:'facing away',sumAll:(b,h,b3,h3)=>`All 19 jobs: whole body seen by 2 or more cameras in ${b} % of marker-frames (3 or more: ${b3} %), hands ${h} % (${h3} %).`,
+ sumJob:(j,b,h,w,wb)=>`${j}: whole body seen by 2 or more cameras in ${b} % of marker-frames, hands ${h} %. Weakest stretch: ${w} (body ${wb} %).`,close:'Close'},
+ ko:{h:'카메라 위치별 추적',tg:'카메라가 보는 정도로 색칠',job:'작업',all:'모든 작업 (19)',body:'몸 마커',hands:'손등 마커',
+ leg:'색 = 이 카메라가 본 마커 프레임 비율(진할수록 많이 봄). 카메라 번호를 누르거나 올리면 숫자가 나와요.',
+ note:'모델 숫자이고 실제 측정이 아니에요. 카메라 시야·거리 안, 마커 방향 75도 안, 시선이 막히지 않으면 본 것으로 세요. 반사, 보정, 마커 뒤바뀜, 장갑·손가락 마커는 없어요.',
+ tit:'이 카메라가 본 비율',seen:'본 몸 마커',hseen:'본 손등 마커',crit:'몸 마커에 결정적',critd:'(몸 마커 프레임 중 이 카메라가 빠지면 2대 아래로 떨어지는 비율)',crit3:'3대 아래',
+ blk:'가장 많이 막는 것',away:'마커가 카메라 반대쪽을 향함',kit:'키트',own:'로봇 몸',cart:'카트',out:'시야·거리 밖',lost:'(잃는 시야 중)',largest:'가장 큰 가림',allonly:'(전체 작업 값)',
+ cam:'카메라',allS:'전체',seenS:'몸',handsS:'손',critS:'결정적(2대/3대):',blkS:'잃는 시야:',awayS:'반대 방향',sumAll:(b,h,b3,h3)=>`19개 작업 전체: 몸 마커 프레임의 ${b} %를 2대 이상이 봄(3대 이상 ${b3} %), 손 ${h} %(${h3} %).`,
+ sumJob:(j,b,h,w,wb)=>`${j}: 몸 ${b} %, 손 ${h} %를 2대 이상이 봄. 가장 약한 구간: ${w}(몸 ${wb} %).`,close:'닫기'}};
+const trkRamp=v=>{const x=Math.max(0,Math.min(1,v/50)),A=[[232,241,250],[107,174,214],[33,113,181],[8,48,107]],p=x*3,i=Math.min(2,p|0),f=p-i,a=A[i],b=A[i+1];return a.map((c,k)=>Math.round(c+(b[k]-c)*f))};
+const trkCss=v=>{const c=trkRamp(v);return`rgb(${c[0]},${c[1]},${c[2]})`};
+const trkCur=()=>TRK.job==='all'?TRK.d.all:TRK.d.jobs[TRK.job];
+const trkF=x=>(+x).toFixed(1);
+function trkInfo(i,short){
+ const t=TR[S.lang],D=TRK.d,c=trkCur(),bk=D.blockers[i];
+ const jn=TRK.job==='all'?t.all:TRK.job+' '+D.jobs[TRK.job].title;
+ const nm=t[({kit:'kit','own body':'own',Cart:'cart'})[bk.name]||'kit']||bk.name;
+ if(short)return`<p><b>${t.cam} ${i+1}</b> · ${TRK.job==='all'?t.allS:TRK.job}</p><p>${t.seenS} <b>${trkF(c.body[i])} %</b> · ${t.handsS} <b>${trkF(c.hands[i])} %</b></p><p>${t.critS} <b>${(+c.c2[i]).toFixed(2)} %</b> / ${(+c.c3[i]).toFixed(2)} %</p><p>${t.blkS} ${t.awayS} ${trkF(bk.away)} %, ${nm} ${trkF(bk.share)} %${TRK.job==='all'?'':'*'}</p>`;
+ return`<p><b>${t.cam} ${i+1}</b> · ${jn}</p><p>${t.seen}: <b>${trkF(c.body[i])} %</b><br>${t.hseen}: <b>${trkF(c.hands[i])} %</b></p>
+ <p>${t.crit}: <b>${(+c.c2[i]).toFixed(2)} %</b> (exactly 2 cameras see the marker, so losing this one drops it below 2); ${(+c.c3[i]).toFixed(2)} % for exactly 3.</p>
+ <p>${t.blk} ${t.allonly}: ${t.away} in <b>${trkF(bk.away)} %</b> ${t.lost}; ${t.largest}: ${nm} ${trkF(bk.share)} %; ${t.out} ${trkF(bk.fov)} %.</p>`}
+function trkText(){
+ if(!TRK.d)return;const t=TR[S.lang],D=TRK.d;
+ $('trkBox').hidden=false;$('trkH').textContent=t.h;$('trkTg').textContent=t.tg;$('trkJobL').textContent=t.job;
+ const sel=$('trkJob');if(!sel.options.length||sel.dataset.l!==S.lang){sel.dataset.l=S.lang;sel.innerHTML=`<option value="all">${t.all}</option>`+Object.keys(D.jobs).map(k=>`<option value="${k}">${k} ${D.jobs[k].title} (${Math.round(D.jobs[k].b2)} %)</option>`).join('');sel.value=TRK.job}
+ $('trkMet').children[0].textContent=t.body;$('trkMet').children[1].textContent=t.hands;
+ [...$('trkMet').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===TRK.met));
+ $('tTrk').setAttribute('aria-pressed',TRK.on);
+ $('trkBar').style.background='linear-gradient(90deg,'+[0,10,20,30,40,50].map(v=>trkCss(v)+' '+v*2+'%').join(',')+')';
+ $('trkLeg').textContent=t.leg;$('trkNote').textContent=t.note;
+ $('trkSum').innerHTML='<p>'+(TRK.job==='all'?t.sumAll(trkF(D.all.b2),trkF(D.all.h2),trkF(D.all.b3),trkF(D.all.h3)):t.sumJob(TRK.job+' '+D.jobs[TRK.job].title,Math.round(D.jobs[TRK.job].b2),Math.round(D.jobs[TRK.job].h2),D.jobs[TRK.job].weak.stretch,D.jobs[TRK.job].weak.body))+'</p>';
+ $('trkCard').innerHTML=TRK.sel>=0?trkInfo(TRK.sel):'';
+ TRK.paint();
+}
+function trkUI(){
+ $('tTrk').addEventListener('click',()=>{TRK.on=!TRK.on;if(!TRK.on){TRK.sel=-1;TRK.hov=-1}trkText();kick()});
+ $('trkJob').addEventListener('change',e=>{TRK.job=e.target.value;trkText();kick()});
+ $('trkMet').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(b){TRK.met=b.dataset.m;trkText();kick()}});
+ trkText();
+}
 function start(){
  press();txt();
+ jf('trk.json').then(d=>{if(d&&d.jobs&&d.all){TRK.d=d;trkUI();kick()}});
  if(!window.THREE||!THREE.OrbitControls){$('msg').textContent=T[S.lang].fail;return}
  Promise.all([jf('cam_layouts.json'),jf('kit_lite.json'),jf('g1_lite.json'),fetch(bu('g1_lite.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)]).then(([l,k,gj,gb])=>{
   if(gj&&gb&&Array.isArray(gj.meshes)&&gb.byteLength>1000){gj.hG=Math.round(gj.height_standing_keyframe_m*100)/100;GD={j:gj,buf:gb}}
@@ -969,9 +1044,52 @@ function build(){
   padW.opacity=cMat.b.opacity;padW.depthWrite=cMat.b.depthWrite;
   robotStep(dt);
   R.render(scene,cam);
+  trkSync();
   labels();
  }
 
+ // b13v: one colour sphere + number button per ring camera
+ const trkG=add(new THREE.Group(),scene),trkGeo=new THREE.SphereGeometry(.13,20,14),trkEl=[],trkM=[];let trkKey='';
+ const trkTip=$('trkTip');
+ function trkBuild(){
+  trkG.children.slice().forEach(o=>{o.material.dispose();trkG.remove(o)});trkM.length=0;trkEl.length=0;$('trkL').innerHTML='';
+  CAMS.forEach((c,i)=>{
+   const m=new THREE.Mesh(trkGeo,new THREE.MeshBasicMaterial({color:0x6baed6}));m.position.set(c.p.x,c.p.y+.26,c.p.z);trkG.add(m);trkM.push(m);
+   const b=document.createElement('button');b.type='button';b.className='tn';b.textContent=i+1;b.setAttribute('aria-pressed','false');
+   b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){TRK.hov=i;kick()}});
+   b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){TRK.hov=-1;kick()}});
+   b.addEventListener('click',()=>{TRK.sel=TRK.sel===i?-1:i;trkText();kick()});
+   $('trkL').appendChild(b);trkEl.push(b)});
+  trkKey=CAMS.length+':'+(CAMS[0]?CAMS[0].p.x+','+CAMS[0].p.y:'');TRK.paint();
+ }
+ TRK.paint=()=>{
+  if(!TRK.d)return;const c=trkCur()[TRK.met];
+  trkM.forEach((m,i)=>m.material.color.set(trkCss(c[i])));
+  trkEl.forEach((b,i)=>{const v=c[i];b.style.background=trkCss(v);b.style.color=v>=24?'#fff':'#0b2545';b.setAttribute('aria-pressed',String(TRK.sel===i));b.setAttribute('aria-label',TR[S.lang].cam+' '+(i+1)+', '+trkF(v)+' %')});
+  kick();
+ };
+ function trkSync(){
+  const on=!!(TRK.d&&TRK.on&&CAMS.length);
+  if(on&&trkKey!==CAMS.length+':'+(CAMS[0]?CAMS[0].p.x+','+CAMS[0].p.y:''))trkBuild();
+  trkG.visible=on;$('trkL').hidden=!on;
+  if(!on){trkTip.hidden=true;return}
+  const W=view.clientWidth,H=view.clientHeight,pv=new THREE.Vector3(),sz=trkEl[0]&&trkEl[0].offsetWidth||26;let at=null;
+  trkEl.forEach((b,i)=>{
+   pv.set(CAMS[i].p.x,CAMS[i].p.y+.26,CAMS[i].p.z).project(cam);
+   const ok=pv.z>-1&&pv.z<1&&Math.abs(pv.x)<1.05&&Math.abs(pv.y)<1.05,x=(pv.x+1)/2*W,y=(1-pv.y)/2*H;
+   b.style.visibility=ok?'visible':'hidden';b.style.transform=`translate(${(x-sz/2)|0}px,${(y-sz/2)|0}px)`;
+   const k=TRK.hov>=0?TRK.hov:TRK.sel;if(ok&&i===k)at=[x,y];
+  });
+  const k=TRK.hov>=0?TRK.hov:TRK.sel;
+  if(at&&k>=0){
+   const tk=[k,TRK.hov<0,TRK.job,TRK.met,S.lang].join('|');
+   if(trkTip.dataset.k!==tk){trkTip.dataset.k=tk;trkTip.innerHTML=trkInfo(k,true)+(TRK.hov<0?`<button type="button" class="x" aria-label="${TR[S.lang].close}">×</button>`:'');const cb=trkTip.querySelector('.x');if(cb)cb.onclick=()=>{TRK.sel=-1;trkText();kick()}}
+   trkTip.hidden=false;const w=trkTip.offsetWidth,h=trkTip.offsetHeight;
+   let x=Math.max(8,Math.min(W-w-8,at[0]-w/2)),y=at[1]-h-sz/2-8;if(y<8)y=Math.min(H-h-8,at[1]+sz/2+8);
+   trkTip.style.transform=`translate(${x|0}px,${y|0}px)`;
+  }else trkTip.hidden=true;
+ }
+ TRK.sync=trkSync;
  G={coverage,ceil};
  frame();
  go(S.view||'all',true);
@@ -1002,7 +1120,7 @@ function build(){
  window.__lab3d={R,S,cam,ctl,kick:()=>kick(),go,setup,OC,RP,RG,cur,HG,HP}; // handle for the page tests
 }
 
-$('lang').addEventListener('click',()=>{S.lang=S.lang==='ko'?'en':'ko';txt()});
+$('lang').addEventListener('click',()=>{S.lang=S.lang==='ko'?'en':'ko';txt();trkText()});
 start();
 }
 </script>
