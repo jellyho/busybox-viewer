@@ -796,6 +796,7 @@
   }
   function printPlan(rows) {
     const AREA = {}; ((D.prints || {}).areas || []).forEach(a => { AREA[a[0]] = a[1]; });
+    const alt = rows.filter(r => /^fb-/.test(r.id)); rows = rows.filter(r => !/^fb-/.test(r.id));
     const done = rows.filter(r => printState(r) === "done"), wait = rows.filter(r => printState(r) !== "done" && waitWhy(r));
     const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r));
     const onp = rows.filter(r => printState(r) === "printing");     // v148b: on the printer (purchase/print_log.md)
@@ -803,6 +804,7 @@
     return `<section class="pplan" aria-label="What to print">
       <div class="pp now"><h2>Print now <span>${now.length}</span></h2><p class="muted">Final, and not waiting on any decision.</p>${onp.length ? `<h3 class="ppon">On the printer <span>${onp.length}</span></h3><ul class="ppon">${onp.map(r => item(r, typeof r.printing === "string" ? "Printing since " + r.printing + "." : "Printing.")).join("")}</ul>` : ""}<ul>${now.map(r => item(r, "")).join("")}</ul></div>
       <div class="pp wait"><h2>Don't print yet <span>${wait.length}</span></h2><p class="muted">On hold, pending a redesign or a decision, provisional, or the file is being made.</p><ul>${wait.map(r => item(r, waitWhy(r))).join("")}</ul></div>
+      ${alt.length ? `<details class="pp alt"><summary>Only if the pitch gauge binds <span>${alt.length}</span></summary><p class="muted">The same parts with bosses narrowed at the far fixings. Use them only if the pitch gauge strip does not drop into one row of the board.</p><ul>${alt.map(r => item(r, waitWhy(r))).join("")}</ul></details>` : ""}
       <details class="pp done"><summary>Printed <span>${done.length}</span></summary>${done.length ? `<ul>${done.map(r => item(r, "")).join("")}</ul>` : `<p class="muted">Nothing marked printed yet.</p>`}</details>
     </section>`;
   }
@@ -1589,7 +1591,7 @@
       ${fixedSt(r) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
   }
   function renderModule(M, rows, tabs) {
-    const mine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced").sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+    const allMine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced"), altR = allMine.filter(r => /^fb-/.test(r.id)), mine = allMine.filter(r => !/^fb-/.test(r.id)).sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
     const KP = (D.kitdata || {}).purchases || [], mods = x => ((KP.filter(k => k.id === x.id)[0] || {}).modules || []);
     const buy = ((D.prints || {}).supplies || []).filter(x => ["need", "have", "check", "ordered"].indexOf(x.state) >= 0 && mods(x).indexOf(M.id) >= 0);
     const hasAsm = !!(D.asm || {})[M.id], nNow = mine.filter(r => plateSt(r) === "now").length;
@@ -1599,7 +1601,7 @@
       ${M.line ? `<p class="modline">${esc(M.line)}</p>` : ""}
       ${QS().filter(q => q.status === "open" && (q.modules || []).indexOf(M.id) >= 0).map(q => `<p class="modq"><a href="#/questions/${esc(q.id)}"><b>Open question ${esc(q.id)}:</b> ${esc(q.question)} &rarr;</a></p>`).join("")}
       ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="agreen">green</b> printed · <b class="aamber">amber</b> printing · light grey to print · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
-      <section class="sec" id="hub-plates"><h2>Plates to print</h2>${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}</section>
+      <section class="sec" id="hub-plates"><h2>Plates to print</h2>${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}${altR.length ? `<details class="altplates" id="hub-alt"><summary>Only if the pitch gauge binds (${altR.length})</summary><p class="muted">The same parts with bosses narrowed at the far fixings. Use them only if the pitch gauge strip does not drop into one row of the board.</p><div class="mplates">${altR.map(plateRow).join("")}</div></details>` : ""}</section>
       <section class="sec" id="hub-buy"><h2>To buy</h2>${buy.length ? `<div class="mxwrap"><table class="deck mbuy"><thead><tr><th>Item</th><th>Qty</th><th></th></tr></thead><tbody>${buy.map(x => `<tr><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</td><td class="no">${esc(x.qty)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing to buy for this module.</p>`}</section>
       <p class="modmore">${guides.map(g => `<a href="#/instructions/guide/${esc(g.id)}">Guide: ${esc(g.title)}</a>`).join(" · ")}${guides.length ? " · " : ""}<a href="#/notes/${esc(M.id)}">Steps, drawings, notes and history &rarr;</a></p>
     </div>`;

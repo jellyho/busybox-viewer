@@ -971,3 +971,4 @@ details.hubwait{display:block}
 .guide .mxwrap { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
 .guide table.gtab { min-width: 560px; }
 .guide table.gtab th, .guide table.gtab td { min-width: 110px; }
+.altplates { margin-top: 14px; } .altplates > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
