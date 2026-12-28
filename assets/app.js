@@ -381,6 +381,7 @@
   });
 
   // ---------- pages ----------
+  const vglobal = () => (D.vglobal ? `<p class="klim vnote vglobal"><b>All job videos:</b> ${esc(D.vglobal)}</p>` : "");
   const tiles = ids => `<div class="tiles">${ids.map(id => tile(JOB[id])).join("")}</div>`;
 
   function renderStory() {
@@ -396,7 +397,7 @@
       <section class="sides2">${sidePic("house")}${sidePic("factory")}</section>
       <section class="sec"><h2>How the jobs connect</h2>${flowBlock()}</section>
       <section class="sec"><h2>Jobs</h2>
-        <h3 class="grp h">House</h3>${tiles(HIDS)}
+        ${vglobal()}<h3 class="grp h">House</h3>${tiles(HIDS)}
         <h3 class="grp f">Factory</h3>${tiles(FIDS)}</section>
     </div>`;
     mountFlow();
@@ -408,7 +409,7 @@
       <div class="pagehead ${side}"><h1>${esc(S.title)}</h1><span class="count">${S.jobs.length} jobs${nv ? ` &middot; ${nv} video${nv === 1 ? "" : "s"}` : ""}</span></div>
       <section class="ov ${side}" id="ov" data-side="${side}" aria-label="${esc(S.title)}: the jobs in story order"></section>
       ${S.image ? `<figure class="scene">${sceneImg(side, S.title)}${rackSwitch(side)}</figure>` : ""}
-      ${tiles(S.jobs)}
+      ${vglobal()}${tiles(S.jobs)}
       ${hasConn(S.jobs) ? `${side === "factory" && !FF ? "" : `<section class="sec"><h2>How the ${side} jobs connect</h2>${ffBlock(side)}</section>`}${jobOrder(side)}` : ""}
     </div>`;
     drawOverview(); mountFlow();
