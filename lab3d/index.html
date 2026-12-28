@@ -88,10 +88,11 @@ summary::before{content:"";width:8px;height:8px;border-right:2px solid #aeaba4;b
 details[open]>summary::before{transform:rotate(45deg)}
 summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
 .mut{font-weight:400;color:#aeaba4}
-#perfBox{margin:0;padding:10px 10px 12px}
-#perfBox .prow{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px}
-#perfBox .prow>b{font-weight:800;font-size:15px}
-#perfBox .seg{flex:0 1 auto}#perfBox .seg button{flex:0 0 auto;padding:0 12px}
+#perfBox{margin:0;padding:0}
+#perfBox .prow{display:grid;gap:8px}
+#perfBox .prow>b{font-weight:800;font-size:17px}
+#perfBox .seg{flex-wrap:nowrap}#perfBox .seg button{flex:1 1 0;min-height:52px;font-size:16px;padding:0 8px}
+.vbar .hs{border-color:#6a6d74}
 #perfH{font-size:14px;color:#d4d1cb}
 .ck{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px;cursor:pointer}
 .ck input{width:20px;height:20px;accent-color:var(--y);flex:none;margin:0}
@@ -120,16 +121,18 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <button type="button" data-v="desk" data-t="vDesk">From the desk</button>
    <button type="button" data-v="cam" data-t="vCam">Camera view</button>
    <button type="button" data-v="bench" data-t="vBench">Benchmark</button>
+   <button type="button" id="hideObs" class="hs" data-t="shHide">Hide obstructions</button><button type="button" id="showAll" class="hs" data-t="shAll">Show all</button>
    <button type="button" class="rst" id="reset" data-t="vReset">Reset view</button>
   </div>
-  <div id="perfBox">
+ </div>
+ <aside class="panel">
+  <section id="perfBox">
    <div class="prow"><b data-t="perfL">Performer:</b>
     <div class="seg" id="perf" role="group" data-label="perfL"><button type="button" data-p="g1" data-t="perfG">G1 robot</button><button type="button" data-p="person" data-t="perfP">Person (1.78 m)</button></div>
     <span id="perfH"></span></div>
    <p class="small" data-t="perfNote"></p>
-  </div>
- </div>
- <aside class="panel">
+  </section>
+
   <section id="res" aria-live="polite">
    <div class="hrow"><h2 data-t="hRes">Result</h2><span class="badge" id="badge"></span></div>
    <p class="cfg" id="cfg"></p>
@@ -161,7 +164,6 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <div class="ro" id="kitRo"><h4 data-t="roH">The kit in the cage</h4><ul><li data-t="ro1"></li><li data-t="ro3"></li><li data-t="ro4"></li></ul></div>
    <h3 data-t="hShow" style="margin:12px 0 2px">Show</h3>
    <div id="shows"></div>
-   <div class="shbar"><button type="button" id="hideObs" data-t="shHide">Hide obstructions</button><button type="button" id="showAll" data-t="shAll">Show all</button></div>
    <p class="small" data-t="shHint"></p>
    <button type="button" class="tg" id="tCov" aria-pressed="false" style="margin-top:8px"><span data-t="tCov">Coverage picture</span><i></i></button>
    <div id="covBox" hidden>
@@ -282,7 +284,8 @@ if(reduce)S.walk=false;
 
 const LABS=[];
 let LAY=[],KIT=null,GD=null,kick=()=>{},applyHide=()=>{}; // camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
-const jf=u=>fetch(u).then(r=>r.ok?r.json():null).catch(()=>null);
+const BV=new URLSearchParams(location.search).get('v')||'',bu=u=>u+(BV?'?v='+encodeURIComponent(BV):'');
+const jf=u=>fetch(bu(u)).then(r=>r.ok?r.json():null).catch(()=>null);
 const layFor=(n,g)=>LAY.find(x=>x.gh===g&&x.cameras.length===n)||null;
 let G=null; // 3D state once built
 
@@ -366,7 +369,7 @@ function press(){
 function start(){
  press();txt();
  if(!window.THREE||!THREE.OrbitControls){$('msg').textContent=T[S.lang].fail;return}
- Promise.all([jf('cam_layouts.json'),jf('kit_lite.json'),jf('g1_lite.json'),fetch('g1_lite.bin').then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)]).then(([l,k,gj,gb])=>{
+ Promise.all([jf('cam_layouts.json'),jf('kit_lite.json'),jf('g1_lite.json'),fetch(bu('g1_lite.bin')).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null)]).then(([l,k,gj,gb])=>{
   if(gj&&gb&&Array.isArray(gj.meshes)&&gb.byteLength>1000){gj.hG=Math.round(gj.height_standing_keyframe_m*100)/100;GD={j:gj,buf:gb}}
   else{$('perf').querySelector('[data-p=g1]').hidden=true;S.perf='person'}
   const ok3=a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite);

@@ -1705,8 +1705,9 @@
     const fig = b => `<figure class="gfig labfig" style="--ar:${(b.w / b.h).toFixed(3)}"><button type="button" class="gzoomb" data-src="${esc(b.png)}" aria-label="Open the figure full size"><img src="${esc(b.png)}" width="${b.w}" height="${b.h}" alt="${esc(b.cap)}" loading="lazy"></button>
       <figcaption>${esc(b.cap)} <a class="labdl" href="${esc(b.svg)}" download>Download SVG</a></figcaption></figure>`;
     // the 3D view: a page of its own in lab3d/, same origin, no sandbox (it fetches its two JSON files)
-    const v3d = b => `<div class="lab3d"><iframe src="${esc(b.view3d)}" title="3D view of the lab" allowfullscreen></iframe>
-      <p class="lab3dl"><a href="${esc(b.view3d)}" target="_blank" rel="noopener">Open the 3D view in its own tab</a></p></div>`;
+    const lab3u = u => u + "?v=" + encodeURIComponent(window.LAB3D || "");      // b13i: the 3D page and its files change with this stamp, so no visitor keeps an old copy
+    const v3d = b => `<div class="lab3d"><iframe src="${esc(lab3u(b.view3d))}" title="3D view of the lab" allowfullscreen></iframe>
+      <p class="lab3dl"><a href="${esc(lab3u(b.view3d))}" target="_blank" rel="noopener">Open the 3D view in its own tab</a></p></div>`;
     const blk = (b, src) => b.view3d ? v3d(b) : b.fig ? fig(b) : b.table ? tbl(b.table)
       : b.p ? (/^\*\*[^*]+\*\*$/.test(b.p) ? `<h3>${esc(b.p.slice(2, -2))}</h3>` : `<p${/^\*[^*]+\*$/.test(b.p) ? ' class="lablead"' : ""}>${inl(b.p, src)}</p>`)
       : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x, src)}</li>`).join("")}</ol>`
