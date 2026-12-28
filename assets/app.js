@@ -1709,7 +1709,9 @@
     const v3d = b => `<div class="lab3d"><iframe src="${esc(lab3u(b.view3d))}" title="3D view of the lab" allowfullscreen></iframe>
       <p class="lab3dl"><a href="${esc(lab3u(b.view3d))}" target="_blank" rel="noopener">Open the 3D view in its own tab</a></p></div>`;
     const vid = b => `<figure class="gfig labfig labvid"><video controls preload="metadata" playsinline src="${esc(b.video)}"></video><figcaption>${esc(b.cap)}</figcaption></figure>`;
-    const blk = (b, src) => b.view3d ? v3d(b) : b.video ? vid(b) : b.fig ? fig(b) : b.table ? tbl(b.table)
+    const rep3d = b => `<div class="lab3d replay3d"><iframe src="${esc(b.replay3d + "?v=" + encodeURIComponent(window.REPLAY3D || ""))}" title="Replay of a job with the camera view" allowfullscreen></iframe>
+      <p class="lab3dl"><a href="${esc(b.replay3d + "?v=" + encodeURIComponent(window.REPLAY3D || ""))}" target="_blank" rel="noopener">Open the replay in its own tab</a></p></div>`;
+    const blk = (b, src) => b.replay3d ? rep3d(b) : b.view3d ? v3d(b) : b.video ? vid(b) : b.fig ? fig(b) : b.table ? tbl(b.table)
       : b.p ? (/^\*\*[^*]+\*\*$/.test(b.p) ? `<h3>${esc(b.p.slice(2, -2))}</h3>` : `<p${/^\*[^*]+\*$/.test(b.p) ? ' class="lablead"' : ""}>${inl(b.p, src)}</p>`)
       : b.ol ? `<ol class="gsteps">${b.ol.map(x => `<li>${inl(x, src)}</li>`).join("")}</ol>`
       : b.ul ? `<ul class="gbul">${b.ul.map(x => `<li>${inl(x, src)}</li>`).join("")}</ul>`

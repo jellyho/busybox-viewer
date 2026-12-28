@@ -957,3 +957,7 @@ details.hubwait{display:block}
 
 /* b13i: a video in the Lab tab (the camera-count and height animations) */
 .labvid video { display: block; width: 100%; max-width: 900px; height: auto; border: 1px solid var(--line); border-radius: var(--r); background: #000; }
+
+/* b13j: the replay page shows the 3D canvas, the scrub bar with the tracking strip and the main controls without inner scrolling (bottom of the controls at 876 px wide, 806 px narrow); the side panel is reached by scrolling inside the frame */
+.lab3d.replay3d iframe { height: 960px; }
+@media (max-width: 760px) { .lab3d.replay3d iframe { height: 860px; } }

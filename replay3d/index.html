@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replay: a job as the mocap cameras would see it</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ef,#0f1012);--ink:light-dark(#151515,#ecebe7);--mut:light-dark(#57544e,#a5a29b);--line:light-dark(#d9d6d0,#2b2d31);--y:#f2b705}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+header{max-width:1400px;margin:0 auto;padding:12px 16px 10px}
+h1{font-weight:800;font-size:clamp(22px,3vw,32px);line-height:1.1;margin:0 0 2px;letter-spacing:-.01em}
+header p{margin:0;max-width:78ch;color:var(--mut);font-size:14px;line-height:1.4}
+button,select{font:inherit;font-size:15px;color:inherit;background:#26282c;border:1px solid #3a3d42;border-radius:6px;min-height:44px;padding:0 14px;cursor:pointer}
+select{width:100%;padding:0 8px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--y);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr);background:#18191c;color:#ecebe7;color-scheme:dark}
+@media(min-width:980px){.stage{grid-template-columns:minmax(0,1fr) 370px}}
+#view{position:relative;height:clamp(380px,62vh,700px);overflow:hidden;touch-action:none;background:radial-gradient(120% 95% at 45% 35%,#34363b,#141517 70%)}
+#view canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+@media(max-width:600px){#view{height:min(44vh,380px);min-height:270px}header p{display:none}}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:#c9c6bf;font-size:15px;padding:16px;text-align:center;pointer-events:none}
+#hud{position:absolute;left:8px;top:8px;right:8px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-size:13px}
+#hud span{background:rgba(12,13,15,.84);padding:3px 8px;border-radius:4px;line-height:1.3}
+.vbar{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#1e1f23;border-top:1px solid #2b2d31;align-items:center}
+.vbar button{min-height:40px;padding:0 11px;font-size:14px}
+.vbar button[aria-pressed=true]{background:var(--y);color:#151515;border-color:var(--y);font-weight:600}
+.vbar .sp{margin-inline-start:auto}
+#tl{padding:6px 10px 10px;background:#1e1f23;border-top:1px solid #2b2d31}
+#tl canvas{display:block;width:100%;height:60px;border-radius:4px;touch-action:none;cursor:pointer;background:#111}
+#scrub{width:100%;height:30px;margin:0 0 2px;accent-color:var(--y)}
+#step{font-size:14px;margin:2px 0 4px;color:#d4d1cb;min-height:21px}
+.tlk{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:12px;color:#aeaba4}
+.tlk button{min-height:34px;font-size:13px;padding:0 9px}
+.panel{padding:14px 16px 22px;display:grid;gap:16px;align-content:start;border-top:1px solid #2b2d31}
+@media(min-width:980px){.main{position:sticky;top:0;align-self:start}.panel{border-top:0;border-left:1px solid #2b2d31}}
+@media(min-width:640px) and (max-width:979px){.panel{grid-template-columns:1fr 1fr}#res,#legB{grid-column:1/-1}}
+h2,h3{margin:0}
+.panel h2{font-size:17px;font-weight:800}
+.panel h3{font-size:13px;font-weight:600;color:#aeaba4;margin:10px 0 6px}
+.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.cell{background:#222428;border-radius:8px;padding:8px 9px 9px}
+.cell h4{margin:0;font-size:12px;font-weight:600;color:#aeaba4}
+.cell b{display:block;font-size:26px;font-weight:800;line-height:1.15}
+.cell small{display:block;font-size:12px;line-height:1.3;color:#d4d1cb}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 60px;padding:0 8px}
+.seg button[aria-pressed=true]{background:var(--y);color:#151515;border-color:var(--y);font-weight:600}
+.tg{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;background:transparent;border:0;border-bottom:1px solid #2b2d31;border-radius:0;padding:0 2px;text-align:start}
+.tg i{flex:none;width:40px;height:24px;border-radius:12px;background:#3a3d42;position:relative;transition:background .2s}
+.tg i::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#ecebe7;transition:transform .2s}
+.tg[aria-pressed=true] i{background:var(--y)}
+.tg[aria-pressed=true] i::after{transform:translateX(16px);background:#151515}
+.small{font-size:13px;color:#aeaba4;margin:6px 0 0;line-height:1.45}
+.warn{color:#ffb38f}
+.chips{display:flex;gap:4px 12px;flex-wrap:wrap;margin-top:6px;font-size:13px;color:#d4d1cb}
+.chips span{display:inline-flex;align-items:center;gap:6px}
+.chips i{width:14px;height:14px;border-radius:50%;display:inline-block;flex:none}
+.chips i.ho{background:transparent;border:3px solid #f0e442}
+.chips i.ln{width:20px;height:0;border-radius:0;border-top:2px solid #56b4e9}
+details{border-top:1px solid #2b2d31;padding-top:4px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"";width:8px;height:8px;border-right:2px solid #aeaba4;border-bottom:2px solid #aeaba4;transform:rotate(-45deg);transition:transform .15s;flex:none}
+details[open]>summary::before{transform:rotate(45deg)}
+label.lb{display:block;font-size:13px;font-weight:600;color:#aeaba4;margin:10px 0 4px}
+#notes{max-width:1400px;margin:0 auto;padding:14px 16px 8px;color:var(--ink)}
+#notes h2{font-size:18px;margin:6px 0}
+#notes li{margin:0 0 5px;font-size:14px;color:var(--mut)}
+#credit{max-width:1400px;margin:0 auto;padding:8px 16px 18px;color:var(--mut);font-size:13px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <h1>Replay: a job as the mocap cameras would see it</h1>
+ <p>A recorded job of the G1 model is played in 3D, then shown as the camera system would reconstruct it: markers, and body and object lines only where enough cameras see them. The counts come from a line-of-sight model, not from a recording.</p>
+</header>
+<div class="stage">
+ <div class="main">
+  <div id="view"><div id="hud"><span id="hudL"></span><span id="hudR"></span></div><div id="msg">Loading 3D…</div></div>
+  <div class="vbar" id="modes" role="group" aria-label="View mode">
+   <button type="button" data-m="task">Task</button><button type="button" data-m="mocap">Mocap</button><button type="button" data-m="both">Both</button>
+   <button type="button" id="play" class="sp">Play</button>
+   <button type="button" data-s="1" class="spd">x1</button><button type="button" data-s="3" class="spd">x3</button>
+  </div>
+  <div id="tl">
+   <div id="step"></div>
+   <input type="range" id="scrub" min="0" max="1" step="1" value="0" aria-label="Time in the job">
+   <canvas id="strip" aria-label="Where tracking is lost: body, hands, objects (top to bottom)"></canvas>
+   <div class="tlk"><span>Tracking by 3+ cameras, rows: body / hands / objects</span>
+    <button type="button" data-l="0">Next loss: body</button><button type="button" data-l="1">hands</button><button type="button" data-l="2">objects</button></div>
+  </div>
+ </div>
+ <aside class="panel">
+  <section id="sel">
+   <h2>Job and cameras</h2>
+   <label class="lb" for="job">Job (loaded when chosen)</label><select id="job"></select>
+   <label class="lb" for="lay">Camera layout</label><select id="lay"></select>
+   <p class="small" id="layInfo"></p>
+  </section>
+  <section id="res" aria-live="polite">
+   <h2>Tracked so far <span class="small" id="resSub"></span></h2>
+   <div class="trio" id="trio"></div>
+   <p class="small" id="resNow"></p>
+  </section>
+  <section>
+   <h3>Show</h3>
+   <button type="button" class="tg" id="tCam" aria-pressed="true"><span>Cameras</span><i></i></button>
+   <button type="button" class="tg" id="tFol" aria-pressed="false"><span>Follow the robot</span><i></i></button>
+   <label class="lb" for="sight">Sight lines to one marker</label><select id="sight"></select>
+   <div class="seg" style="margin-top:8px" id="views"><button type="button" data-v="all">Overview</button><button type="button" data-v="top">Top</button><button type="button" data-v="near">Close</button></div>
+  </section>
+  <section id="legB">
+   <h3>Mocap view legend</h3>
+   <div class="chips"><span><i style="background:#56b4e9"></i>3+ cameras: tracked</span><span><i class="ho"></i>2 cameras: marginal</span><span><i style="background:#d55e00;opacity:.4"></i>0 or 1: lost, faint ghost at the last seen place</span><span><i class="ln"></i>line between two tracked markers</span></div>
+   <p class="small">Markers are drawn about 3 times their real size (14 mm). Body lines join the markers of a segment; object outlines join the markers on an object; a line is drawn only when both of its ends are tracked.</p>
+  </section>
+  <details open id="lim">
+   <summary>What this is, and is not</summary>
+   <ul class="small" style="padding-inline-start:18px;margin:0">
+    <li><b>Line-of-sight counting, not a measured recording.</b> A camera counts a marker when it is inside the field of view of a PrimeX 13W (82 x 70 deg), within 0.3 to 9 m, within 75 deg of the marker normal, and the line is clear of the kit, the objects, the robot's own body and the gantry. No reflections, calibration error or marker swaps.</li>
+    <li><b>Robot model, not a person.</b> The performer is a 1.3 m robot model: shorter and narrower than a person, with different occlusion. Its hands are shown without finger motion, and held objects are attached to the hand by the animation.</li>
+    <li><b>Kit model partly out of date</b> (old drive, old wire station details); parts under 20 mm do not block sight lines.</li>
+    <li>Markers: 47 on the body, 3 on the back of each hand, 3 to 4 on each handled object that is large enough. Objects too small for a 14 mm marker have none.</li>
+    <li>A person performer is not offered here: it would only be a scaled copy of the robot motion, and it is covered in the videos instead.</li>
+   </ul>
+  </details>
+ </aside>
+</div>
+<p id="credit">G1 figure: simplified from the Unitree G1 model of MuJoCo Menagerie (BSD 3-Clause licence, Copyright (c) 2016-2023 HangZhou YuShu TECHNOLOGY CO.,LTD. (&quot;Unitree Robotics&quot;); licence text in g1_LICENSE.txt).</p>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const S={job:'H8',lay:'regular16_h2.2',mode:'both',speed:1,play:false,f:0,cams:true,fol:true,sight:-1};
+{const h=new URLSearchParams(location.hash.slice(1));
+ if(h.get('job'))S.job=h.get('job');if(h.get('layout'))S.lay=h.get('layout');
+ if(['task','mocap','both'].includes(h.get('mode')))S.mode=h.get('mode');
+ if(h.get('speed')==='3')S.speed=3;if(h.get('f')&&isFinite(+h.get('f')))S.f=+h.get('f');if(h.get('cams')==='0')S.cams=false;if(h.get('follow')==='0')S.fol=false;
+ if(h.get('sight')&&isFinite(+h.get('sight')))S.sight=+h.get('sight')}
+let hashT=0;
+function writeHash(){clearTimeout(hashT);hashT=setTimeout(()=>{const p=new URLSearchParams({job:S.job,layout:S.lay,mode:S.mode,f:String(Math.round(S.f))});
+ if(S.speed===3)p.set('speed','3');if(!S.cams)p.set('cams','0');if(!S.fol)p.set('follow','0');if(S.sight>=0)p.set('sight',S.sight);
+ try{history.replaceState(null,'','#'+p)}catch(e){}},200)}
+const fj=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.json()});
+const fb=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u+' '+r.status);return r.arrayBuffer()});
+let LAYS=null,JOBS=null,KIT=null,GD=null,D=null,kick=()=>{};
+const SKY=0x56b4e9;
+
+function boot(){
+ if(!window.THREE||!THREE.OrbitControls){$('msg').textContent='3D could not be loaded (three.js). Check the connection.';return}
+ Promise.all([fj('data/layouts.json'),fj('data/index.json'),fj('kit_lite.json'),fj('g1_lite.json'),fb('g1_lite.bin')]).then(([l,ix,k,gj,gb])=>{
+  LAYS=l;JOBS=ix.jobs;KIT=k;GD={j:gj,buf:gb};
+  if(!JOBS.some(j=>j.id===S.job))S.job=JOBS[0].id;
+  if(!LAYS.layouts.some(x=>x.id===S.lay))S.lay=LAYS.layouts[0].id;
+  $('job').innerHTML=JOBS.map(j=>`<option value="${j.id}">${j.title} (${(j.bytes/1e6).toFixed(1)} MB)</option>`).join('');
+  const kinds={ring:'Evenly spaced ring (all cameras at one height)'};
+  $('lay').innerHTML=Object.keys(kinds).map(kd=>{const a=LAYS.layouts.filter(x=>x.kind===kd);return a.length?`<optgroup label="${kinds[kd]}">${a.map(x=>`<option value="${x.id}">${x.name}</option>`).join('')}</optgroup>`:''}).join('');
+  $('job').value=S.job;$('lay').value=S.lay;
+  build();
+ }).catch(e=>{console.error(e);$('msg').textContent='Data could not be loaded: '+e.message});
+}
+function build(){
+ const view=$('view');
+ const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+ R.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<700?1.5:2));R.setClearColor(0,0);
+ view.insertBefore(R.domElement,view.firstChild);
+ const scene=new THREE.Scene();
+ const cam=new THREE.PerspectiveCamera(42,1.5,.05,120);
+ const ctl=new THREE.OrbitControls(cam,R.domElement);
+ ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.rotateSpeed=.8;ctl.zoomSpeed=.9;ctl.panSpeed=.8;
+ ctl.maxPolarAngle=1.52;ctl.minPolarAngle=.02;ctl.minDistance=.6;ctl.maxDistance=24;ctl.screenSpacePanning=false;
+ // wheel zoom in proportion to the scroll amount (one mouse notch about 4 %, trackpads stay smooth)
+ let dirty=90;kick=()=>{dirty=Math.max(dirty,90)};
+ R.domElement.parentNode.addEventListener('wheel',e=>{
+  if(e.target!==R.domElement)return;e.preventDefault();e.stopPropagation();
+  let dy=e.deltaY*(e.deltaMode===1?33:e.deltaMode===2?400:1);dy=Math.max(-50,Math.min(50,dy));
+  const off=cam.position.clone().sub(ctl.target),d=off.length(),nd=Math.max(ctl.minDistance,Math.min(ctl.maxDistance,d*Math.exp(dy*.0008)));
+  cam.position.copy(ctl.target).add(off.multiplyScalar(nd/d));ctl.update();dirty=Math.max(dirty,2);
+ },{capture:true,passive:false});
+ const V3=(x,y,z)=>new THREE.Vector3(x,y,z);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x45423e,.7));
+ const sun=new THREE.DirectionalLight(0xffffff,.8);sun.position.set(2.5,10,3.5);scene.add(sun);
+ const fill=new THREE.DirectionalLight(0xfff3df,.35);fill.position.set(-6,4,8);scene.add(fill);
+ const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8,metalness:0},o||{}));
+
+ let GANT=null;const GB={};
+ // ---- world: three.js x = plan X, y = height, z = plan Y. Kit frame (x,y,z up) -> world: (1.099 - x, z, y + 0.085), a proper rotation.
+ const KMg=new THREE.Group();KMg.matrixAutoUpdate=false;KMg.matrix.set(-1,0,0,1.099, 0,0,1,0, 0,1,0,.085, 0,0,0,1);KMg.matrixWorldNeedsUpdate=true;scene.add(KMg);
+ const floor=new THREE.Mesh(new THREE.PlaneGeometry(30,30),M(0x2a2c30,{roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.set(1.4,-.002,.6);scene.add(floor);
+ const grid=new THREE.GridHelper(30,60,0x3a3d42,0x303236);grid.position.set(1.4,0,.6);scene.add(grid);
+ // cage floor outline, gantry posts and runways (3.0 m gantry)
+ {const g=new THREE.Group(),mt=M(0x3b3e43,{roughness:.5,metalness:.35});
+  const cg=[-1.53,4.36,-1.40,2.53],pts=[[cg[0],cg[2]],[cg[1],cg[2]],[cg[1],cg[3]],[cg[0],cg[3]],[cg[0],cg[2]]].map(p=>V3(p[0],.01,p[1]));
+  g.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xf2b705})));
+  for(const x of[-1.40,1.415,4.24])for(const y of[2.40,-1.27]){const p=new THREE.Mesh(new THREE.BoxGeometry(.16,2.75,.16),mt);p.position.set(x,1.375,y);g.add(p)}
+  for(const y of[2.40,-1.27]){const r=new THREE.Mesh(new THREE.BoxGeometry(5.9,.25,.14),mt);r.position.set(1.42,2.875,y);g.add(r)}
+  scene.add(g);GANT=g}
+
+ // ---- kit (kit_lite.json), rebuilt for each job so that the parts that move are left out
+ const kitMats=[];let kitGroup=null;
+ function buildKit(hide){
+  if(kitGroup){kitGroup.traverse(o=>{if(o.geometry)o.geometry.dispose()});KMg.remove(kitGroup)}
+  kitGroup=new THREE.Group();kitMats.length=0;KMg.add(kitGroup);
+  const hs=new Set(hide.map(h=>h[0]+'|'+h[1])),cols=new Map(),q=new THREE.Quaternion(),m4=new THREE.Matrix4(),sc=V3(0,0,0),ps=V3(0,0,0),v=V3(0,0,0);
+  const tb=new THREE.BoxGeometry(2,2,2),tc=new THREE.CylinderGeometry(1,1,1,10,1).rotateX(Math.PI/2);
+  const put=(g,tp,x,y,z,sx,sy,sz,qa)=>{const key=g.c.join(),o=cols.get(key)||(cols.set(key,{c:g.c,P:[],N:[],I:[],n:0}),cols.get(key));
+   q.set(qa?qa[0]:0,qa?qa[1]:0,qa?qa[2]:0,qa?qa[3]:1);m4.compose(ps.set(x,y,z),q,sc.set(sx,sy,sz));
+   const pa=tp.attributes.position,na=tp.attributes.normal;
+   for(let i=0;i<pa.count;i++){v.fromBufferAttribute(pa,i).applyMatrix4(m4);o.P.push(v.x,v.y,v.z);v.fromBufferAttribute(na,i).applyQuaternion(q);o.N.push(v.x,v.y,v.z)}
+   for(const j of tp.index.array)o.I.push(j+o.n);o.n+=pa.count};
+  for(const g of KIT.groups){
+   if(hs.has(g.part+'|'+(g.rc||''))||/^(roof_top|under_board|curtain)$/.test(g.part))continue;
+   for(const a of g.b||[])put(g,tb,a[0],a[1],a[2],a[3],a[4],a[5],a.length>6?a.slice(6):null);
+   for(const a of g.y||[])put(g,tc,a[0],a[1],a[2],a[3],a[3],a[4],a.length>5?a.slice(5):null);
+  }
+  for(const o of cols.values()){
+   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(o.N,3));
+   g.setIndex(new THREE.BufferAttribute(new Uint32Array(o.I),1));g.computeBoundingSphere();
+   const al=o.c[3],m=M(new THREE.Color(o.c[0],o.c[1],o.c[2]),al<1?{transparent:true,opacity:al,depthWrite:false}:{});m.userData.al=al;kitMats.push(m);
+   kitGroup.add(new THREE.Mesh(g,m));
+  }
+ }
+
+ // ---- G1 from g1_lite (lite frame: x left, y up, z forward) placed in the kit frame by a cyclic permutation
+ const RL=new THREE.Group();RL.matrixAutoUpdate=false;RL.matrix.set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);RL.matrixWorldNeedsUpdate=true;KMg.add(RL);
+ const g1Mat={silver:M(0xc8cacd,{roughness:.38,metalness:.35,flatShading:true}),dark:M(0x2b2d31,{roughness:.55,flatShading:true})};
+ const J={};let PEL=null;
+ {const j=GD.j,buf=GD.buf,posB=j.nverts*12,geo={},G={};
+  for(const m of j.meshes){const g=new THREE.BufferGeometry();
+   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(buf.slice(m.v[0]*4,m.v[0]*4+m.v[1]*12)),3));
+   g.setIndex(new THREE.BufferAttribute(new Uint16Array(buf.slice(posB+m.f[0]*2,posB+m.f[0]*2+m.f[1]*6)),1));g.computeVertexNormals();
+   (geo[m.body]=geo[m.body]||[]).push([g,m.col])}
+  for(const b of j.bodies){const g=new THREE.Group();g.position.set(...b.pos);g.quaternion.set(...b.quat);G[b.name]=g;GB[b.name]=g;
+   if(b.parent==='world'){RL.add(g);PEL=g}else G[b.parent].add(g);
+   if(b.joint)J[b.joint.name]={g,q0:g.quaternion.clone(),ax:V3(...b.joint.axis)};
+   for(const [bg,col] of geo[b.name]||[])g.add(new THREE.Mesh(bg,g1Mat[col]))}}
+ const qa=new THREE.Quaternion();
+ const setJ=(n,a)=>{const o=J[n];if(o)o.g.quaternion.copy(o.q0).multiply(qa.setFromAxisAngle(o.ax,a))};
+
+ // ---- cameras of the chosen layout
+ const camsG=new THREE.Group();scene.add(camsG);
+ const cgeo={body:new THREE.BoxGeometry(.12,.12,.13),lens:new THREE.CylinderGeometry(.034,.034,.03,20)};
+ const cmat=M(0xf2b705,{roughness:.5}),lmat=M(0x0b0b0c,{roughness:.35});
+ let LY=null,UC=null;
+ function setCams(){
+  camsG.children.forEach(o=>o.traverse(x=>{}));camsG.clear();
+  for(const c of LY.cams){const g=new THREE.Group(),b=new THREE.Mesh(cgeo.body,cmat),l=new THREE.Mesh(cgeo.lens,lmat);l.rotation.x=Math.PI/2;l.position.z=.075;g.add(b,l);
+   g.position.set(...c.p);g.lookAt(V3(...c.t));camsG.add(g)}
+  camsG.visible=S.cams;
+ }
+
+ // ---- job data
+ const objG=new THREE.Group();KMg.add(objG);const staticG=new THREE.Group();KMg.add(staticG);
+ const objMats=[];let OBJ=[];
+ const SK=[ // skeleton: marker name pairs (segments of the body)
+  ['head_FL','head_FR'],['head_FR','head_BR'],['head_BR','head_BL'],['head_BL','head_FL'],['head_top','head_FL'],['head_top','head_FR'],['head_top','head_BL'],['head_top','head_BR'],
+  ['C7','head_BL'],['C7','head_BR'],['C7','mid_back'],['mid_back','T12'],['C7','sternum'],
+  ['T12','L_PSIS'],['T12','R_PSIS'],['L_PSIS','R_PSIS'],['L_ASIS','R_ASIS'],['L_ASIS','L_PSIS'],['R_ASIS','R_PSIS'],['sternum','L_ASIS'],['sternum','R_ASIS'],
+  ['C7','L_scapula'],['C7','R_scapula'],['C7','L_acromion'],['C7','R_acromion'],['sternum','L_acromion'],['sternum','R_acromion']];
+ for(const s of['L','R']){
+  SK.push([s+'_acromion',s+'_uarm_lat'],[s+'_uarm_lat',s+'_elbow'],[s+'_elbow',s+'_farm_lat'],[s+'_farm_lat',s+'_wrist'],[s+'_wrist',s+'_hand_back'],
+   [s+'_hand_tri_wrist',s+'_hand_tri_index'],[s+'_hand_tri_index',s+'_hand_tri_pinky'],[s+'_hand_tri_pinky',s+'_hand_tri_wrist'],[s+'_wrist',s+'_hand_tri_wrist'],
+   [s+'_ASIS',s+'_thigh_lat'],[s+'_thigh_lat',s+'_knee'],[s+'_knee',s+'_shank_lat'],[s+'_shank_lat',s+'_ankle'],[s+'_ankle',s+'_heel'],[s+'_ankle',s+'_toe_top'],[s+'_heel',s+'_toe_top'])}
+ // marker points
+ const MP=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uSize:{value:.024},uScale:{value:500}},
+  vertexShader:'attribute float aS;varying float vS;uniform float uSize,uScale;void main(){vS=aS;vec4 mv=modelViewMatrix*vec4(position,1.);gl_PointSize=aS<.5?0.:max(7.,2.*uSize*uScale/-mv.z);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'varying float vS;void main(){vec2 c=gl_PointCoord-.5;float d=length(c)*2.;if(d>1.)discard;vec3 col=vec3(.337,.706,.914);float a=1.;if(vS>2.5){}else if(vS>1.5){col=vec3(.941,.894,.259);if(d<.5)discard;}else{col=vec3(.835,.369,0.);a=.3;}gl_FragColor=vec4(col,a);}'});
+ let pts=null,lines=null,sightL=null,E=[],OL=[];
+ const lineMat=new THREE.LineBasicMaterial({color:SKY,transparent:true,opacity:.9}),sightMat=new THREE.LineBasicMaterial({color:0x56b4e9,transparent:true,opacity:.5});
+ const kw=(x,y,z)=>V3(1.099-x,z,y+.085);
+
+ let CL=null;                           // per layout: counts (F,M) uint8, last seen index (F,M) int32, shares
+ function unpackCounts(li){const n=D.F*D.M,out=new Uint8Array(n),a=D.cnt,half=Math.ceil(D.M/2),base=li*D.F*half;
+  for(let f=0;f<D.F;f++)for(let k=0;k<D.M;k++){const b=a[base+f*half+(k>>1)];out[f*D.M+k]=(k&1)?(b>>4):(b&15)}return out}
+ function setLayout(id){
+  LY=LAYS.layouts.find(x=>x.id===id)||LAYS.layouts[0];S.lay=LY.id;UC=LY.u;
+  setCams();
+  if(!D)return;
+  const li=D.man.layouts.indexOf(LY.id);if(li<0){return}
+  const c=unpackCounts(li),F=D.F,Mm=D.M,last=new Int32Array(F*Mm);
+  for(let k=0;k<Mm;k++){let l=-1;for(let f=0;f<F;f++){const v=c[f*Mm+k];if(v!==15&&v>=2)l=f;last[f*Mm+k]=l}}
+  const grp=D.grp,sh=new Float32Array(F*3),n3=new Float32Array((F+1)*3),n2=new Float32Array((F+1)*3),dn=new Float32Array((F+1)*3);
+  for(let f=0;f<F;f++){const a3=[0,0,0],a2=[0,0,0],d=[0,0,0];
+   for(let k=0;k<Mm;k++){const v=c[f*Mm+k];if(v===15)continue;const g=grp[k];d[g]++;if(v>=3)a3[g]++;if(v>=2)a2[g]++}
+   for(let g=0;g<3;g++){sh[f*3+g]=d[g]?a3[g]/d[g]:-1;n3[(f+1)*3+g]=n3[f*3+g]+a3[g];n2[(f+1)*3+g]=n2[f*3+g]+a2[g];dn[(f+1)*3+g]=dn[f*3+g]+d[g]}}
+  CL={li,c,last,sh,n3,n2,dn};
+  drawStrip();kick();update(true);
+ }
+ async function loadJob(id){
+  $('msg').hidden=false;$('msg').textContent='Loading '+id+'…';
+  const [man,buf]=await Promise.all([fj('data/'+id+'.json'),fb('data/'+id+'.bin')]);
+  const A={};for(const k in man.arrays){const a=man.arrays[k];A[k]=new (a.dtype==='int16'?Int16Array:Uint8Array)(buf,a.off,a.shape.reduce((x,y)=>x*y,1))}
+  const F=man.frames,Mm=man.markers.length;
+  D={man,F,M:Mm,A,base:A.base,joint:A.joint,obj:A.obj,ovis:A.ovis,mpos:A.mpos,cnt:A.cnt,sees:A.sees,
+   grp:man.markers.map((n,i)=>man.sets[i]==='b'?0:man.sets[i]==='c'?1:2),NP:man.pieces.length,jq:man.joints};
+  S.job=id;
+  buildKit(man.hide);
+  // moving pieces
+  objG.clear();objMats.length=0;OBJ=[];
+  man.pieces.forEach(p=>{const g=new THREE.Group(),m=M(new THREE.Color(p.c[0],p.c[1],p.c[2]),{roughness:.7});m.userData.al=p.c[3]<1?p.c[3]:1;objMats.push(m);
+   for(const b of p.b){const me=new THREE.Mesh(new THREE.BoxGeometry(2*b[3],2*b[4],2*b[5]),m);me.position.set(b[0],b[1],b[2]);g.add(me)}objG.add(g);OBJ.push(g)});
+  staticG.clear();
+  man.static.forEach(p=>{const m=M(new THREE.Color(p.c[0],p.c[1],p.c[2]),{roughness:.7});m.userData.al=p.c[3]<1?p.c[3]:1;objMats.push(m);for(const b of p.b){const me=new THREE.Mesh(new THREE.BoxGeometry(2*b[3],2*b[4],2*b[5]),m);me.position.set(b[0],b[1],b[2]);staticG.add(me)}});
+  // marker points, skeleton lines, object outlines
+  if(pts){scene.remove(pts,lines,sightL)}
+  const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(Mm*3),3));pg.setAttribute('aS',new THREE.BufferAttribute(new Float32Array(Mm),1));
+  pts=new THREE.Points(pg,MP);pts.frustumCulled=false;pts.renderOrder=10;scene.add(pts);
+  const ix=n=>man.markers.indexOf(n);E=SK.map(([a,b])=>[ix(a),ix(b)]).filter(e=>e[0]>=0&&e[1]>=0);
+  OL=[];for(const n in man.objs){const k=man.objs[n];if(k.length===4)for(const e of[[0,1],[1,3],[3,2],[2,0]])OL.push([k[e[0]],k[e[1]]]);else if(k.length>=3){OL.push([k[0],k[1]],[k[1],k[2]],[k[2],k[0]])}}
+  const nl=E.length+OL.length,lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(nl*6),3));
+  lines=new THREE.LineSegments(lg,lineMat);lines.frustumCulled=false;lines.renderOrder=9;scene.add(lines);
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(new Float32Array(30*6),3));sightL=new THREE.LineSegments(sg,sightMat);sightL.frustumCulled=false;scene.add(sightL);
+  $('sight').innerHTML='<option value="-1">None</option>'+man.sel.map((n,i)=>`<option value="${i}">${n.replace(/_/g,' ')}</option>`).join('');
+  if(S.sight>=man.sel.length)S.sight=-1;$('sight').value=S.sight;
+  $('scrub').max=F-1;S.f=Math.max(0,Math.min(F-1,S.f));
+  $('msg').hidden=true;
+  setLayout(S.lay);pickView();
+ }
+
+ // ---- default camera per job: the viewing direction from which the robot is least hidden (by gantry posts, the shelf unit, objects),
+ // judged by rays to 15 points on the robot at the start and at 1/3 and 2/3 of the job; the worst of the three times counts
+ const PICK={off:null,score:null};
+ function pickView(){
+  const F=D.F,times=[0,Math.floor(F/3),Math.floor(2*F/3)],save=S.f,rc=new THREE.Raycaster(),occ=[GANT,kitGroup,objG,staticG];
+  const names=['pelvis','torso_link','left_shoulder_roll_link','right_shoulder_roll_link','left_elbow_link','right_elbow_link','left_wrist_yaw_link','right_wrist_yaw_link','left_knee_link','right_knee_link','left_ankle_roll_link','right_ankle_roll_link'];
+  const PT=times.map(f=>{S.f=f;update(false);scene.updateMatrixWorld(true);
+   const a=names.map(n=>GB[n].getWorldPosition(V3(0,0,0)));a.push(GB.torso_link.localToWorld(V3(0,.45,0)),GB.torso_link.localToWorld(V3(0,.3,0)),GB.pelvis.localToWorld(V3(0,-.2,0)));return{p:a,c:a[0].clone()}});
+  const solid=h=>{for(let o=h.object;o;o=o.parent)if(o.visible===false)return false;const u=h.object.material&&h.object.material.userData,al=u&&u.al;return al===undefined||al>=.5};
+  const clear=(a,b)=>{const d=a.distanceTo(b);if(d<.1)return true;rc.set(a,b.clone().sub(a).normalize());rc.near=.03;rc.far=d-.06;return !rc.intersectObjects(occ,true).some(solid)};
+  const res=[];
+  for(const el of[22,38,54])for(let k=0;k<16;k++){const az=k/16*2*Math.PI,off=V3(Math.sin(az)*Math.cos(el*Math.PI/180),Math.sin(el*Math.PI/180),Math.cos(az)*Math.cos(el*Math.PI/180)).multiplyScalar(3.6);
+   const fr=PT.map(T=>{const C=T.c.clone().add(off);if(C.y<.4)return 0;let n=0;for(const P of T.p)if(clear(C,P)&&clear(P,C))n++;return n/T.p.length});
+   // among near-equal scores prefer the usual front view (from +z), a moderate elevation
+   res.push({off,az:k,el,min:Math.min(...fr),mean:fr.reduce((x,y)=>x+y)/3,fr,pen:Math.abs(Math.atan2(Math.sin(az),Math.cos(az)))*.02+Math.abs(el-30)*.002})}
+  res.sort((x,y)=>(y.min+y.mean*.3-y.pen)-(x.min+x.mean*.3-x.pen));
+  const b=res[0];PICK.off=b.off.clone();PICK.score=b.fr;PICK.az=b.az;PICK.el=b.el;
+  S.f=save;update(true);cam.position.copy(ctl.target).add(PICK.off);ctl.update();kick();
+ }
+ window.__loadJob=loadJob;
+
+ // ---- one frame (interpolated between the stored 10 Hz frames)
+ const wq=new THREE.Quaternion(),q0=new THREE.Quaternion(),q1=new THREE.Quaternion();
+ const mpos=new Float32Array(1);let MPW=null;
+ function update(force){
+  if(!D||!CL)return;
+  const F=D.F,f=Math.max(0,Math.min(F-1,S.f)),f0=Math.floor(f),f1=Math.min(F-1,f0+1),a=f-f0,fn=Math.round(f);
+  // robot
+  const b=D.base,lp=(x,y)=>x+(y-x)*a;
+  const p=[0,1,2].map(i=>lp(b[f0*7+i],b[f1*7+i])/1000);
+  q0.set(b[f0*7+4]/32767,b[f0*7+5]/32767,b[f0*7+6]/32767,b[f0*7+3]/32767);q1.set(b[f1*7+4]/32767,b[f1*7+5]/32767,b[f1*7+6]/32767,b[f1*7+3]/32767);
+  if(q0.dot(q1)<0)q1.set(-q1.x,-q1.y,-q1.z,-q1.w);wq.copy(q0).slerp(q1,a);
+  PEL.position.set(p[1],p[2],p[0]);PEL.quaternion.set(wq.y,wq.z,wq.x,wq.w);
+  const NJ=D.jq.length;for(let j=0;j<NJ;j++)setJ(D.jq[j],lp(D.joint[f0*NJ+j],D.joint[f1*NJ+j])*1e-4);
+  // objects
+  for(let i=0;i<D.NP;i++){const g=OBJ[i],v0=D.ovis[f0*D.NP+i],v1=D.ovis[f1*D.NP+i];g.visible=!!(v0&&v1);if(!g.visible)continue;
+   const o0=(f0*D.NP+i)*7,o1=(f1*D.NP+i)*7,ob=D.obj;
+   g.position.set(lp(ob[o0],ob[o1])/1000,lp(ob[o0+1],ob[o1+1])/1000,lp(ob[o0+2],ob[o1+2])/1000);
+   q0.set(ob[o0+4]/32767,ob[o0+5]/32767,ob[o0+6]/32767,ob[o0+3]/32767);q1.set(ob[o1+4]/32767,ob[o1+5]/32767,ob[o1+6]/32767,ob[o1+3]/32767);
+   if(q0.dot(q1)<0)q1.set(-q1.x,-q1.y,-q1.z,-q1.w);g.quaternion.copy(q0).slerp(q1,a)}
+  // markers
+  const Mm=D.M,pa=pts.geometry.attributes.position,sa=pts.geometry.attributes.aS,c=CL.c,last=CL.last;
+  if(!MPW)MPW=new Float32Array(Mm*3);
+  const state=new Uint8Array(Mm);
+  for(let k=0;k<Mm;k++){
+   const v=c[fn*Mm+k];state[k]=v;let s=0,src=fn,w=null;
+   if(v===15)s=0;else if(v>=3)s=3;else if(v===2)s=2;else{const l=last[fn*Mm+k];if(l>=0){s=1;src=l}}
+   if(s>=2){const m0=(f0*Mm+k)*3,m1=(f1*Mm+k)*3,mp=D.mpos;w=[lp(mp[m0],mp[m1])/1000,lp(mp[m0+1],mp[m1+1])/1000,lp(mp[m0+2],mp[m1+2])/1000]}
+   else if(s===1){const m0=(src*Mm+k)*3,mp=D.mpos;w=[mp[m0]/1000,mp[m0+1]/1000,mp[m0+2]/1000]}
+   if(w){const v3=kw(w[0],w[1],w[2]);MPW[k*3]=v3.x;MPW[k*3+1]=v3.y;MPW[k*3+2]=v3.z}
+   pa.setXYZ(k,MPW[k*3],MPW[k*3+1],MPW[k*3+2]);sa.setX(k,s)}
+  pa.needsUpdate=true;sa.needsUpdate=true;
+  // lines: a segment is drawn when both of its markers are tracked (3+)
+  const la=lines.geometry.attributes.position;let n=0;
+  const seg=(e)=>{const i=e[0],j=e[1];if(state[i]>=3&&state[i]!==15&&state[j]>=3&&state[j]!==15){la.setXYZ(n++,MPW[i*3],MPW[i*3+1],MPW[i*3+2]);la.setXYZ(n++,MPW[j*3],MPW[j*3+1],MPW[j*3+2])}};
+  E.forEach(seg);OL.forEach(seg);lines.geometry.setDrawRange(0,n);la.needsUpdate=true;
+  // sight lines to one marker from the cameras that see it
+  if(S.sight>=0&&D.sees&&state[D.man.markers.indexOf(D.man.sel[S.sight])]!==15){
+   const mk=D.man.markers.indexOf(D.man.sel[S.sight]),nb=Math.ceil(LAYS.ucams.length/8),base=(fn*D.man.sel.length+S.sight)*nb,sl=sightL.geometry.attributes.position;let m=0;
+   for(let i=0;i<LY.cams.length;i++){const u=UC[i],bit=(D.sees[base+(u>>3)]>>(7-(u&7)))&1;if(bit){sl.setXYZ(m++,MPW[mk*3],MPW[mk*3+1],MPW[mk*3+2]);sl.setXYZ(m++,...LY.cams[i].p)}}
+   sightL.geometry.setDrawRange(0,m);sl.needsUpdate=true;sightL.visible=true}
+  else sightL.visible=false;
+  // view mode
+  const md=S.mode,robotOn=md!=='mocap',ghost=md==='both';
+  RL.visible=robotOn;objG.visible=robotOn;staticG.visible=true;
+  for(const m of[g1Mat.silver,g1Mat.dark]){m.transparent=ghost;m.opacity=ghost?.3:1;m.depthWrite=!ghost}
+  for(const m of objMats){const al=m.userData.al;m.transparent=ghost||al<1;m.opacity=ghost?Math.min(.3,al):al;m.depthWrite=!ghost}
+  for(const m of kitMats){const al=m.userData.al;const dim=md==='task'?1:md==='both'?.35:.1;m.transparent=al<1||md!=='task';m.opacity=al*dim;m.depthWrite=al>=1&&md==='task'}
+  pts.visible=md!=='task';lines.visible=md!=='task';
+  // follow
+  if(S.fol){const t=kw(p[0],p[1],0.9),dl=t.sub(ctl.target).multiplyScalar(force?1:.2);ctl.target.add(dl);cam.position.add(dl)}
+  // readouts
+  const r=[0,1,2].map(g=>{const d=CL.dn[(fn+1)*3+g];return d?CL.n3[(fn+1)*3+g]/d:null}),r2=[0,1,2].map(g=>{const d=CL.dn[(fn+1)*3+g];return d?CL.n2[(fn+1)*3+g]/d:null}),nowv=[0,1,2].map(g=>CL.sh[fn*3+g]);
+  const T=['Body','Hands','Objects'],pc=v=>v==null?'–':Math.round(v*100)+'%';
+  $('trio').innerHTML=T.map((t,g)=>`<div class="cell"><h4>${t}</h4><b>${pc(r[g])}</b><small>now ${pc(nowv[g]<0?null:nowv[g])}<br>2+ cameras: ${pc(r2[g])}</small></div>`).join('');
+  $('resSub').textContent='share of markers seen by 3+ cameras, from the start to now';
+  const man=D.man,st=man.steps;let cur=st[0][1];for(const s of st)if(s[0]<=fn)cur=s[1];
+  $('step').textContent=cur;
+  $('hudL').textContent=man.title+' · G1 model replay';$('hudR').textContent='t = '+(fn/man.fps).toFixed(1)+' s · '+LY.n+' cameras';
+  $('layInfo').textContent=LY.name+'. '+'Cameras evenly spaced in one ring along the camera frame, all aimed at the work area centre.';
+  $('scrub').value=fn;drawCursor();
+  if(force)writeHash();
+  kick();
+ }
+ // ---- strip: tracking by group over the job
+ const strip=$('strip'),sctx=strip.getContext('2d');let stripImg=null;
+ function colAt(v){if(v<0)return[40,42,46];const t=Math.max(0,Math.min(1,v));const lo=[213,94,0],mid=[240,228,66],hi=[86,180,233];
+  const s=t<.5?lo.map((x,i)=>x+(mid[i]-x)*t*2):mid.map((x,i)=>x+(hi[i]-x)*(t-.5)*2);return s.map(Math.round)}
+ function drawStrip(){
+  if(!D||!CL)return;
+  const w=strip.clientWidth||600,h=60,dpr=Math.min(devicePixelRatio||1,2);strip.width=w*dpr;strip.height=h*dpr;
+  const off=document.createElement('canvas');off.width=w;off.height=h;const c=off.getContext('2d');
+  for(let x=0;x<w;x++){const f0=Math.floor(x/w*D.F),f1=Math.max(f0+1,Math.floor((x+1)/w*D.F));
+   for(let g=0;g<3;g++){let s=0,n=0;for(let f=f0;f<f1&&f<D.F;f++){const v=CL.sh[f*3+g];if(v>=0){s+=v;n++}}
+    const col=colAt(n?s/n:-1);c.fillStyle='rgb('+col+')';c.fillRect(x,g*18+3,1,15)}}
+  c.fillStyle='rgba(255,255,255,.55)';for(const s of D.man.steps){const x=Math.floor(s[0]/D.F*w);c.fillRect(x,0,1,h)}
+  stripImg=off;drawCursor();
+ }
+ function drawCursor(){
+  if(!stripImg||!D)return;const w=strip.clientWidth||600,dpr=strip.width/w;sctx.setTransform(dpr,0,0,dpr,0,0);sctx.clearRect(0,0,w,60);sctx.drawImage(stripImg,0,0);
+  const x=Math.round(S.f/(D.F-1)*(w-1));sctx.fillStyle='#fff';sctx.fillRect(x-1,0,2,60)}
+ function stripSeek(e){const r=strip.getBoundingClientRect();S.f=Math.max(0,Math.min(D.F-1,(e.clientX-r.left)/r.width*(D.F-1)));S.play=false;press();update(true)}
+ let drag=false;strip.addEventListener('pointerdown',e=>{drag=true;strip.setPointerCapture(e.pointerId);stripSeek(e)});strip.addEventListener('pointermove',e=>{if(drag)stripSeek(e)});strip.addEventListener('pointerup',()=>{drag=false});
+ $('scrub').addEventListener('input',e=>{S.f=+e.target.value;S.play=false;press();update(true)});
+ // jump to the start of the next run of lost tracking in a group (share under 50 % for at least 0.5 s)
+ function nextLoss(g){if(!CL)return;const F=D.F,minL=Math.max(3,Math.round(D.man.fps*.5)),cur=Math.round(S.f);
+  const lost=f=>{const v=CL.sh[f*3+g];return v>=0&&v<.5};
+  for(let f=cur+1;f<F;f++){if(lost(f)&&!lost(f-1)){let n=0;while(f+n<F&&lost(f+n))n++;if(n>=minL){S.f=f;S.play=false;press();update(true);return}}}
+  for(let f=1;f<=cur;f++){if(lost(f)&&!lost(f-1)){let n=0;while(f+n<F&&lost(f+n))n++;if(n>=minL){S.f=f;S.play=false;press();update(true);return}}}
+ }
+ document.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>nextLoss(+b.dataset.l)));
+
+ // ---- UI
+ function press(){
+  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===S.mode));
+  document.querySelectorAll('.spd').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.speed));
+  $('play').textContent=S.play?'Pause':'Play';$('tCam').setAttribute('aria-pressed',S.cams);$('tFol').setAttribute('aria-pressed',S.fol);
+ }
+ document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{S.mode=b.dataset.m;press();update(true)}));
+ document.querySelectorAll('.spd').forEach(b=>b.addEventListener('click',()=>{S.speed=+b.dataset.s;press();writeHash()}));
+ $('play').addEventListener('click',()=>{if(S.play=!S.play){if(S.f>=D.F-1.01)S.f=0}press()});
+ $('tCam').addEventListener('click',()=>{S.cams=!S.cams;camsG.visible=S.cams;press();kick();writeHash()});
+ $('tFol').addEventListener('click',()=>{S.fol=!S.fol;press();writeHash()});
+ $('job').addEventListener('change',e=>{S.f=0;S.play=false;loadJob(e.target.value).then(()=>{press();writeHash()}).catch(err=>{console.error(err);$('msg').hidden=false;$('msg').textContent='Could not load the job: '+err.message})});
+ $('lay').addEventListener('change',e=>{setLayout(e.target.value);writeHash()});
+ $('sight').addEventListener('change',e=>{S.sight=+e.target.value;update(true)});
+ const VW={all:[V3(1.2,5.2,7.6),V3(1.1,.8,.5)],top:[V3(1.2,10.5,.9),V3(1.2,0,.55)],near:[V3(1.9,2.3,4.3),V3(1.1,.8,.4)]};
+ document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{const v=VW[b.dataset.v];cam.position.copy(v[0]);ctl.target.copy(v[1]);if(b.dataset.v==='top')cam.position.z+=.001;ctl.update();kick()}));
+ function size(){const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();MP.uniforms.uScale.value=h/(2*Math.tan(cam.fov*Math.PI/360))*R.getPixelRatio();drawStrip();kick()}
+ new ResizeObserver(size).observe(view);addEventListener('resize',size);
+ ctl.addEventListener('change',()=>kick());
+ let tprev=0;
+ function loop(now){
+  requestAnimationFrame(loop);
+  const dt=Math.min(.1,(now-tprev)/1000||0);tprev=now;
+  if(S.play&&D){S.f+=dt*D.man.fps*S.speed;if(S.f>=D.F-1){S.f=D.F-1;S.play=false;press()}update(false);if((Math.round(now/300)&1)===0)writeHash()}
+  ctl.update();
+  if(dirty>0&&camsG.visible)for(const c of camsG.children)c.visible=c.position.distanceTo(cam.position)>1.3;
+  if(dirty>0||S.play){dirty--;R.render(scene,cam)}
+ }
+ cam.position.copy(VW.near[0]);ctl.target.copy(VW.near[1]);ctl.update();
+ size();press();
+ loadJob(S.job).then(()=>{press();requestAnimationFrame(loop)}).catch(e=>{console.error(e);$('msg').hidden=false;$('msg').textContent='Could not load the job: '+e.message});
+ window.__replay3d={PICK,S,R,cam,ctl,scene,kick:()=>kick(),setFrame:(f)=>{S.f=f;update(true)},setMode:(m)=>{S.mode=m;press();update(true)},setLayout:(id)=>{$('lay').value=id;setLayout(id)},loadJob,
+  state:()=>D&&CL?{job:S.job,layout:S.lay,mode:S.mode,f:S.f,F:D.F,M:D.M,counts:Array.from(CL.c.slice(Math.round(S.f)*D.M,Math.round(S.f)*D.M+D.M)),shares:Array.from(CL.sh.slice(Math.round(S.f)*3,Math.round(S.f)*3+3))}:null,
+  update:()=>update(true),nextLoss};
+}
+boot();
+</script>
+</body>
+</html>
