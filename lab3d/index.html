@@ -63,6 +63,7 @@ h2,h3{margin:0}
 .cl span{white-space:nowrap;display:inline-flex;align-items:center;gap:5px}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{flex:1 1 52px;padding:0 8px}
+#rh button[data-h="2.2"]{flex:2.4 1 130px;font-size:13px;line-height:1.2;padding:4px 8px}
 .seg button[aria-pressed=true]{background:var(--y);color:#151515;border-color:var(--y);font-weight:600}
 .recb{min-height:36px;font-size:14px;font-weight:600;border-color:var(--y)}
 .recb[aria-pressed=true]{background:var(--y);color:#151515}
@@ -263,7 +264,7 @@ rhNote:'Ring and frame are tied: the camera centre hangs 0.8 m below the top of 
 hGh:'Frame height (top of runways)',
 gh:{'3.0':'Earlier comparison · ring 2.2 m · 1.00 m under the lights (about 4 m, reported) · 2.4 m under the bridge','3.3':'Ring 2.5 m · 0.70 m under the lights · 2.7 m under the bridge','3.6':'Candidate · ring 2.8 m · 0.40 m under the lights · 3.0 m under the bridge · lowest standard gantry kit','3.9':'Ring 3.1 m · only 0.10 m under the lights: too tight to assemble (we assume at least 0.30 m)'},
 hAim:'Aim height (a point this far above the centre of the work area)',
-aimNote:'Aiming higher helps a person on the Stool with arms up, but lets more cameras see each other across the ring; those spots then have to be masked in the software. The pairs figure below shows the cost.',
+aimNote:'Aiming higher helps a person on the Stool with arms up, but lets more cameras see each other across the ring; those spots then have to be masked in the software. The pairs figure in the result shows the cost.',
 hCeil:'Ceiling height (reported, about 5 m)',ceilOut:(h,c)=>[h+' m',' · '+c+' m above the frame top'],ceilOk:'There is room above the frame.',ceilBad:'The frame top is within 0.1 m of the ceiling.',ceilMv:'Moves only the drawn ceiling and walls.',
 lightsOk:g=>'The frame top is '+g+' m under the lights (about 4 m, reported); we assume at least 0.30 m is needed for assembly.',
 lightsBad:g=>g<0?'The frame top would be '+(-g).toFixed(2)+' m above the lights: it does not fit.':'Only '+g.toFixed(2)+' m under the lights: too tight for assembly (we assume at least 0.30 m).',
@@ -294,7 +295,7 @@ rhNote:'링과 프레임은 이어져 있어요. 카메라 중심이 러너웨�
 hGh:'프레임 높이 (러너웨이 윗면)',
 gh:{'3.0':'이전 비교 · 링 2.2 m · 조명(약 4 m, 전달받은 값) 아래 1.00 m · 브리지 밑 2.4 m','3.3':'링 2.5 m · 조명 아래 0.70 m · 브리지 밑 2.7 m','3.6':'후보 · 링 2.8 m · 조명 아래 0.40 m · 브리지 밑 3.0 m · 표준 갠트리 중 가장 낮은 높이','3.9':'링 3.1 m · 조명 아래 0.10 m뿐이라 조립하기에 너무 빠듯해요 (0.30 m 이상 필요하다고 가정)'},
 hAim:'조준 높이 (작업 영역 중심 위 몇 m 지점을 볼지)',
-aimNote:'높이 조준하면 스툴 위에서 팔을 든 사람이 더 잘 보이지만, 링 맞은편 카메라끼리 서로 보는 경우가 늘어요. 그 자리는 소프트웨어에서 가려야 해요. 아래 마주 보는 쌍 수가 그 대가예요.',
+aimNote:'높이 조준하면 스툴 위에서 팔을 든 사람이 더 잘 보이지만, 링 맞은편 카메라끼리 서로 보는 경우가 늘어요. 그 자리는 소프트웨어에서 가려야 해요. 결과 칸의 마주 보는 쌍 수가 그 대가예요.',
 hCeil:'천장 높이 (전달받은 값, 약 5 m)',ceilOut:(h,c)=>[h+' m',' · 프레임 윗면 위 '+c+' m'],ceilOk:'프레임 위로 여유가 있어요.',ceilBad:'프레임 윗면이 천장에서 0.1 m 안이에요.',ceilMv:'그려진 천장과 벽만 움직여요.',
 lightsOk:g=>'프레임 윗면은 조명(약 4 m, 전달받은 값) 아래 '+g+' m예요. 조립 여유로 0.30 m 이상 필요하다고 가정했어요.',
 lightsBad:g=>g<0?'프레임 윗면이 조명보다 '+(-g).toFixed(2)+' m 높아서 들어가지 않아요.':'조명 아래 '+g.toFixed(2)+' m뿐이라 조립하기에 빠듯해요 (0.30 m 이상 필요하다고 가정).',
