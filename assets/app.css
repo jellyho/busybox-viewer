@@ -924,3 +924,33 @@ details.hubwait{display:block}
 @media (max-width: 760px) { .labpart.labown, .labpart + .labpart.labown { margin-top: 20px; padding: 16px 14px 18px; } }
 .labq { font-size: 14px; color: var(--muted); }
 .labq a { font-weight: 600; }
+
+/* ---------- b13g: wide screens use the width. Below 1400 px nothing changes (caps stay 1280 / 1480 / 1180 / 1100). ---------- */
+@media (min-width: 1400px) {
+  .wrap, .wrap.wide, .wrap.prints, .wrap.build, .wrap.instr, footer.foot { max-width: min(94vw, 1760px); }
+  .wrap { padding-left: 28px; padding-right: 28px; }
+  /* running text stays readable */
+  .wrap p, .wrap ul:not([class]) > li, .wrap ol:not([class]) > li, .wrap dd, .wrap blockquote { max-width: 92ch; }
+  .wrap table p, .wrap table li { max-width: none; }
+  .jol { grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); gap: 10px; align-items: start; }
+  /* grids */
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 16px; }
+  .icards { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .bpics { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .vgrid { grid-template-columns: minmax(0, 2.6fr) minmax(300px, 1fr); }
+  .agrid { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+  .aview { height: min(78vh, 860px); }
+  .icols { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .lab3d iframe { height: 840px; }
+  .labfig { max-width: min(100%, calc(720px * var(--ar, 2))); }
+  .lab .gbody > p, .lab .gbody > ul, .lab .gbody > ol, .lab .gbody > h3 { max-width: 92ch; }
+  .guide .gbody { max-width: min(100%, 1320px); }
+  .qlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; align-items: start; }
+  .qlist .q { margin: 0 0 10px; }
+  .stab { min-width: 0; }
+  .hubvid video { max-width: 1100px; }
+}
+@media (min-width: 1900px) {
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+  .vgrid { grid-template-columns: minmax(0, 3fr) minmax(340px, 1fr); }
+}
