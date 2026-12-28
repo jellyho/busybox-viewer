@@ -144,27 +144,13 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <p class="small" data-t="modelNote"></p>
   </section>
   <section id="setup">
-   <div class="hrow"><h3 style="margin:0"><span data-t="hSetup">Setup</span> <em data-t="hSetupS">changes the numbers</em></h3><button id="rec" type="button" class="recb" data-t="rec">Candidate</button></div>
+   <div class="hrow"><h3 style="margin:0"><span data-t="hSetup">The plan</span></h3></div>
    <p class="small" data-t="recDesc"></p>
-   <h3 data-t="hCams">Cameras</h3>
-   <div class="seg" id="count"><button type="button" data-n="16">16</button><button type="button" data-n="20">20</button><button type="button" data-n="24">24</button></div>
-   <h3 data-t="hRing">Ring height</h3>
-   <div class="seg" id="rh"><button type="button" data-h="2.2" data-t="rh22">2.2</button><button type="button" data-h="2.5">2.5</button><button type="button" data-h="2.8">2.8</button><button type="button" data-h="3.1">3.1</button></div>
-   <p class="small" data-t="rhNote"></p>
-   <h3 data-t="hAim">Aim height</h3>
-   <div class="seg" id="aim"><button type="button" data-a="0.5">0.5 m</button><button type="button" data-a="0.8">0.8 m</button><button type="button" data-a="1.0">1.0 m</button></div>
-   <p class="small" data-t="aimNote"></p>
    <p class="small" id="posNote"></p>
    <div class="chips" id="camLeg"></div>
-   <h3 data-t="hGh">Gantry height (top of runways)</h3>
-   <div class="seg" id="gh"><button type="button" data-g="3">3.0 m</button><button type="button" data-g="3.3">3.3 m</button><button type="button" data-g="3.6">3.6 m</button><button type="button" data-g="3.9">3.9 m</button></div>
-   <p class="small" id="ghNote"></p>
    <p class="small" id="modelInfo"></p>
   </section>
-  <section id="chartBox">
-   <h3 id="chartH" style="margin-top:0"></h3>
-   <div id="chart"></div>
-  </section>
+
   <details id="viewFold" open>
    <summary><span data-t="hViewF">View</span> <em data-t="hViewS">changes only the picture</em></summary>
    <button type="button" class="tg" id="tXray" aria-pressed="true"><span data-t="tXray">See through the near curtains</span><i></i></button>
@@ -184,7 +170,7 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <button type="button" class="tg" id="tFr" aria-pressed="false"><span data-t="tFr">Camera field of view</span><i></i></button>
    <p class="small" id="frLeg" hidden><span style="display:inline-block;width:18px;height:0;border-top:2px solid #8fe3ff;vertical-align:middle;margin-inline-end:6px"></span><span data-t="frLeg"></span></p>
    <h3 data-t="hCeil">Ceiling height (reported, about 5 m)</h3>
-   <input type="range" id="ceil" min="2.8" max="7" step="0.1" value="5" aria-describedby="ceilOut">
+   <input type="hidden" id="ceil" value="5">
    <p class="out" id="ceilOut"></p>
    <p class="small" id="ceilNote"></p>
    <p class="small" id="lightsNote"></p>
@@ -211,8 +197,8 @@ loading:'3D 불러오는 중…',fail:'3D를 띄우지 못했어요. 새로고�
 vGroup:'시점',vAll:'전체',vTop:'위에서',vDesk:'데스크에서',vCam:'카메라 시점',vBench:'벤치마크',vReset:'보기 초기화',
 hRes:'결과',
 lab:['몸','손','물체'],chartX:'카메라 수 (대)',chartY:'추적 비율 (%)',chartNow:'지금 설정',
-modelNote:'추적 비율 = 모든 벤치마크 위치·자세에서, 필요한 수 이상의 카메라가 보는 마커 위치의 비율이에요. 모델 값이고, 실제 방은 아직 실측해야 해요.',
-hSetup:'설정',hSetupS:'숫자가 바뀌어요',
+modelNote:'숫자는 모델이 센 가시성이고 실제 추적률이 아니에요. 손 마커는 실제 시험으로 확인할 거예요.',
+hSetup:'계획',hSetupS:'',
 hCams:'카메라 수',
 hViewF:'보기',hViewS:'그림만 바뀌어요',
 tXray:'가까운 쪽 커튼 투명하게',tLab:'라벨',tKit:'벤치마크 키트',tCov:'커버리지 그림',tFr:'카메라 시야',covH:'커버리지 층 높이',
@@ -230,8 +216,8 @@ loading:'Loading 3D…',fail:'The 3D view could not start. Reload, or open it in
 vGroup:'Views',vAll:'Overview',vTop:'Top',vDesk:'From the desk',vCam:'Camera view',vBench:'Benchmark',vReset:'Reset view',
 hRes:'Result',
 lab:['Body','Hands','Objects'],chartX:'Cameras',chartY:'Tracked share (%)',chartNow:'this setting',
-modelNote:'Tracked share = the share of marker positions, over all benchmark places and poses, that at least the needed number of cameras see. These are model values; the room still has to be measured.',
-hSetup:'Setup',hSetupS:'changes the numbers',
+modelNote:'Numbers are model visibility counts, not measured tracking; hand markers will be checked with a real test.',
+hSetup:'The plan',hSetupS:'',
 hCams:'Cameras',
 hViewF:'View',hViewS:'changes only the picture',
 tXray:'See through the near curtains',tLab:'Labels',tKit:'Benchmark kit',tCov:'Coverage picture',tFr:'Camera field of view',covH:'Height of the coverage layer',
@@ -249,15 +235,15 @@ L:{hG:'G1 1.32 m',hP:'Person 1.78 m',kitBox:'BusyBox benchmark',kitHouse:'House 
 const pl=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
 const gap=g=>(g>=0?'+':'−')+Math.abs(g).toFixed(2)+' m';
 Object.assign(T.en,{
-badgeRec:'Candidate under review (not decided)',badgeOther:'Other setting',
+badgeRec:'Plan',badgeOther:'Other setting',
 cfg:(n,h,g,a)=>n+' cameras, one ring at '+h+' m · frame top '+g+' m · aimed at '+a+' m',
 dRec:'candidate',dSame:'same as the candidate',dLow:n=>pts(n)+' below the candidate',dHigh:n=>pts(n)+' above the candidate',
 chartT:(g,h)=>'Tracked share by camera count, ring at '+h+' m, frame top '+g+' m',
-sRec:r=>'Candidate under review, not decided: 20 cameras evenly spaced in one ring at 2.8 m on a frame whose runway top is 3.6 m. In the model it tracks '+r[0]+' % of body, '+r[1]+' % of hand and '+r[2]+' % of object marker positions. These are model visibility counts, not measured tracking, and the hand figure depends strongly on how the model treats the angle of each marker.',
+sRec:r=>'Plan: 20 cameras evenly spaced in one ring at 2.8 m on a frame whose runway top is 3.6 m. In the model it tracks '+r[0]+' % of body, '+r[1]+' % of hand and '+r[2]+' % of object marker positions. These are model visibility counts, not measured tracking, and the hand figure depends strongly on how the model treats the angle of each marker; hand markers will be checked with a real test.',
 sCmp:(lose,gain,same)=>{const it=a=>pl(a.map(([k,n])=>n+' points of '+k.toLowerCase()));const o=[];if(lose.length)o.push('loses '+it(lose));if(gain.length)o.push('gains '+it(gain));
  if(!o.length)return 'All three shares are within 1 point of the candidate.';return 'Compared with the candidate this setting '+o.join(', but ')+(same.length?'; within 1 point: '+pl(same.map(x=>x[0].toLowerCase())):'')+'.'},
 rec:'Candidate',
-recDesc:'Candidate under review (not decided): 20 cameras in one evenly spaced ring at 2.8 m on a frame whose runway top is 3.6 m (ring = frame top minus 0.8 m), on the frame tube (5.24 × 3.27 m, one camera in each corner), aimed at a point 0.8 m above the centre of the work area. The 2.2 m ring stays selectable as the earlier comparison.',
+recDesc:'The plan: 20 cameras in one evenly spaced ring at 2.8 m on a frame whose runway top is 3.6 m (ring = frame top minus 0.8 m), on the frame tube (5.24 × 3.27 m, one camera in each corner), aimed at a point 0.8 m above the centre of the work area.',
 rh22:'2.2 · earlier comparison',
 hRing:'Ring height (camera centre, m above the floor)',
 rhNote:'Ring and frame are tied: the camera centre hangs 0.8 m below the top of the runways, so choosing one sets the other. In the model hand tracking falls as the ring rises (an effect of the marker-angle rule, not a measurement), while a person on the Stool with arms up is tracked much better from 2.8 m than from 2.2 m and fewer cameras see each other.',
@@ -265,7 +251,7 @@ hGh:'Frame height (top of runways)',
 gh:{'3.0':'Earlier comparison · ring 2.2 m · 1.00 m under the lights (about 4 m, reported) · 2.4 m under the bridge','3.3':'Ring 2.5 m · 0.70 m under the lights · 2.7 m under the bridge','3.6':'Candidate · ring 2.8 m · 0.40 m under the lights · 3.0 m under the bridge · lowest standard gantry kit','3.9':'Ring 3.1 m · only 0.10 m under the lights: too tight to assemble (we assume at least 0.30 m)'},
 hAim:'Aim height (a point this far above the centre of the work area)',
 aimNote:'Aiming higher helps a person on the Stool with arms up, but lets more cameras see each other across the ring; those spots then have to be masked in the software. The pairs figure in the result shows the cost.',
-hCeil:'Ceiling height (reported, about 5 m)',ceilOut:(h,c)=>[h+' m',' · '+c+' m above the frame top'],ceilOk:'There is room above the frame.',ceilBad:'The frame top is within 0.1 m of the ceiling.',ceilMv:'Moves only the drawn ceiling and walls.',
+hCeil:'Ceiling height (reported, about 5 m)',ceilOut:(h,c)=>[h+' m',' · '+c+' m above the frame top'],ceilOk:'There is room above the frame.',ceilBad:'The frame top is within 0.1 m of the ceiling.',ceilMv:'',
 lightsOk:g=>'The frame top is '+g+' m under the lights (about 4 m, reported); we assume at least 0.30 m is needed for assembly.',
 lightsBad:g=>g<0?'The frame top would be '+(-g).toFixed(2)+' m above the lights: it does not fit.':'Only '+g.toFixed(2)+' m under the lights: too tight for assembly (we assume at least 0.30 m).',
 perfNote:'The numbers are model visibility counts for the performer chosen above (person 1.78 m or G1 1.32 m), not measured tracking. The G1 figure in the numbers is a uniformly scaled person, not the robot\'s real shape. The two figures in the drawing change no number.',
@@ -280,15 +266,15 @@ extra:(r,pf)=>{const p=pf==='person',o=[];
  return o}});
 Object.assign(T.en.L,{lights:'lights, about 4 m (reported)',ceilLab:'ceiling, about 5 m (reported)'});
 Object.assign(T.ko,{
-badgeRec:'검토 중인 후보 (확정 아님)',badgeOther:'다른 설정',
+badgeRec:'계획',badgeOther:'다른 설정',
 cfg:(n,h,g,a)=>'카메라 '+n+'대, 링 하나 '+h+' m · 프레임 윗면 '+g+' m · 조준 높이 '+a+' m',
 dRec:'후보',dSame:'후보와 같음',dLow:n=>'후보보다 '+n+'%p 낮음',dHigh:n=>'후보보다 '+n+'%p 높음',
 chartT:(g,h)=>'카메라 수별 추적 비율 · 링 '+h+' m · 프레임 윗면 '+g+' m',
-sRec:r=>'검토 중인 후보이고 확정은 아니에요: 러너웨이 윗면 3.6 m 프레임에 2.8 m 높이로 카메라 20대를 같은 간격으로 단 링 하나. 모델에서 마커 위치의 몸 '+r[0]+' %, 손 '+r[1]+' %, 물체 '+r[2]+' %를 추적해요. 모델이 센 가시성이고 실제 추적률이 아니에요. 손 수치는 모델이 마커 각도를 어떻게 다루느냐에 크게 좌우돼요.',
+sRec:r=>'계획: 러너웨이 윗면 3.6 m 프레임에 2.8 m 높이로 카메라 20대를 같은 간격으로 단 링 하나. 모델에서 마커 위치의 몸 '+r[0]+' %, 손 '+r[1]+' %, 물체 '+r[2]+' %를 추적해요. 모델이 센 가시성이고 실제 추적률이 아니에요. 손 수치는 모델이 마커 각도를 어떻게 다루느냐에 크게 좌우돼요.',
 sCmp:(lose,gain,same)=>{const it=a=>a.map(([k,n])=>k+' '+n+'%p').join(', ');const o=[];if(lose.length)o.push('후보보다 '+it(lose)+' 낮아요');if(gain.length)o.push('후보보다 '+it(gain)+' 높아요');
  if(!o.length)return '세 항목 모두 후보와 1%p 이내예요.';return o.join(', ')+(same.length?'; 1%p 이내: '+same.map(x=>x[0]).join(', '):'')+'.'},
 rec:'후보',
-recDesc:'검토 중인 후보(확정 아님): 러너웨이 윗면 3.6 m 프레임에 2.8 m 높이로 같은 간격 링 하나, 카메라 20대 (링 높이 = 프레임 윗면 − 0.8 m). 카메라 프레임(5.24 × 3.27 m)의 모서리마다 한 대씩 달고, 작업 영역 중심 위 0.8 m 지점을 향해요. 2.2 m 링은 이전 비교용으로 고를 수 있어요.',
+recDesc:'계획: 러너웨이 윗면 3.6 m 프레임에 2.8 m 높이로 같은 간격 링 하나, 카메라 20대 (링 높이 = 프레임 윗면 − 0.8 m). 카메라 프레임(5.24 × 3.27 m)의 모서리마다 한 대씩 달고, 작업 영역 중심 위 0.8 m 지점을 향해요.',
 rh22:'2.2 · 이전 비교',
 hRing:'링 높이 (카메라 중심, 바닥에서 m)',
 rhNote:'링과 프레임은 이어져 있어요. 카메라 중심이 러너웨이 윗면보다 0.8 m 아래에 걸려서, 하나를 고르면 다른 하나가 정해져요. 모델에서는 링이 높아질수록 손 수치가 내려가요(마커 각도 규칙 때문이고 실측이 아니에요). 스툴 위에서 팔을 든 사람은 2.8 m에서 2.2 m보다 훨씬 잘 추적되고, 서로 마주 보는 카메라도 줄어요.',
@@ -296,7 +282,7 @@ hGh:'프레임 높이 (러너웨이 윗면)',
 gh:{'3.0':'이전 비교 · 링 2.2 m · 조명(약 4 m, 전달받은 값) 아래 1.00 m · 브리지 밑 2.4 m','3.3':'링 2.5 m · 조명 아래 0.70 m · 브리지 밑 2.7 m','3.6':'후보 · 링 2.8 m · 조명 아래 0.40 m · 브리지 밑 3.0 m · 표준 갠트리 중 가장 낮은 높이','3.9':'링 3.1 m · 조명 아래 0.10 m뿐이라 조립하기에 너무 빠듯해요 (0.30 m 이상 필요하다고 가정)'},
 hAim:'조준 높이 (작업 영역 중심 위 몇 m 지점을 볼지)',
 aimNote:'높이 조준하면 스툴 위에서 팔을 든 사람이 더 잘 보이지만, 링 맞은편 카메라끼리 서로 보는 경우가 늘어요. 그 자리는 소프트웨어에서 가려야 해요. 결과 칸의 마주 보는 쌍 수가 그 대가예요.',
-hCeil:'천장 높이 (전달받은 값, 약 5 m)',ceilOut:(h,c)=>[h+' m',' · 프레임 윗면 위 '+c+' m'],ceilOk:'프레임 위로 여유가 있어요.',ceilBad:'프레임 윗면이 천장에서 0.1 m 안이에요.',ceilMv:'그려진 천장과 벽만 움직여요.',
+hCeil:'천장 높이 (전달받은 값, 약 5 m)',ceilOut:(h,c)=>[h+' m',' · 프레임 윗면 위 '+c+' m'],ceilOk:'프레임 위로 여유가 있어요.',ceilBad:'프레임 윗면이 천장에서 0.1 m 안이에요.',ceilMv:'',
 lightsOk:g=>'프레임 윗면은 조명(약 4 m, 전달받은 값) 아래 '+g+' m예요. 조립 여유로 0.30 m 이상 필요하다고 가정했어요.',
 lightsBad:g=>g<0?'프레임 윗면이 조명보다 '+(-g).toFixed(2)+' m 높아서 들어가지 않아요.':'조명 아래 '+g.toFixed(2)+' m뿐이라 조립하기에 빠듯해요 (0.30 m 이상 필요하다고 가정).',
 perfNote:'숫자는 위에서 고른 대상(사람 1.78 m 또는 G1 1.32 m)에 대한 모델 가시성 수치이고, 실제 추적률이 아니에요. 숫자 속 G1은 비율만 줄인 사람 모양이에요. 그림 속 두 인물은 숫자를 바꾸지 않아요.',
@@ -340,13 +326,13 @@ function txt(){
  document.querySelectorAll('[data-label]').forEach(e=>e.setAttribute('aria-label',t[e.dataset.label]));
  $('chips').innerHTML='<span>'+t.covLegHead+':</span>'+COV.map((c,i)=>`<span><i style="background:rgb(${c[0]},${c[1]},${c[2]})"></i>${COVL[i]}</span>`).join('');
  $('modelInfo').textContent=MODELS[S.model].info;
- $('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
+
  LABS.forEach(l=>{l.el.textContent=t.L[l.k];l.w=0});
  press();
  if(G){G.coverage();G.ceil()}
  else if(!window.THREE)$('msg').textContent=t.loading;
 }
-function chart(){
+function chart(){return;
  const t=T[S.lang],g=S.gh.toFixed(1),ns=[16,20,24],d={};ns.forEach(n=>{const v=rv(n,S.gh,S.rh);if(v)d[n]=v});
  const X=n=>46+(n-16)/8*256,Y=v=>128-(v-10)/80*112;
  let s=`<svg viewBox="0 0 320 188" role="img" aria-label="${t.chartT(g,S.rh.toFixed(1))}">`;
@@ -374,7 +360,7 @@ function result(){
  $('trio').innerHTML=[0,1,2].map(i=>{
   if(!r)return `<div class="cell"><h4>${t.lab[i]}</h4><b style="font-size:17px">${t.nc}</b><small></small></div>`;
   const v=r[i],d=rec?v-rec[i]:0;
-  const c=isRec?['eq',t.dRec]:!rec?['eq','']:d===0?['eq',t.dSame]:d<0?['dn','↓ '+t.dLow(-d)]:['up','↑ '+t.dHigh(d)];
+  const c=isRec?['eq','']:!rec?['eq','']:d===0?['eq',t.dSame]:d<0?['dn','↓ '+t.dLow(-d)]:['up','↑ '+t.dHigh(d)];
   return `<div class="cell"><h4>${t.lab[i]}</h4><b>${v} %</b><small class="${c[0]}">${c[1]}</small></div>`}).join('');
  let s;
  if(!r)s=t.sNone;
@@ -403,10 +389,9 @@ function press(){
  document.querySelectorAll('#gh button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gh));
  document.querySelectorAll('#aim button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.a===S.aim));
  document.querySelectorAll('#views button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S.view);if(b.dataset.v==='cam')b.disabled=!has});
- $('rec').setAttribute('aria-pressed',S.n===REC.n&&S.gh===REC.gh&&S.rh===REC.H&&S.aim===REC.aim);
  perfUI();
  $('covH').value=S.h;$('covHv').textContent=S.h.toFixed(1)+' m';
- $('ceil').value=S.H;$('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
+ $('ceil').value=S.H;
  $('posNote').textContent=has?t.posYes(S.drawn):t.posNo;
  const cl=$('camLeg');
  cl.hidden=!has;
@@ -1006,11 +991,11 @@ function build(){
  const tg=(id,k,f)=>$(id).addEventListener('click',()=>{S[k]=!S[k];press();f&&f()});
  tg('tKit','kit',()=>{KM.visible=S.kit&&!!KIT});tg('tXray','xray');tg('tLab','lab');
  tg('tCov','cov',coverage);tg('tFr','fr',()=>{frG.visible=S.fr&&CAMS.length>0});
- $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)setup(+b.dataset.n,S.gh,S.rh)});
- $('gh').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const g=+b.dataset.g;setup(S.n,g,Math.round((g-.8)*10)/10)}});
- $('aim').addEventListener('click',e=>{const b=e.target.closest('button');if(b){S.aim=+b.dataset.a;setup(S.n,S.gh,S.rh)}});
- $('rh').addEventListener('click',e=>{const b=e.target.closest('button');if(b){const h=+b.dataset.h;setup(S.n,Math.round((h+.8)*10)/10,h)}});
- $('rec').addEventListener('click',()=>{S.aim=REC.aim;setup(REC.n,REC.gh,REC.H)});
+
+
+
+
+
  $('covH').addEventListener('input',e=>{S.h=+e.target.value;$('covHv').textContent=S.h.toFixed(1)+' m';coverage()});
  $('ceil').addEventListener('input',e=>{S.H=+e.target.value;ceil()});
  $('reset').addEventListener('click',()=>{Object.assign(S,{xray:true,lab:true,kit:!!KIT,cov:false,fr:false,h:1,H:5,hide:{}});applyHide();writeHash();KM.visible=S.kit;frG.visible=false;ceil();coverage();go('all')});
