@@ -138,6 +138,7 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <p class="cfg" id="cfg"></p>
    <div class="trio" id="trio"></div>
    <p id="sent"></p>
+   <p class="small" id="vol"></p>
    <p class="small" data-t="modelNote"></p>
   </section>
   <section id="setup">
@@ -145,6 +146,9 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
    <p class="small" data-t="recDesc"></p>
    <h3 data-t="hCams">Cameras</h3>
    <div class="seg" id="count"><button type="button" data-n="8">8</button><button type="button" data-n="12">12</button><button type="button" data-n="16">16</button><button type="button" data-n="20">20</button><button type="button" data-n="24">24</button></div>
+   <h3 data-t="hRing">Ring height</h3>
+   <div class="seg" id="rh"><button type="button" data-h="1.8">1.8</button><button type="button" data-h="2">2.0</button><button type="button" data-h="2.2">2.2</button><button type="button" data-h="2.4">2.4</button><button type="button" data-h="2.7">2.7</button><button type="button" data-h="3">3.0</button><button type="button" data-h="3.3">3.3</button><button type="button" data-h="3.6">3.6</button></div>
+   <p class="small" data-t="rhNote"></p>
    <p class="small" id="posNote"></p>
    <div class="chips" id="camLeg"></div>
    <h3 data-t="hGh">Gantry height (top of runways)</h3>
@@ -190,10 +194,10 @@ summary em{font-style:normal;font-weight:400;font-size:13px;color:#aeaba4}
 const $=i=>document.getElementById(i);
 // Model results (checked): share of marker positions, over all benchmark places and poses, that enough cameras see.
 // [body, hands, objects] in %, by gantry height and camera count. Nothing else is computed or invented.
-const RES={'3.0':{8:[41,42,42],12:[63,62,75],16:[72,72,76],20:[78,78,77],24:[81,78,80]},
- '2.7':{12:[64,59,67],16:[74,60,68],20:[78,62,74],24:[80,65,76]},
- '3.6':{12:[60,59,72],16:[70,73,75],20:[75,77,76],24:[79,79,80]}};
-const REC={n:20,gh:3};
+// Model results (results.json of the evenly spaced layouts study): tracked share [body, hands, objects] in %, and the share of volume points seen by fewer than 3 cameras, by performer, gantry height, camera count and ring height.
+const RESP={"person":{"3.0":{"8":{"1.8":[39,15,34,17.3],"2.0":[39,15,34,14.7],"2.2":[39,15,38,11.1],"2.4":[40,23,43,8.1],"2.7":[39,27,43,8.4],"3.0":[34,27,36,12.0],"3.3":[35,27,36,9.8],"3.6":[36,28,36,11.4]},"12":{"1.8":[60,34,67,7.1],"2.0":[61,31,70,6.1],"2.2":[62,35,71,4.9],"2.4":[62,40,70,3.8],"2.7":[60,37,67,4.6],"3.0":[56,35,62,6.3],"3.3":[56,33,53,7.9],"3.6":[56,34,51,10.1]},"16":{"1.8":[69,43,69,2.6],"2.0":[68,45,72,2.5],"2.2":[69,54,76,2.3],"2.4":[68,54,76,1.9],"2.7":[67,42,74,2.2],"3.0":[65,37,70,2.3],"3.3":[64,39,66,4.9],"3.6":[61,36,62,9.3]},"20":{"1.8":[75,56,69,1.9],"2.0":[75,56,73,1.8],"2.2":[73,62,76,1.9],"2.4":[72,63,76,1.8],"2.7":[71,47,75,1.7],"3.0":[68,44,72,1.9],"3.3":[67,39,70,4.4],"3.6":[66,39,65,8.5]},"24":{"1.8":[78,59,70,1.8],"2.0":[78,60,74,1.8],"2.2":[76,66,76,1.7],"2.4":[73,63,76,1.7],"2.7":[73,54,75,1.7],"3.0":[69,44,73,1.9],"3.3":[68,45,71,3.8],"3.6":[65,42,64,7.5]}},"3.6":{"8":{"1.8":[39,15,34,17.3],"2.0":[39,15,34,14.7],"2.2":[39,15,38,11.1],"2.4":[40,23,43,8.1],"2.7":[39,27,43,5.0],"3.0":[38,27,43,4.9],"3.3":[40,27,43,6.5],"3.6":[32,28,36,8.5]},"12":{"1.8":[60,34,67,7.1],"2.0":[61,31,70,6.1],"2.2":[62,35,71,4.9],"2.4":[62,40,70,3.8],"2.7":[60,37,67,2.8],"3.0":[59,36,64,4.3],"3.3":[58,34,57,5.7],"3.6":[50,34,51,5.2]},"16":{"1.8":[69,43,69,2.6],"2.0":[68,45,72,2.5],"2.2":[69,54,76,2.3],"2.4":[68,54,76,1.9],"2.7":[67,42,74,1.7],"3.0":[66,37,70,1.9],"3.3":[64,39,66,2.4],"3.6":[57,36,62,2.4]},"20":{"1.8":[75,56,69,1.9],"2.0":[75,56,73,1.8],"2.2":[73,62,76,1.9],"2.4":[72,63,76,1.8],"2.7":[71,47,75,1.7],"3.0":[70,44,73,1.8],"3.3":[68,39,71,2.0],"3.6":[63,39,65,2.2]},"24":{"1.8":[78,59,70,1.8],"2.0":[78,60,74,1.8],"2.2":[76,66,76,1.7],"2.4":[73,63,76,1.7],"2.7":[73,54,75,1.7],"3.0":[71,44,73,1.9],"3.3":[68,45,71,1.9],"3.6":[64,42,64,2.0]}}},"g1":{"3.0":{"8":{"1.8":[33,17,34,17.3],"2.0":[33,19,34,14.7],"2.2":[34,25,38,11.1],"2.4":[34,40,43,8.1],"2.7":[35,37,43,8.4],"3.0":[31,38,36,12.0],"3.3":[29,40,36,9.8],"3.6":[29,42,36,11.4]},"12":{"1.8":[63,46,67,7.1],"2.0":[61,44,70,6.1],"2.2":[63,56,71,4.9],"2.4":[62,58,70,3.8],"2.7":[60,53,67,4.6],"3.0":[55,48,62,6.3],"3.3":[55,49,53,7.9],"3.6":[54,49,51,10.1]},"16":{"1.8":[71,56,69,2.6],"2.0":[68,63,72,2.5],"2.2":[68,73,76,2.3],"2.4":[68,76,76,1.9],"2.7":[66,62,74,2.2],"3.0":[63,59,70,2.3],"3.3":[63,58,66,4.9],"3.6":[60,53,62,9.3]},"20":{"1.8":[74,66,69,1.9],"2.0":[74,73,73,1.8],"2.2":[72,80,76,1.9],"2.4":[71,82,76,1.8],"2.7":[69,69,75,1.7],"3.0":[66,65,72,1.9],"3.3":[65,61,70,4.4],"3.6":[64,55,65,8.5]},"24":{"1.8":[78,67,70,1.8],"2.0":[76,80,74,1.8],"2.2":[74,83,76,1.7],"2.4":[73,85,76,1.7],"2.7":[70,75,75,1.7],"3.0":[67,71,73,1.9],"3.3":[67,71,71,3.8],"3.6":[63,62,64,7.5]}},"3.6":{"8":{"1.8":[33,17,34,17.3],"2.0":[33,19,34,14.7],"2.2":[34,25,38,11.1],"2.4":[34,40,43,8.1],"2.7":[35,37,43,5.0],"3.0":[35,40,43,4.9],"3.3":[33,42,43,6.5],"3.6":[24,41,36,8.5]},"12":{"1.8":[63,46,67,7.1],"2.0":[61,44,70,6.1],"2.2":[63,56,71,4.9],"2.4":[62,58,70,3.8],"2.7":[60,53,67,2.8],"3.0":[59,52,64,4.3],"3.3":[57,52,57,5.7],"3.6":[47,49,51,5.2]},"16":{"1.8":[71,56,69,2.6],"2.0":[68,63,72,2.5],"2.2":[68,73,76,2.3],"2.4":[68,76,76,1.9],"2.7":[66,62,74,1.7],"3.0":[65,59,70,1.9],"3.3":[63,58,66,2.4],"3.6":[54,53,62,2.4]},"20":{"1.8":[74,66,69,1.9],"2.0":[74,73,73,1.8],"2.2":[72,80,76,1.9],"2.4":[71,82,76,1.8],"2.7":[69,69,75,1.7],"3.0":[68,65,73,1.8],"3.3":[66,65,71,2.0],"3.6":[60,55,65,2.2]},"24":{"1.8":[78,67,70,1.8],"2.0":[76,80,74,1.8],"2.2":[74,83,76,1.7],"2.4":[73,85,76,1.7],"2.7":[70,75,75,1.7],"3.0":[69,71,73,1.9],"3.3":[68,71,71,1.9],"3.6":[62,62,64,2.0]}}}};
+const REC={n:20,gh:3,H:2.2};
+const rv=(n,g,H,pf)=>{const a=RESP[pf||S.perf],b=a&&a[g.toFixed(1)],c=b&&b[n],d=c&&c[H.toFixed(1)];return d||null};
 const CC=['#f2b705','#5ec8ff','#e39bff']; // body, hands, objects (chart)
 const pts=n=>n===1?'1 point':n+' points';
 const T={
@@ -230,6 +234,20 @@ roH:'케이지 안의 키트',ro1:'작업 영역 4.45 × 3.35 m',ro3:'커튼까�
 covLegHead:'카메라 수',
 langBtn:'English',
 perfL:'Performer:',perfG:'G1 robot',perfP:'Person (1.78 m)',perfNote:'Tracking figures were computed for a 1.75 m person; both figures here are drawings only and change no number.',hShow:'Show',shHide:'Hide obstructions',shAll:'Show all',shHint:'Hiding is visual only: hidden parts still block cameras in the tracking figures.',shCurtains:'Curtains and their rails',shKitcurtain:'Kit curtain',shKitroof:'Kit roof and eave panels',shGantry:'Gantry, bridge and rope',shCameras:'Mocap cameras',shWalls:'Walls, ceiling and door',shFurniture:'Desks, shelves, pillars and seated people',perfHt:(a,b)=>'Height '+a+' m (the other figure: '+b+' m)',
+hRing:'링 높이 (바닥에서 m)',rhNote:'모델에서는 링이 2.4 m보다 높으면 손 추적이 떨어지고, 갠트리 3.0 m에서는 2.4 m 이상 카메라가 브리지가 지나는 높이에 들어가요.',
+badgeRec:'현재 제안',badgeOther:'다른 설정',rec:'현재 제안',dRec:'현재 제안',dSame:'제안과 같음',
+cfg:(n,h,g)=>'카메라 '+n+'대, 링 하나 '+h+' m · 갠트리 '+g+' m',nc:'계산 안 함',
+chartT:(g,h)=>'카메라 수별 추적 비율 · 링 '+h+' m · 갠트리 '+g+' m',
+vol:p=>'공간 전체(점 격자): 점의 '+p+' %를 카메라 3대 미만이 봐요.',
+sNone:'이 조합은 계산하지 않았어요 (연구는 갠트리 3.0 m와 3.6 m만 다뤄요).',
+sRec:r=>'현재 제안: 카메라 20대를 2.2 m 링 하나에 같은 간격으로. 모델에서 마커 위치의 몸 '+r[0]+' %, 손 '+r[1]+' %, 물체 '+r[2]+' %를 추적해요. 규칙적으로 단 낮은 카메라 몇 대는 0~2%p만 더해서 제안하지 않아요. 모델이 센 가시성이고, 실제 추적률이 아니에요.',
+sCmp:(lose,gain,same)=>{const it=a=>a.map(([k,n])=>k+' '+n+'%p').join(', ');const o=[];if(lose.length)o.push('현재 제안보다 '+it(lose)+' 낮아요');if(gain.length)o.push('현재 제안보다 '+it(gain)+' 높아요');
+ if(!o.length)return '세 항목 모두 현재 제안과 1%p 이내예요.';return o.join(', ')+(same.length?'; 1%p 이내: '+same.map(x=>x[0]).join(', '):'')+'.'},
+recDesc:'현재 제안: 카메라 20대, 카메라 프레임(5.24 × 3.27 m)에 2.2 m 높이로 같은 간격 링 하나 (모서리마다 한 대, 긴 쪽 0.87 m, 짧은 쪽 0.82 m 간격), 모두 바닥 위 0.5 m의 작업 영역 중심을 향해요. 대수와 높이는 아직 확정 전이에요.',
+legRing:(n,h)=>'카메라 '+n+'대, 같은 간격, 링 '+h+' m',
+perfNote:'숫자는 위에서 고른 대상(사람 1.78 m 또는 G1 1.32 m)에 대한 모델 가시성 수치이고, 실제 추적률이 아니에요. 숫자 속 G1은 비율만 줄인 사람 모양이에요.',
+gh:{'2.7':'맞춤 제작 · 1.3 m급 로봇(G1)까지 · 브리지 밑 2.1 m (계산 안 함)','3.0':'맞춤 제작 · 1.8 m급 풀사이즈까지 · 브리지 밑 2.4 m','3.6':'표준 갠트리 중 가장 낮은 높이 (트롤리 3.05 m) · 브리지 밑 3.0 m'},
+posNo:'',posYes:n=>'그려진 카메라: 이 설정의 '+n+'대, 카메라 프레임에 같은 간격으로.',
 
 L:{hG:'G1 1.32 m',hP:'Person 1.78 m',kitBox:'BusyBox 벤치마크',kitHouse:'하우스 쪽',kitFactory:'팩토리 쪽',kitCart:'카트',kitStool:'스툴',gantry:'고정 갠트리 (기둥 6개)',bridge:'브리지 · 로봇 따라 이동',trolley:'트롤리 + 안전로프',camHi:'모캡 카메라 (갠트리 아래 프레임)',route:'출입 동선 ≈1.4 m',curtain:'검정 방염 커튼',robot:'휴머노이드 ≈1.3 m',rubber:'고무타일 바닥',desk:'이동식 데스크 A',desk2:'이동식 데스크 B',bench:'작업대 900 × 600',bench2:'작업대 900 × 600',postPad:'기둥 보호대 1.8 m',wallPad:'벽 쿠션 (커튼 뒤)',printers:'3D 프린터 보관함 2 × 3 (6대)',pillar:'건물 기둥 (쿠션으로 감쌈)',door:'출입문 (기존)',shelf:'수납 선반 ×2',cart:'공구 카트',ac:'천장형 에어컨 (따로 설치)',aisle:'통로 1.2 m · 연구실 문은 미닫이로',room1:'새 방',room2:'창고',wallB:'뒤쪽 벽',partition:'칸막이 (선택) · 선에서 0.75 m 밖',zone:'실험실 구역 10 × 5.2 m',outer:'나머지 공간 (구역 밖)',louver:'배기 → 창/루버?',bayA:'베이 A · 2.9 × 3.9 m',bayB:'베이 B · 2.9 × 3.9 m',mid:'가운데 커튼 · 모캡 땐 걷어서 한 공간'}},
 en:{title:'Humanoid lab in 3D',sub:'Drag to rotate · scroll or pinch to zoom · two fingers or right-drag to pan.',
@@ -266,13 +284,27 @@ roH:'The kit in the cage',ro1:'Work area 4.45 × 3.35 m',ro3:'To the curtains: 0
 covLegHead:'Cameras',
 langBtn:'한국어',
 perfL:'Performer:',perfG:'G1 robot',perfP:'Person (1.78 m)',perfNote:'Tracking figures were computed for a 1.75 m person; both figures here are drawings only and change no number.',hShow:'Show',shHide:'Hide obstructions',shAll:'Show all',shHint:'Hiding is visual only: hidden parts still block cameras in the tracking figures.',shCurtains:'Curtains and their rails',shKitcurtain:'Kit curtain',shKitroof:'Kit roof and eave panels',shGantry:'Gantry, bridge and rope',shCameras:'Mocap cameras',shWalls:'Walls, ceiling and door',shFurniture:'Desks, shelves, pillars and seated people',perfHt:(a,b)=>'Height '+a+' m (the other figure: '+b+' m)',
+hRing:'Ring height (m above the floor)',rhNote:'In the model hand tracking drops when the ring hangs above 2.4 m, and at a 3.0 m gantry every camera at 2.4 m or higher is inside the bridge\'s travel band.',
+badgeRec:'Current proposal',badgeOther:'Other setting',rec:'Current proposal',dRec:'current proposal',dSame:'same as the proposal',
+cfg:(n,h,g)=>n+' cameras, one ring at '+h+' m · gantry '+g+' m',nc:'not computed',
+chartT:(g,h)=>'Tracked share by camera count, ring at '+h+' m, gantry '+g+' m',
+vol:p=>'Whole volume (grid of points): '+p+' % of the points are seen by fewer than 3 cameras.',
+sNone:'Not computed for this combination (the study covers gantry heights 3.0 m and 3.6 m).',
+sRec:r=>'Current proposal: 20 cameras evenly spaced in one ring at 2.2 m. In the model it tracks '+r[0]+' % of body, '+r[1]+' % of hand and '+r[2]+' % of object marker positions. A few regularly placed low cameras would add 0 to 2 points, so none is proposed. These are model visibility counts, not measured tracking.',
+sCmp:(lose,gain,same)=>{const L=a=>a.length<2?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];const it=a=>L(a.map(([k,n])=>n+' points of '+k.toLowerCase()));const o=[];if(lose.length)o.push('loses '+it(lose));if(gain.length)o.push('gains '+it(gain));
+ if(!o.length)return 'All three shares are within 1 point of the current proposal.';return 'Compared with the current proposal this setting '+o.join(', but ')+(same.length?'; within 1 point: '+L(same.map(x=>x[0].toLowerCase())):'')+'.'},
+recDesc:'Current proposal: 20 cameras, one evenly spaced ring at 2.2 m on the camera frame (5.24 × 3.27 m, one in each corner, 0.87 m apart on the long sides and 0.82 m on the short sides), all aimed at the centre of the work area 0.5 m above the floor. Count and height are still to be confirmed.',
+legRing:(n,h)=>n+' cameras, evenly spaced, ring at '+h+' m',
+perfNote:'The numbers are model visibility counts for the performer chosen above (person 1.78 m or G1 1.32 m), not measured tracking. The G1 figure in the numbers is a uniformly scaled person, not the robot\'s real shape.',
+gh:{'2.7':'Custom build · robots up to 1.3 m (G1) · 2.1 m under the bridge (not computed)','3.0':'Custom build · full-size robots up to 1.8 m · 2.4 m under the bridge','3.6':'Lowest standard gantry kit (trolley at 10 ft, 3.05 m) · 3.0 m under the bridge'},
+posNo:'',posYes:n=>'Drawn: the '+n+' cameras of this setting, evenly spaced on the camera frame.',
 
 L:{hG:'G1 1.32 m',hP:'Person 1.78 m',kitBox:'BusyBox benchmark',kitHouse:'House side',kitFactory:'Factory side',kitCart:'Cart',kitStool:'Stool',gantry:'Fixed gantry, 6 posts',bridge:'Bridge follows the robot',trolley:'Trolley + safety rope',camHi:'Mocap camera on the frame under the gantry',route:'Walkway ≈1.4 m',curtain:'Black flame-retardant curtain',robot:'Humanoid ≈1.3 m',rubber:'Rubber tile floor',desk:'Mobile desk A',desk2:'Mobile desk B',bench:'Workbench 900 × 600',bench2:'Workbench 900 × 600',postPad:'Post pad 1.8 m',wallPad:'Wall pad (behind the curtain)',printers:'Printer cabinet, 2 × 3 (6 printers)',pillar:'Pillar, padded',door:'Entrance (existing)',shelf:'Storage shelves ×2',cart:'Tool cart',ac:'Ceiling AC (installed separately)',aisle:'Aisle 1.2 m, sliding room doors',room1:'New room',room2:'Storage',wallB:'Back wall',partition:'Optional partition, 0.75 m past the line',zone:'Lab zone, 10 × 5.2 m',outer:'Rest of the room (outside the zone)',louver:'Exhaust → window/louver?',bayA:'Bay A · 2.9 × 3.9 m',bayB:'Bay B · 2.9 × 3.9 m',mid:'Middle curtain · open it for mocap'}}
 };
 const MODELS={'13W':{h:82,v:70,info:'OptiTrack PrimeX 13W · 82° × 70° · 1.3 MP · 240 fps'}};
 const COV=[[200,58,44,165],[232,128,38,165],[242,183,5,165],[150,196,240,165],[84,146,226,175],[36,92,200,185]];
 const COVL=['0','1','2','3','4–5','6+'];
-const S={lang:'en',perf:'person',hide:{},view:'all',xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:REC.n,gh:REC.gh,h:1,H:4.5,drawn:0,split:false,open:false};
+const S={lang:'en',perf:'person',hide:{},view:'all',xray:true,walk:true,lab:true,kit:true,layout:'',cov:false,fr:false,model:'13W',n:REC.n,gh:REC.gh,rh:REC.H,h:1,H:4.5,drawn:0,split:false,open:false};
 {const q=new URLSearchParams(location.search).get('lang');if(q==='ko'||q==='en')S.lang=q}
 const OCK=['curtains','kitcurtain','kitroof','gantry','cameras','walls','furniture'],OBS=['curtains','kitcurtain','kitroof','gantry','walls'];
 {const h=new URLSearchParams(location.hash.slice(1)),p=h.get('perf');if(p==='g1'||p==='person')S.perf=p;
@@ -286,7 +318,7 @@ const LABS=[];
 let LAY=[],KIT=null,GD=null,kick=()=>{},applyHide=()=>{}; // camera layouts (cam_layouts.json), benchmark kit (kit_lite.json)
 const BV=new URLSearchParams(location.search).get('v')||'',bu=u=>u+(BV?'?v='+encodeURIComponent(BV):'');
 const jf=u=>fetch(bu(u)).then(r=>r.ok?r.json():null).catch(()=>null);
-const layFor=(n,g)=>LAY.find(x=>x.gh===g&&x.cameras.length===n)||null;
+const layFor=n=>{const b=LAY.find(x=>x.cameras.length===n);return b?{id:b.id.replace(/_h[\d.]+$/,'')+'_h'+S.rh.toFixed(1),cameras:b.cameras.map(c=>Object.assign({},c,{pos:[c.pos[0],S.rh,c.pos[2]]}))}:null};
 let G=null; // 3D state once built
 
 function txt(){
@@ -304,10 +336,10 @@ function txt(){
  else if(!window.THREE)$('msg').textContent=t.loading;
 }
 function chart(){
- const t=T[S.lang],g=S.gh.toFixed(1),d=RES[g],ns=[8,12,16,20,24];
- const X=n=>46+(n-8)/16*256,Y=v=>128-(v-30)/60*112;
- let s=`<svg viewBox="0 0 320 188" role="img" aria-label="${t.chartT(g)}">`;
- for(const v of[40,60,80])s+=`<line x1="40" x2="310" y1="${Y(v)}" y2="${Y(v)}" stroke="#34373c"/><text x="36" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
+ const t=T[S.lang],g=S.gh.toFixed(1),ns=[8,12,16,20,24],d={};ns.forEach(n=>{const v=rv(n,S.gh,S.rh);if(v)d[n]=v});
+ const X=n=>46+(n-8)/16*256,Y=v=>128-(v-10)/80*112;
+ let s=`<svg viewBox="0 0 320 188" role="img" aria-label="${t.chartT(g,S.rh.toFixed(1))}">`;
+ for(const v of[20,40,60,80])s+=`<line x1="40" x2="310" y1="${Y(v)}" y2="${Y(v)}" stroke="#34373c"/><text x="36" y="${Y(v)+4}" text-anchor="end">${v}</text>`;
  for(const n of ns)s+=`<text x="${X(n)}" y="146" text-anchor="middle"${n===S.n?' style="font-weight:800;fill:#fff"':''}>${n}</text>`;
  s+=`<text x="175" y="162" text-anchor="middle">${t.chartX}</text><text x="40" y="9" text-anchor="start">${t.chartY}</text>`;
  s+=`<line x1="${X(S.n)}" x2="${X(S.n)}" y1="14" y2="130" stroke="#ecebe7" stroke-dasharray="3 3"/>`;
@@ -321,22 +353,25 @@ function chart(){
   for(const q of p)if(q[2]!==S.n)s+=mk(k,q[0],q[1],false)}
  for(let k=0;k<3;k++){const v=d[S.n];if(v)s+=mk(k,X(S.n),Y(v[k]),true)}
  s+='</svg><div class="cl">'+[0,1,2].map(k=>`<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">${mk(k,6,6,false).replace(/r="3.5"/,'r="4.5"')}</svg>${t.lab[k]}</span>`).join('')+`<span><svg width="14" height="12" aria-hidden="true"><line x1="7" x2="7" y1="0" y2="12" stroke="#ecebe7" stroke-dasharray="3 3"/></svg>${t.chartNow}</span></div>`;
- $('chart').innerHTML=s;$('chartH').textContent=t.chartT(g);
+ $('chart').innerHTML=s;$('chartH').textContent=t.chartT(g,S.rh.toFixed(1));
 }
 function result(){
- const t=T[S.lang],r=RES[S.gh.toFixed(1)]&&RES[S.gh.toFixed(1)][S.n],rec=RES['3.0'][20];
- if(!r)return;
- const isRec=S.n===REC.n&&S.gh===REC.gh;
+ const t=T[S.lang],r=rv(S.n,S.gh,S.rh),rec=rv(REC.n,REC.gh,REC.H);
+ const isRec=S.n===REC.n&&S.gh===REC.gh&&S.rh===REC.H;
  $('badge').textContent=isRec?t.badgeRec:t.badgeOther;$('badge').className='badge'+(isRec?' on':'');
- $('cfg').textContent=t.cfg(S.n,S.gh.toFixed(1));
- $('trio').innerHTML=r.map((v,i)=>{const d=v-rec[i];
-  const c=isRec?['eq',t.dRec]:d===0?['eq',t.dSame]:d<0?['dn','↓ '+t.dLow(-d)]:['up','↑ '+t.dHigh(d)];
+ $('cfg').textContent=t.cfg(S.n,S.rh.toFixed(1),S.gh.toFixed(1));
+ $('trio').innerHTML=[0,1,2].map(i=>{
+  if(!r)return `<div class="cell"><h4>${t.lab[i]}</h4><b style="font-size:17px">${t.nc}</b><small></small></div>`;
+  const v=r[i],d=rec?v-rec[i]:0;
+  const c=isRec?['eq',t.dRec]:!rec?['eq','']:d===0?['eq',t.dSame]:d<0?['dn','↓ '+t.dLow(-d)]:['up','↑ '+t.dHigh(d)];
   return `<div class="cell"><h4>${t.lab[i]}</h4><b>${v} %</b><small class="${c[0]}">${c[1]}</small></div>`}).join('');
  let s;
- if(isRec){const a=RES['3.0'][16];s=t.sRec(rec,a,rec.map((v,i)=>v-a[i]))}
- else{const lose=[],gain=[],same=[];r.forEach((v,i)=>{const d=v-rec[i];(d<=-2?lose:d>=2?gain:same).push([t.lab[i],Math.abs(d)])});
-  s=t.sOther(S.n-REC.n,S.gh,lose,gain,same)+(S.gh===2.7?' '+t.s27:'')}
+ if(!r)s=t.sNone;
+ else if(isRec)s=t.sRec(r);
+ else{const lose=[],gain=[],same=[];if(rec)r.slice(0,3).forEach((v,i)=>{const d=v-rec[i];(d<=-2?lose:d>=2?gain:same).push([t.lab[i],Math.abs(d)])});
+  s=rec?t.sCmp(lose,gain,same):''}
  $('sent').textContent=s;
+ $('vol').textContent=r?t.vol(r[3]):'';
  chart();
 }
 function perfUI(){
@@ -351,10 +386,11 @@ function press(){
  $('tCov').disabled=!has;$('tFr').disabled=!has;
  $('covBox').hidden=!(S.cov&&has);$('frLeg').hidden=!(S.fr&&has);
  $('kitRo').hidden=!S.kit;
- document.querySelectorAll('#count button').forEach(b=>{const n=+b.dataset.n;b.setAttribute('aria-pressed',n===S.n);b.disabled=!RES[S.gh.toFixed(1)][n];b.title=b.disabled?t.c8:''});
+ document.querySelectorAll('#count button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===S.n));
+ document.querySelectorAll('#rh button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===S.rh));
  document.querySelectorAll('#gh button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.g===S.gh));
  document.querySelectorAll('#views button[data-v]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.v===S.view);if(b.dataset.v==='cam')b.disabled=!has});
- $('rec').setAttribute('aria-pressed',S.n===REC.n&&S.gh===REC.gh);
+ $('rec').setAttribute('aria-pressed',S.n===REC.n&&S.gh===REC.gh&&S.rh===REC.H);
  perfUI();
  $('covH').value=S.h;$('covHv').textContent=S.h.toFixed(1)+' m';
  $('ceil').value=S.H;$('ghNote').textContent=t.gh[S.gh.toFixed(1)]||'';
@@ -362,7 +398,7 @@ function press(){
  const cl=$('camLeg');
  cl.hidden=!has;
  if(has){const sw=c=>`<span><i style="background:${c}"></i>`;
-  cl.innerHTML=S.n===20?sw('#f2b705')+t.legFirst(16)+'</span>'+sw('#3b8bff')+t.legLater(4)+'</span>':sw('#f2b705')+t.legSub(S.n)+'</span>'}
+  cl.innerHTML=sw('#f2b705')+t.legRing(S.n,S.rh.toFixed(1))+'</span>'}
  result();kick();
 }
 
@@ -376,7 +412,7 @@ function start(){
   LAY=(Array.isArray(l)?l:[]).filter(x=>x&&typeof x.id==='string'&&Array.isArray(x.cameras)&&x.cameras.length&&x.cameras.every(c=>c&&ok3(c.pos)&&ok3(c.aim)));
   KIT=k&&Array.isArray(k.groups)?k:null;
   if(!KIT){S.kit=false;$('tKit').hidden=true}
-  S.layout=(layFor(S.n,S.gh)||{}).id||'';
+  S.layout=(layFor(S.n)||{}).id||'';
   $('shows').innerHTML=OCK.map(k=>`<label class="ck"><input type="checkbox" data-k="${k}" checked><span data-t="sh${k[0].toUpperCase()+k.slice(1)}"></span></label>`).join('');
   try{build()}catch(e){console.error(e);$('msg').textContent=T[S.lang].fail;return}
   $('msg').remove();
@@ -603,8 +639,8 @@ function build(){
  function camModel(late){const g=new THREE.Group(),b=new THREE.Mesh(cg.body,late?mat.late:mat.first);b.castShadow=true;g.add(b);
   const l=new THREE.Mesh(cg.lens,mat.black);l.rotation.x=Math.PI/2;l.position.z=.075;g.add(l);
   const r=new THREE.Mesh(cg.ring,mat.led);r.position.z=.066;g.add(r);return g}
- // only the drawn layouts of cam_layouts.json (3.0 m gantry, 12 / 16 / 20 cameras); first 16 hang first, the rest come later
- function spots(n){const ly=layFor(n,S.gh);return ly?ly.cameras.map((c,i)=>({p:c.pos,t:c.aim,m:MODELS[c.model],late:i>=16})):[]}
+ // the evenly spaced ring layouts of cam_layouts.json (8 / 12 / 16 / 20 / 24 cameras), hung at the chosen ring height
+ function spots(n){const ly=layFor(n);return ly?ly.cameras.map(c=>({p:c.pos,t:c.aim,m:MODELS[c.model],late:false})):[]}
  function buildCams(){
   camsG.clear();CAMS.length=0;const sp=spots(S.n);
   for(const s of sp){
@@ -936,10 +972,9 @@ function build(){
  requestAnimationFrame(t=>{last=t;loop(t)});
 
  // controls
- function setup(n,g){
-  S.n=n;S.gh=g;
-  if(!RES[g.toFixed(1)][n])S.n=12;
-  S.layout=(layFor(S.n,S.gh)||{}).id||'';
+ function setup(n,g,h){
+  S.n=n;S.gh=g;S.rh=h;
+  S.layout=(layFor(S.n)||{}).id||'';
   frame();
  }
  $('perf').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(b&&!b.hidden){S.perf=b.dataset.p;press();writeHash();kick()}});
@@ -950,9 +985,10 @@ function build(){
  const tg=(id,k,f)=>$(id).addEventListener('click',()=>{S[k]=!S[k];press();f&&f()});
  tg('tKit','kit',()=>{KM.visible=S.kit&&!!KIT});tg('tXray','xray');tg('tLab','lab');
  tg('tCov','cov',coverage);tg('tFr','fr',()=>{frG.visible=S.fr&&CAMS.length>0});
- $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)setup(+b.dataset.n,S.gh)});
- $('gh').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setup(S.n,+b.dataset.g)});
- $('rec').addEventListener('click',()=>setup(REC.n,REC.gh));
+ $('count').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled)setup(+b.dataset.n,S.gh,S.rh)});
+ $('gh').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setup(S.n,+b.dataset.g,S.rh)});
+ $('rh').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setup(S.n,S.gh,+b.dataset.h)});
+ $('rec').addEventListener('click',()=>setup(REC.n,REC.gh,REC.H));
  $('covH').addEventListener('input',e=>{S.h=+e.target.value;$('covHv').textContent=S.h.toFixed(1)+' m';coverage()});
  $('ceil').addEventListener('input',e=>{S.H=+e.target.value;ceil()});
  $('reset').addEventListener('click',()=>{Object.assign(S,{xray:true,lab:true,kit:!!KIT,cov:false,fr:false,h:1,H:4.5,hide:{}});applyHide();writeHash();KM.visible=S.kit;frG.visible=false;ceil();coverage();go('all')});
