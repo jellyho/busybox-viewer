@@ -976,3 +976,21 @@ details.hubwait{display:block}
 /* v157fs: the full set from scratch is a separate, boxed list */
 .fullset { margin-top: 28px; padding: 14px 14px 10px; border: 2px solid var(--muted, #888); border-radius: 10px; }
 .fullset > h2 { margin-top: 0; }
+
+/* v157buyp: Purchases tab */
+.buy .buyno { font-family: var(--mono); font-size: 11px; color: var(--faint); margin-right: 4px; }
+.buy .buytot { margin: 2px 0 8px; }
+.buy .buyun { color: var(--p-stale); font-weight: 600; }
+.buy .buyarea { margin-top: 28px; border-bottom: 2px solid var(--line, #ccc); padding-bottom: 4px; }
+.buy .buyfor { max-width: 38ch; font-size: 12px; }
+.buy details > summary { cursor: pointer; padding: 6px 0; }
+@media (max-width: 640px) {
+  .buy table.buyt { min-width: 0; width: 100%; }
+  .buy table.buyt thead { display: none; }
+  .buy table.buyt tr { display: block; border-bottom: 1px solid var(--line, #ddd); padding: 8px 0; }
+  .buy table.buyt td { display: block; padding: 1px 0; border: 0; }
+  .buy table.buyt td[data-l]::before { content: attr(data-l) ": "; color: var(--faint); font-size: 11px; text-transform: uppercase; letter-spacing: .03em; }
+  .buy table.buyt td[data-l="Item"]::before { content: ""; }
+  .buy .buyfor { max-width: none; }
+  .buy .buyviews { flex-wrap: wrap; }
+}

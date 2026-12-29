@@ -1739,6 +1739,59 @@
     }));
   }
   // ---------- router ----------
+
+  // v157buyp: the Purchases tab (#/purchases[/area|module|vendor]): every row of purchase/purchase_rows.json grouped three ways, the
+  // builder's tools in their own section (never in a group or a total), removed rows (qty 0) at the end. Grouping rules: purchase/GROUPS.md
+  const BUYMOD = { frame: "Frame (profile, brackets, T-nuts)", floor: "Floor marks", kit: "Kit-wide (spares, not split)", roof: "Roof" };
+  const BUYAREA = { factory: "Factory", house: "House", shared: "Shared", roof: "Roof: not reviewed" };
+  function renderBuy(view) {
+    const B = (D.kitdata || {}).buy || { rows: [], tools: [], rates: {} };
+    view = ["area", "module", "vendor"].indexOf(view) >= 0 ? view : "area";
+    const rate = c => c === "KRW" || !c ? 1 : (B.rates || {})[c] || 1;
+    const unitKrw = r => r.price != null ? { v: r.price * rate(r.cur), est: false } : r.est != null ? { v: r.est, est: true } : null;
+    const modTitle = id => BUYMOD[id] || (((D.kitdata || {}).modules || []).filter(m => m.id === id)[0] || {}).title || id;
+    const won = n => "₩" + Math.round(n).toLocaleString("en-US");
+    const kit = B.rows.filter(r => r.kind !== "tool" && r.qty > 0), gone = B.rows.filter(r => r.kind !== "tool" && !r.qty);
+    // one entry per (row, use); a use's share of the row's quantity is use.qty / sum(use.qty) x row.qty
+    const ent = [];
+    kit.forEach(r => { const us = r.uses && r.uses.length ? r.uses : [{ area: "shared", module: "kit", qty: r.qty }], tot = us.reduce((a, u) => a + u.qty, 0) || 1;
+      us.forEach(u => ent.push({ r, area: r.roof ? "roof" : u.area, module: r.roof ? "roof" : u.module, share: u.qty / tot * r.qty, note: u.note || "" })); });
+    const sum = es => { let pr = 0, est = 0, un = 0, pcs = 0; const seen = {};
+      es.forEach(e => { pcs += e.share; const u = unitKrw(e.r); if (!u) { if (!seen[e.r.no]) un++; seen[e.r.no] = 1; } else if (u.est) est += u.v * e.share; else pr += u.v * e.share; });
+      return `${new Set(es.map(e => e.r.no)).size} lines, ${Math.round(pcs)} pieces${pr ? ", " + won(pr) : ""}${est ? ", ≈ " + won(est) + " estimated" : ""}${un ? `, <span class="buyun">${un} without a price</span>` : ""}`; };
+    const pill = r => { const d1 = r.dep === "D1"; return `<span class="psup ${esc(r.state)}">${esc(SUP[r.state] || r.state || "")}</span>${d1 ? ' <span class="psup check">depends on D1</span>' : ""}`; };
+    const unitTxt = r => supPrice(r);
+    const row = (e, vend) => { const r = e.r, q = vend ? r.qty : Math.round(e.share * 10) / 10, of = !vend && Math.round(e.share) !== r.qty ? ` <span class="muted">of ${esc(r.qty)}</span>` : "";
+      const forTxt = vend ? [...new Set(r.uses.map(u => modTitle(u.module)))].join(", ") || esc(r.used) : (e.note || r.used);
+      return `<tr id="r${r.no}"><td data-l="Item"><span class="buyno">${r.no}</span> ${r.link ? `<a href="${esc(r.link)}" target="_blank" rel="noopener">${esc(r.name)}</a>` : esc(r.name)}${r.spec ? `<div class="muted">${esc(r.spec)}</div>` : ""}${r.roof ? ' <span class="psup">roof: not reviewed</span>' : ""}</td>
+        <td class="no" data-l="Qty">${esc(q)}${of}</td><td class="no" data-l="Unit">${esc(unitTxt(r))}</td><td data-l="Vendor">${esc(r.vendor)}</td><td data-l="For" class="buyfor">${esc(forTxt.length > 150 ? forTxt.slice(0, 148) + "…" : forTxt)}</td><td data-l="State">${pill(r)}</td></tr>`; };
+    const head = `<thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>For</th><th>State</th></tr></thead>`;
+    const tbl = (es, vend) => `<div class="mxwrap"><table class="deck psupt buyt">${head}<tbody>${es.map(e => row(e, vend)).join("")}</tbody></table></div>`;
+    const grp = (title, es, vend, lvl) => `<section class="sec buygrp"><h${lvl}>${esc(title)}</h${lvl}><p class="muted buytot">${sum(es)}</p>${tbl(es, vend)}</section>`;
+    const notRoof = ent.filter(e => e.area !== "roof"), roof = ent.filter(e => e.area === "roof");
+    let body = "";
+    if (view === "area") {
+      ["factory", "house", "shared"].forEach(a => { const es = notRoof.filter(e => e.area === a); if (es.length) body += grp(BUYAREA[a], es, false, 2); });
+    } else if (view === "module") {
+      ["factory", "house", "shared"].forEach(a => { const es = notRoof.filter(e => e.area === a); if (!es.length) return;
+        body += `<h2 class="buyarea">${esc(BUYAREA[a])}</h2><p class="muted buytot">${sum(es)}</p>`;
+        [...new Set(es.map(e => e.module))].forEach(m => { body += grp(modTitle(m), es.filter(e => e.module === m), false, 3); }); });
+    } else {
+      const byv = {}; B.rows.filter(r => r.kind !== "tool" && r.qty > 0 && !r.roof).forEach(r => { (byv[r.vendor] = byv[r.vendor] || []).push(r); });
+      Object.keys(byv).sort((a, b) => byv[b].length - byv[a].length).forEach(v => { const es = byv[v].map(r => ({ r, share: r.qty, note: "" })); body += grp(v, es, true, 2); });
+    }
+    if (roof.length) body += `<section class="sec buygrp"><h2>Roof: not reviewed</h2><p class="muted">These rows belong to the roof, which has not been checked against the current frame. They are listed, not counted in the groups above.</p><p class="muted buytot">${sum(roof)}</p>${tbl(roof, false)}</section>`;
+    const toolRows = B.rows.filter(r => r.kind === "tool");
+    const tools = `<section class="sec buygrp" id="buy-tools"><h2>Tools you need (not part of the kit)</h2><p class="muted">A lab is expected to own these. The benchmark does not include them, the build uses them. They are not in any group or total above.</p>
+      <div class="mxwrap"><table class="deck psupt buyt"><thead><tr><th>Tool</th><th>Used for</th><th>Guide step</th><th>Status</th></tr></thead><tbody>${
+        B.tools.map(t => `<tr><td data-l="Tool"><b>${esc(t.name)}</b></td><td data-l="Used for">${esc(t.what)}${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</td><td data-l="Guide step">${(t.steps || []).map(esc).join("<br>")}</td><td data-l="Status"><span class="psup check">bring your own</span></td></tr>`).join("") +
+        toolRows.map(r => `<tr><td data-l="Tool"><span class="buyno">${r.no}</span> <b>${esc(r.name)}</b></td><td data-l="Used for">${esc(r.used)}${r.note ? `<div class="muted">${esc(r.note.slice(0, 160))}</div>` : ""}</td><td data-l="Guide step">row ${r.no}${(r.uses || []).length ? "" : ""}</td><td data-l="Status">${r.qty ? '<span class="psup check">own or check</span>' : '<span class="psup">not needed now</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
+    const goneBy = {}; gone.forEach(r => { const k = r.no >= 30 && r.no <= 46 ? "Penn Elcom rack rows 30 to 46" : "Other rows now at 0"; (goneBy[k] = goneBy[k] || []).push(r); });
+    const removed = `<details class="sec buygrp" id="buy-removed" open><summary><b>Removed from the list (${gone.length} rows at quantity 0)</b></summary>${Object.keys(goneBy).map(k => `<h3>${esc(k)}</h3><div class="mxwrap"><table class="deck psupt buyt"><thead><tr><th>Item</th><th>Qty</th><th>Why it is out</th></tr></thead><tbody>${goneBy[k].map(r => `<tr id="r${r.no}"><td data-l="Item"><span class="buyno">${r.no}</span> ${esc(r.name)}</td><td class="no" data-l="Qty">0</td><td data-l="Why">${esc((r.used || "").slice(0, 160))}${r.note ? `<div class="muted">${esc(r.note.slice(0, 200))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`).join("")}</details>`;
+    const tabs = `<nav class="hubtabs buyviews" aria-label="Group the list by">${[["area", "By area"], ["module", "By module"], ["vendor", "By vendor"]].map(v => `<a href="#/purchases/${v[0]}" class="${view === v[0] ? "on" : ""}">${v[1]}</a>`).join("")}<a href="#/purchases/${view}" onclick="document.getElementById('buy-tools').scrollIntoView();return false">Tools</a></nav>`;
+    main.innerHTML = `<div class="wrap prints hub buy"><div class="pagehead"><h1>Purchases</h1><span class="count">${kit.length} lines to buy, ${B.tools.length + toolRows.filter(r => r.qty).length} tools to bring, ${gone.length} removed. List of ${esc(B.date)}. Nothing is bought yet.</span></div>
+      ${cartLine()}${tabs}${body}${tools}${removed}</div>`;
+  }
   function route() {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }                    // v146v: the Assembly tab's viewer, when leaving it
     const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
@@ -1755,6 +1808,7 @@
     else if (page === "instructions" && parts[1] === "guide") { renderGuide(parts[2] || ""); document.title = "Guide · BusyBox"; nav = "instructions"; }
     else if (page === "instructions" && parts[1]) { renderInstr(parts[1]); document.title = "Instructions · BusyBox"; }
     else if (page === "instructions") { renderInstrList(); document.title = "Instructions · BusyBox"; }
+    else if (page === "purchases") { renderBuy(parts[1] || ""); document.title = "Purchases · BusyBox"; }
     else if (page === "assembly") { renderHub(parts[1] || ""); document.title = "Assembly · BusyBox"; }
     else if (page === "prints" && parts[1] === "assembly") { renderAsm(parts[2] || ""); document.title = "Assembly · BusyBox"; nav = "assembly"; }
     else if (page === "prints") { renderPrints(); document.title = "Prints · BusyBox"; }
