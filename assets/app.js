@@ -1696,6 +1696,18 @@
     bindZoom(main);
   }
   // ---------- b11: the Lab tab (site_src/lab.json, made by viewer/make_lab_tab.py from the lab concept's checked text) ----------
+  // v157places: #/places[/<item code>]: every item of the kit at its home place, in 3D (kitmap/, same origin; the page reports its height when it stacks)
+  function renderPlaces(code) {
+    const u = "kitmap/index.html?v=" + encodeURIComponent(window.KITMAP || "") + (/^[A-Z]{2}-[A-Z0-9]{3}$/.test(code) ? "&item=" + code : "");
+    main.innerHTML = `<div class="wrap places"><div class="pagehead"><h1>Places</h1><span class="count">where every item of the kit lives (home position)</span></div>
+      <p class="muted plnote">The kit as the jobs find it at the start. Click an item in the 3D view or in the list to see its place, its module and the jobs that use it. An amber outline or tag means the place is under review; purple means the Wire Station, which is being redesigned.</p>
+      <div class="lab3d kitmap"><iframe id="kmframe" src="${esc(u)}" title="3D view of the kit's home positions" allowfullscreen></iframe>
+      <p class="lab3dl"><a href="${esc(u)}" target="_blank" rel="noopener">Open the 3D view in its own tab</a></p></div></div>`;
+    const f = document.getElementById("kmframe");
+    if (window.__kmh) removeEventListener("message", window.__kmh);
+    window.__kmh = e => { if (e.source === f.contentWindow && e.data && typeof e.data.kitmapH === "number") f.style.height = e.data.kitmapH ? Math.max(e.data.kitmapH, 480) + "px" : ""; };
+    addEventListener("message", window.__kmh);
+  }
   // #/lab, #/lab/<part id> and #/lab/src-<n>: one page of three parts; Part 3 ("separate") stands in its own panel
   function renderLab() {
     const L = D.lab;
@@ -1816,6 +1828,7 @@
     else if (page === "notes") { HUB.refresh = null; renderNotes(parts[1] || ""); document.title = "Notes · BusyBox"; nav = "assembly"; }
     else if (page === "questions") { renderQuestions(); document.title = "Open questions · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
+    else if (page === "places") { renderPlaces(parts[1] || ""); document.title = "Places · BusyBox"; }      // v157places: #/places[/<item code>]
     else if (page === "lab") { renderLab(); document.title = "Lab · BusyBox"; }                    // b11: #/lab[/<part id> | /src-<n>]
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
     applyRack();                                                       // v145e: the switch's state on the new page

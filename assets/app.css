@@ -994,3 +994,8 @@ details.hubwait{display:block}
   .buy .buyfor { max-width: none; }
   .buy .buyviews { flex-wrap: wrap; }
 }
+
+/* v157places: the Places tab's 3D page (kitmap/): a tall frame on a wide screen; on a narrow one the page reports its own height */
+.places .plnote { margin: 6px 0 10px; max-width: 80ch; }
+.lab3d.kitmap iframe { height: min(86vh, 820px); min-height: 560px; }
+@media (max-width: 899px) { .lab3d.kitmap iframe { height: 1500px; min-height: 0; } }
