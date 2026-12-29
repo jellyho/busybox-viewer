@@ -2,9 +2,10 @@
    #/job/<ID>.
    Everything comes from assets/data.js (window.BB), generated with the site; nothing is fetched, so the site
    also works opened straight from disk. */
-(function () {
+function BBApp(D) {                                    // live1: a function, so the live data can re-run it (see the end of the file)
   "use strict";
-  const D = window.BB;
+  const OFFS = [];                                     // live1: window/document listeners, removed before a re-run
+  const on = (t, e, f) => { t.addEventListener(e, f); OFFS.push(() => t.removeEventListener(e, f)); };
   let main = document.getElementById("main");           // v148a: the Assembly hub renders sections into their own boxes
   if (!D) { main.innerHTML = "<p style='padding:40px 16px'>assets/data.js is missing.</p>"; return; }
 
@@ -941,7 +942,7 @@
     try { await show(plateN || (ref && ref.plates[0]) || P.plates[0].n); }
     catch (e) { leg.textContent = "This plate could not be read: " + (e && e.message || e); console.warn(e); }
   }
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest(".mfpv"); if (b) { e.preventDefault(); openPreview(b.dataset.p, b.dataset.r, +b.dataset.n); } });
+  on(document, "click", e => { const b = e.target.closest && e.target.closest(".mfpv"); if (b) { e.preventDefault(); openPreview(b.dataset.p, b.dataset.r, +b.dataset.n); } });
 
   // ---------- the Prints page's Build order tab: prints, fit checks and assembly in one sequence (site_src/build_order.json)
   // v146q. The assembly and check text is the Build page's (designs.json steps and checks), shown as it stands there.
@@ -1851,12 +1852,85 @@
   $("#foot").textContent = `BusyBox · kit ${D.version} · ${D.built}`;
   setHdr();
   let resizeQueued = false;
-  window.addEventListener("resize", () => {
+  on(window, "resize", () => {
     setHdr();
     if (resizeQueued) return;
     resizeQueued = true;
     requestAnimationFrame(() => { resizeQueued = false; drawOverview(); });   // the overview sizes its cards to the page
   });
-  window.addEventListener("hashchange", route);
+  on(window, "hashchange", route);
   route();
+  return () => { OFFS.forEach(f => f()); if (ASM.stop) { ASM.stop(); ASM.stop = null; } };   // live1: teardown for a re-run
+}
+
+/* ---------- live1: the whole site shows a push within seconds, without waiting for the Pages deploy ----------
+   1. BBApp runs at once on the Pages copy of assets/data.js (instant, works offline).
+   2. One GitHub API call (commits/main, ~40 bytes, shared 60 s cache) gives the latest commit sha. If it is the sha cached in
+      localStorage (bbLive1) nothing else is fetched; otherwise assets/data.js at that sha is read from raw.githubusercontent.com
+      (no API quota; the contents API is the fallback, so at most 2 API calls per page load, none on in-page navigation).
+   3. If that data differs from the Pages copy, window.BB is swapped and BBApp re-runs on the current route (scroll kept).
+      Every media/... path that is NEW (not in the Pages copy) is rewritten to the commit-pinned raw URL, which is correct at
+      once; paths the Pages copy already has stay on Pages. Any error or rate limit: silently keep the Pages copy. */
+(function () {
+  const REPO = "jellyho/busybox-viewer", KEY = "bbLive1", RAW = "https://raw.githubusercontent.com/" + REPO + "/";
+  let off = BBApp(window.BB);
+  const pages = window.BB;
+  if (!pages || !window.fetch) return;
+  const pagesJson = JSON.stringify(pages);
+  const getText = async (url, h) => { const r = await fetch(url, h ? { headers: h } : undefined); if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); };
+  const toData = txt => JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));   // "window.BB = {...};"
+  function apply(sha, txt) {
+    const data = toData(txt);
+    if (JSON.stringify(data) === pagesJson) return;                  // Pages is already current
+    const old = new Set(), re = /(^|[^\w/])(media\/[^"'\s)<>\\]+)/g;     // no lookbehind: older Safari
+    pagesJson.replace(re, (all, p, m) => { old.add(m); return all; });
+    const fixed = txt.replace(re, (all, p, m) => old.has(m) ? all : p + RAW + sha + "/" + m);
+    const x = window.scrollX, y = window.scrollY;
+    if (off) off();
+    window.BB = toData(fixed);
+    off = BBApp(window.BB);
+    window.scrollTo(x, y);
+  }
+  (async () => {
+    try {
+      let c = null;
+      try { c = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { c = null; }
+      const sha = (await getText("https://api.github.com/repos/" + REPO + "/commits/main", { Accept: "application/vnd.github.sha" })).trim();
+      if (!/^[0-9a-f]{40}$/.test(sha)) return;
+      let txt = c && c.sha === sha && c.txt;
+      if (!txt) {
+        try { txt = await getText(RAW + sha + "/assets/data.js"); }
+        catch (e) { txt = await getText("https://api.github.com/repos/" + REPO + "/contents/assets/data.js?ref=" + sha, { Accept: "application/vnd.github.raw" }); }
+        try { localStorage.setItem(KEY, JSON.stringify({ sha, txt })); } catch (e) { /* full or blocked: just not cached */ }
+      }
+      apply(sha, txt);
+    } catch (e) { /* offline, rate-limited or blocked: keep the Pages copy */ }
+  })();
+  // downloads: the download attribute is ignored on a cross-origin link, so a raw URL is fetched and saved under its own name
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("a[download]");
+    if (!a || a.href.indexOf(RAW) !== 0 || e.defaultPrevented) return;
+    e.preventDefault();
+    fetch(a.href).then(r => { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(b => {
+      const u = URL.createObjectURL(b), l = document.createElement("a");
+      l.href = u; l.download = a.getAttribute("download") || a.href.split("/").pop().split("?")[0];
+      document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+    }).catch(() => { window.open(a.href, "_blank"); });
+  });
+  // a raw media URL that fails: a video is retried as a blob (raw serves mp4 as octet-stream), then the Pages path
+  document.addEventListener("error", e => {
+    let t = e.target; if (!t || !t.tagName) return;
+    const el = t.tagName === "SOURCE" ? t.parentNode : t;
+    const attr = t.tagName === "SOURCE" || el.tagName === "VIDEO" || el.tagName === "IMG" ? "src" : "";
+    const u = attr && t.getAttribute(attr);
+    if (!u || u.indexOf(RAW) !== 0 || t.dataset.liveTried === "2") return;
+    const page = u.replace(/^.*?[0-9a-f]{40}\//, "");
+    if (el.tagName === "VIDEO" && !t.dataset.liveTried) {
+      t.dataset.liveTried = "1";
+      fetch(u).then(r => r.blob()).then(b => { t.setAttribute("src", URL.createObjectURL(new Blob([b], { type: "video/mp4" }))); if (t !== el) el.load(); })
+        .catch(() => { t.dataset.liveTried = "2"; t.setAttribute("src", page); if (t !== el) el.load(); });
+      return;
+    }
+    t.dataset.liveTried = "2"; t.setAttribute("src", page); if (t !== el && el.load) el.load();
+  }, true);
 })();
