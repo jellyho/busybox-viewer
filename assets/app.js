@@ -1323,7 +1323,7 @@ function BBApp(D) {                                    // live1: a function, so 
   const asmKey = m => "bb-asm-" + m;
   const asmLoad = m => { try { const t = JSON.parse(localStorage.getItem(asmKey(m)) || "{}"); return { f: t.f || {}, s: t.s || {} }; } catch (e) { return { f: {}, s: {} }; } };
   const asmSave = (m, t) => { try { localStorage.setItem(asmKey(m), JSON.stringify(t)); } catch (e) { /* private window: ticks last until reload */ } };
-  const ACOL = { own: 0x35a852, printing: 0xe0a030, hold: 0x8d939c, print: 0xd9dce1, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0x3b82d6, board: 0xf3f3f1 };
+  const ACOL = { own: 0x9aa0a8, printing: 0x2f7fd6, hold: 0x6f7480, wait: 0xe9eaed, print: 0xf0902a, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0xd63fa6, board: 0xf3f3f1 };
   // v148c: ONE state per plate, read by the plate list and the 3D checklist alike: the plate's record (kit.json and
   // purchase/print_log.md, through the build) and this viewer's own tick (localStorage bb-asm-<module>, f[<plate id>])
   const ticked = r => !!(r && r.area && asmLoad(r.area).f[r.id]);
@@ -1353,7 +1353,7 @@ function BBApp(D) {                                    // live1: a function, so 
     if (t && ["hold", "pending", "withdrawn"].indexOf(t.t) >= 0) return "hold";   // v150r: withdrawn (failed in print) holds like the others
     return waitWhy(r) ? "wait" : "now";
   }
-  const PSTL = { printed: "Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold", replaced: "Do not print (replaced)" };
+  const PSTL = { printed: "\u2713 Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold", replaced: "Do not print (replaced)" };
   const pstL = (r, st) => (st === "hold" && r && ((D.tiers || {})[r.id] || {}).t === "withdrawn" ? "Withdrawn" : PSTL[st]);   // v150r
   const pstC = (r, st) => (st === "printed" ? "done" : st) + (pstL(r, st) === "Withdrawn" ? " wd" : "");
   const fixedSt = r => !!r && ((r.qty > 0 && r.done >= r.qty) || plateSt(r) === "hold" || plateSt(r) === "replaced");    // a tick can't change these
@@ -1418,7 +1418,7 @@ function BBApp(D) {                                    // live1: a function, so 
     main.innerHTML = `<div class="wrap prints asm">
       <div class="pagehead"><h1>Prints</h1><span class="count">Assembly · ${esc(M.title)} · ${parts.length} parts</span></div>
       ${ptabs("asm")}${tabs}${splitBox(mod)}
-      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Each part is coloured by the plate that prints it: <b class="agreen">green</b> printed, <b class="aamber">amber</b> on the printer, light grey still to print, <b class="agrey">dark grey</b> on hold; darker outlined parts are bought. Tick a plate when it is printed (here or on its card below: the same tick) and a supply when you have it. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
+      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Each part is coloured by the plate that prints it: <b class="aorange">orange</b> print now, <b class="ablue">blue</b> printing, <b class="agrey">grey</b> printed, very light grey not yet, <b class="agrey">dark grey</b> on hold; pink is the part you clicked; darker outlined parts are bought. Tick a plate when it is printed (here or on its card below: the same tick) and a supply when you have it. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
       ${M.note ? `<p class="imaynote"><span class="imay">not shown</span> ${esc(M.note)}</p>` : ""}
       <div class="aprog"><div class="abar"><i></i></div><span class="atot"></span></div>
       <div class="agrid">
@@ -1511,7 +1511,7 @@ function BBApp(D) {                                    // live1: a function, so 
         const o = meshes[x.id]; if (!o || x.kind === "board") return;
         const own = owned(x.g), on = sel && sel.has(x.id), glass = x.mat === "acrylic";
         const pst = x.kind === "print" ? stK(x.g) : "";
-        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? (pst === "printing" ? ACOL.printing : pst === "hold" ? ACOL.hold : ACOL.print) : (ACOL[x.mat] || ACOL.steel));
+        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? (pst === "printing" ? ACOL.printing : pst === "hold" ? ACOL.hold : pst === "wait" ? ACOL.wait : ACOL.print) : (ACOL[x.mat] || ACOL.steel));
         if (glass) o.material.opacity = on ? 0.5 : own ? 0.35 : 0.22;
         o.material.emissive.setHex(on ? 0x5a3500 : 0x000000);
         if (o.userData.edge) o.userData.edge.material.color.setHex(own ? 0x1d5c2c : 0x2a2f36);
@@ -1562,7 +1562,7 @@ function BBApp(D) {                                    // live1: a function, so 
     const nowR = rows.filter(r => plateSt(r) === "now" || plateSt(r) === "printing").sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
     const waitR = rows.filter(r => plateSt(r) === "wait" || plateSt(r) === "hold");
     const AREA = {}; ((D.kitdata || {}).modules || []).forEach(m => { AREA[m.id] = m.title; });
-    const li = r => `<li><a href="#/assembly/${esc(r.area)}">${swatch(pcols(r))}<b>${esc(r.name)}</b></a> <span class="muted">${esc(AREA[r.area] || r.area)}${r.min != null ? " · " + hm(r.min) : ""}${plateSt(r) === "printing" ? " · printing" : ""}</span></li>`;
+    const li = r => `<li><a href="#/assembly/${esc(r.area)}">${swatch(pcols(r))}<b>${esc(r.name)}</b></a> <span class="pst ${pstC(r, plateSt(r))}">${pstL(r, plateSt(r))}</span> <span class="muted">${esc(AREA[r.area] || r.area)}${r.min != null ? " · " + hm(r.min) : ""}</span></li>`;
     return `<p class="hubtot"><b>Print now:</b> ${now.length} plates, about <b>${hm(mins)}</b> and <b>${grams >= 1000 ? (grams / 1000).toFixed(2) + " kg" : Math.round(grams) + " g"}</b>${onp.length ? `; ${onp.length} on the printer` : ""}.</p>${cartLine()}
       <section class="sec hubnow"><ul class="hublist">${nowR.map(li).join("")}</ul>
       ${waitR.length ? `<details class="hubwait"><summary>${waitR.length} waiting (on hold or not yet)</summary><ul class="hublist">${waitR.map(r => `<li><a href="#/assembly/${esc(r.area)}"><b>${esc(r.name)}</b></a> <span class="muted">${esc(waitWhy(r) || "")}</span></li>`).join("")}</ul></details>` : ""}</section>`;
@@ -1627,7 +1627,7 @@ function BBApp(D) {                                    // live1: a function, so 
       ${tabs}
       ${M.line ? `<p class="modline">${esc(M.line)}</p>` : ""}
       ${QS().filter(q => q.status === "open" && (q.modules || []).indexOf(M.id) >= 0).map(q => `<p class="modq"><a href="#/questions/${esc(q.id)}"><b>Open question ${esc(q.id)}:</b> ${esc(q.question)} &rarr;</a></p>`).join("")}
-      ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="agreen">green</b> printed · <b class="aamber">amber</b> printing · light grey to print · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
+      ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="aorange">orange</b> print now · <b class="ablue">blue</b> printing · <b class="agrey">grey</b> printed · very light grey not yet · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
       <section class="sec" id="hub-plates"><h2>What to print now</h2>${fsR.length ? `<p class="muted">The parts still missing from what is already printed, with the test plate first. A second list further down gives the full set if the whole drive were printed again from nothing.</p>` : ""}${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}${altR.length ? `<details class="altplates" id="hub-alt"><summary>Only if the pitch gauge binds (${altR.length})</summary><p class="muted">The same parts with bosses narrowed at the far fixings. Use them only if the pitch gauge strip does not drop into one row of the board.</p><div class="mplates">${altR.map(plateRow).join("")}</div></details>` : ""}</section>
       ${fsR.length ? (() => { const tot = {}; fsR.forEach(r => { const c = (r.colors || ["any"])[0]; tot[c] = (tot[c] || 0) + (r.min || 0); }); const all = fsR.reduce((s, r) => s + (r.min || 0), 0);
         return `<section class="sec fullset" id="hub-fullset"><h2>Full set from scratch</h2><p class="muted">If the whole drive were printed again from nothing: every current drive part once, on ${fsR.length} plates (${Object.keys(tot).map(c => `${c} ${tot[c] >= 60 ? hm(tot[c]) : tot[c] + " min"}`).join(", ")}; ${hm(all)} in all, Bambu estimates). Same gates as the list above: the test plate first, the frame only after the pitch gauge and D1, the cover after the frame. It is a separate list: do not print plates from both lists.</p><div class="mplates">${fsR.map(plateRow).join("")}</div></section>`; })() : ""}

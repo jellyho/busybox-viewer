@@ -1006,3 +1006,16 @@ details.hubwait{display:block}
 .psctl .btn.sm{padding:3px 10px;font-size:13px}.psnote{flex:1 1 140px;min-width:0;font-size:13px;padding:3px 6px}
 .psmark{font-size:12px}.psmark.saved{color:#1f7a3a}.psmark.failed{color:#b3261e}.psmark.saving{color:var(--muted)}
 nav.nav a[data-nav="settings"]{font-size:16px}
+
+/* tidy1: one colour per plate status, everywhere (pills, rows, 3D legend, Print now) */
+.pst.now{color:#fff;background:#c2570a;border-color:#c2570a}
+.pst.printing{color:#0d47a1;background:#e3eefb;border-color:#1565c0}
+.pst.done,.pst.partial{color:#5b6370;background:#eceef1;border-color:#9aa0a8}
+.pst.wait{color:#6b7280;background:transparent;border:1.5px solid #c3c7ce;font-weight:500}
+.pst.hold{color:#555c68;border:1.5px dashed #6f7480;background:repeating-linear-gradient(135deg,#f1f2f4 0 5px,#e2e4e8 5px 10px)}
+.pst.failed{color:#fff;background:#b3261e;border-color:#b3261e}
+.mrow.st-now{border-left-color:#c2570a}.mrow.st-printing{border-left-color:#1565c0}.mrow.st-printed{border-left-color:#9aa0a8;opacity:.8}.mrow.st-wait{border-left-color:#c3c7ce}.mrow.st-hold{border-left-color:#6f7480}
+.arow.st-printing:not(.own){border-left-color:#1565c0}
+.pp.now{border-top-color:#c2570a}.pp.now h2 span{background:#fde6d2;color:#8a3d00}
+.aorange{color:#b25000}.ablue{color:#1565c0}.agrey{color:#5b6370}
+.hublist .pst{margin:0 4px;font-size:11px;padding:0 7px}
