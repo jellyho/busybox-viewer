@@ -632,7 +632,7 @@ function BBApp(D) {                                    // live1: a function, so 
       <td class="no">${esc(supPrice(x))}</td><td>${esc(x.vendor || "")}</td><td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("");
   const SUPHEAD = `<thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>For</th><th>State</th></tr></thead>`;
   function printState(r) {
-    const o = ovSt(r); if (o) return o === "printed" ? "done" : "printing";    // link1
+    const o = ovSt(r); if (o) return o === "printed" ? "done" : o === "failed" ? "ready" : "printing";    // link1
     if (r.state === "missing" || r.state === "stale") return r.state;
     return r.done > 0 && !(psLast(r.id) || {}).status ? "partial" : "ready";
   }
@@ -679,7 +679,7 @@ function BBApp(D) {                                    // live1: a function, so 
     const pieces = r => (r.pieces && r.pieces.length ? `<div class="ppcs">${r.pieces.map(p =>
       `<span>${swatch(p.colors)}${esc(p.what)}</span>`).join("")}</div>` : "");
     const keepC = r => printColor === "all" || pkind(r) === printColor;
-    const tickBox = r => (fixedSt(r) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`);
+    const tickBox = r => statusCtl(r);
     const qShown = queue.filter(keepC);
     const qHtml = qShown.map(r => `<li class="pq ${printState(r)}"><span class="pn">${queue.indexOf(r) + 1}</span>${pics(r)}
       <div class="pb"><div class="pname">${esc(r.name)}</div>
@@ -746,7 +746,6 @@ function BBApp(D) {                                    // live1: a function, so 
       <p class="muted pfoot">Times and grams are per piece: 'slicer' is Bambu Studio on the H2D (0.4 nozzle, 0.20 mm, 10 % gyroid, supports on); 'sculta-print' is its H2D estimate without supports, so real prints take a little longer. The counts come from viewer/site_src/prints.json and change with the next site build.</p>
     </div>`;
     const PRI = {}; rows.forEach(r => { PRI[r.id] = r; });
-    $$("input[data-tick]", main).forEach(c => c.addEventListener("change", () => setTick(PRI[c.dataset.tick], c.checked)));
     $$(".pf", main).forEach(b => b.addEventListener("click", () => {
       if (b.dataset.c) printColor = b.dataset.c; else printFilter = b.dataset.f;
       const y = window.scrollY; if (HUB.area) renderHub(HUB.page); else renderPrints(); window.scrollTo(0, y); }));
@@ -1323,10 +1322,10 @@ function BBApp(D) {                                    // live1: a function, so 
   const asmKey = m => "bb-asm-" + m;
   const asmLoad = m => { try { const t = JSON.parse(localStorage.getItem(asmKey(m)) || "{}"); return { f: t.f || {}, s: t.s || {} }; } catch (e) { return { f: {}, s: {} }; } };
   const asmSave = (m, t) => { try { localStorage.setItem(asmKey(m), JSON.stringify(t)); } catch (e) { /* private window: ticks last until reload */ } };
-  const ACOL = { own: 0x9aa0a8, printing: 0x2f7fd6, hold: 0x6f7480, wait: 0xe9eaed, print: 0xf0902a, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0xd63fa6, board: 0xf3f3f1 };
+  const ACOL = { own: 0x9aa0a8, failed: 0xc62828, printing: 0x2f7fd6, hold: 0x6f7480, wait: 0xe9eaed, print: 0xf0902a, steel: 0x8b929c, brass: 0xa08a52, magnet: 0x8f949e, acrylic: 0xbfd8ec, sel: 0xd63fa6, board: 0xf3f3f1 };
   // v148c: ONE state per plate, read by the plate list and the 3D checklist alike: the plate's record (kit.json and
   // purchase/print_log.md, through the build) and this viewer's own tick (localStorage bb-asm-<module>, f[<plate id>])
-  const ticked = r => !!(r && r.area && asmLoad(r.area).f[r.id]);
+  const ticked = r => false;   // status1: the old browser-only ticks are gone; the shared print status is the only state
   // ps1: print progress marked from the site (live/print_status.json, append-only events). The newest event per plate wins.
   const PSE = () => window.BBPS || (window.BBPS = { events: [] });
   const psLast = id => { let b = null; PSE().events.forEach(e => { if (e && e.plate === id && (!b || String(e.time) >= String(b.time))) b = e; }); return b; };
@@ -1338,11 +1337,9 @@ function BBApp(D) {                                    // live1: a function, so 
     const ev = psLast(r.id), evs = ev && ev.status;
     if (evs === "printed") return "printed";
     if (evs === "printing") return "printing";
-    if (evs !== "failed") {
-      if (r.qty > 0 && r.done >= r.qty) return "printed";
-      if (ticked(r)) return "printed";
-      if (r.printing) return "printing";
-    }
+    if (evs === "failed") return "failed";
+    if (r.qty > 0 && r.done >= r.qty) return "printed";
+    if (r.printing) return "printing";
     return null;
   }
   function plateSt(r) {
@@ -1353,7 +1350,7 @@ function BBApp(D) {                                    // live1: a function, so 
     if (t && ["hold", "pending", "withdrawn"].indexOf(t.t) >= 0) return "hold";   // v150r: withdrawn (failed in print) holds like the others
     return waitWhy(r) ? "wait" : "now";
   }
-  const PSTL = { printed: "\u2713 Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold", replaced: "Do not print (replaced)" };
+  const PSTL = { failed: "Failed, print again", printed: "\u2713 Printed", printing: "Printing", now: "Print now", wait: "Don't print yet", hold: "On hold", replaced: "Do not print (replaced)" };
   const pstL = (r, st) => (st === "hold" && r && ((D.tiers || {})[r.id] || {}).t === "withdrawn" ? "Withdrawn" : PSTL[st]);   // v150r
   const pstC = (r, st) => (st === "printed" ? "done" : st) + (pstL(r, st) === "Withdrawn" ? " wd" : "");
   const fixedSt = r => !!r && ((r.qty > 0 && r.done >= r.qty) || plateSt(r) === "hold" || plateSt(r) === "replaced");    // a tick can't change these
@@ -1406,7 +1403,7 @@ function BBApp(D) {                                    // live1: a function, so 
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
       return `<div class="arow${hold ? " hold" : ""}${isF ? " st-" + st : ""}" data-k="${esc(k)}" id="a-${esc(k.replace(/[^A-Za-z0-9_-]/g, "_"))}">
-        <label class="atick"${hold ? ' title="Don\'t print yet"' : ""}><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}${isF && fixedSt(r) ? " disabled" : ""}><span>${isF ? "printed" : "have"}</span></label>
+        ${isF ? '<span class="atick aplate" aria-hidden="true"></span>' : `<label class="atick"><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}><span>have</span></label>`}
         <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}</button>
           <span class="acount" data-c="${esc(k)}"></span>
           ${isF ? `<span class="pst ast ${pstC(r, st)}" data-st="${esc(k)}">${pstL(r, st)}</span> <a class="muted sm" href="#/assembly/${esc(mod)}" data-plate="${esc(x.print)}">plate card &darr;</a>` : ""}
@@ -1418,14 +1415,14 @@ function BBApp(D) {                                    // live1: a function, so 
     main.innerHTML = `<div class="wrap prints asm">
       <div class="pagehead"><h1>Prints</h1><span class="count">Assembly · ${esc(M.title)} · ${parts.length} parts</span></div>
       ${ptabs("asm")}${tabs}${splitBox(mod)}
-      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Each part is coloured by the plate that prints it: <b class="aorange">orange</b> print now, <b class="ablue">blue</b> printing, <b class="agrey">grey</b> printed, very light grey not yet, <b class="agrey">dark grey</b> on hold; pink is the part you clicked; darker outlined parts are bought. Tick a plate when it is printed (here or on its card below: the same tick) and a supply when you have it. Click a part to find it in the list, or a list entry to find it in 3D. Your ticks stay in this browser only.</p>
+      <p class="ointro">${esc(M.title)} as built, every printed and bought part in place. Each part is coloured by the plate that prints it: <b class="aorange">orange</b> print now, <b class="ablue">blue</b> printing, <b class="agrey">grey</b> printed, very light grey not yet, <b class="agrey">dark grey</b> on hold; pink is the part you clicked; darker outlined parts are bought. Mark a plate on its card below (one shared status for everyone, needs the token in the settings) and tick a supply when you have it. Click a part to find it in the list, or a list entry to find it in 3D. Supply ticks stay in this browser only.</p>
       ${M.note ? `<p class="imaynote"><span class="imay">not shown</span> ${esc(M.note)}</p>` : ""}
       <div class="aprog"><div class="abar"><i></i></div><span class="atot"></span></div>
       <div class="agrid">
         <div class="aview"><div class="mfmsg">Loading the viewer…</div><div class="atools"><label><input type="checkbox" class="acover" checked> cover</label><label><input type="checkbox" class="aboard" checked> board</label><button type="button" class="btn sm areset">Reset view</button></div><div class="apick" aria-live="polite"></div></div>
         <div class="alist">
           <section><h3 class="pgrp">Print files<span class="asub" data-sub="f"></span></h3>${files.map(row).join("")}</section>
-          ${sups.length ? `<section><h3 class="pgrp">Bought<span class="asub" data-sub="s"></span></h3>${sups.map(row).join("")}</section>` : `<p class="muted">Nothing to buy: every part is printed.</p>`}
+          ${sups.length ? `<section><h3 class="pgrp">Bought<span class="asub" data-sub="s"></span></h3>${sups.map(row).join("")}</section>` : `<p class="muted">No bought parts in this 3D view.</p>`}
         </div></div></div>`;
     const view = $(".aview"), pick = $(".apick");
     let paint = () => {}, focus = () => {};
@@ -1452,7 +1449,7 @@ function BBApp(D) {                                    // live1: a function, so 
     };
     $$(".atick input").forEach(c => c.addEventListener("change", () => {
       const k = c.dataset.k;
-      if (k[0] === "f") { setTick(PR[k.slice(2)], c.checked); return; }
+      if (k[0] === "f") return;
       if (c.checked) T.s[k.slice(2)] = 1; else delete T.s[k.slice(2)];
       asmSave(mod, T); counts(); paint(); }));
     $$(".arow a[data-plate]").forEach(a => a.addEventListener("click", e => { const t = document.getElementById("p-" + a.dataset.plate); if (t) { e.preventDefault(); t.scrollIntoView({ behavior: "smooth" }); } }));
@@ -1511,7 +1508,7 @@ function BBApp(D) {                                    // live1: a function, so 
         const o = meshes[x.id]; if (!o || x.kind === "board") return;
         const own = owned(x.g), on = sel && sel.has(x.id), glass = x.mat === "acrylic";
         const pst = x.kind === "print" ? stK(x.g) : "";
-        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? (pst === "printing" ? ACOL.printing : pst === "hold" ? ACOL.hold : pst === "wait" ? ACOL.wait : ACOL.print) : (ACOL[x.mat] || ACOL.steel));
+        o.material.color.setHex(on ? ACOL.sel : own ? ACOL.own : x.kind === "print" ? (pst === "printing" ? ACOL.printing : pst === "hold" ? ACOL.hold : pst === "wait" ? ACOL.wait : pst === "failed" ? ACOL.failed : ACOL.print) : (ACOL[x.mat] || ACOL.steel));
         if (glass) o.material.opacity = on ? 0.5 : own ? 0.35 : 0.22;
         o.material.emissive.setHex(on ? 0x5a3500 : 0x000000);
         if (o.userData.edge) o.userData.edge.material.color.setHex(own ? 0x1d5c2c : 0x2a2f36);
@@ -1559,7 +1556,7 @@ function BBApp(D) {                                    // live1: a function, so 
     const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready");
     const onp = rows.filter(r => printState(r) === "printing");
     const mins = now.reduce((t, r) => t + (r.min || 0) * left(r), 0), grams = now.reduce((t, r) => t + (r.g || 0) * left(r), 0);
-    const nowR = rows.filter(r => plateSt(r) === "now" || plateSt(r) === "printing").sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+    const nowR = rows.filter(r => plateSt(r) === "now" || plateSt(r) === "printing" || plateSt(r) === "failed").sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
     const waitR = rows.filter(r => plateSt(r) === "wait" || plateSt(r) === "hold");
     const AREA = {}; ((D.kitdata || {}).modules || []).forEach(m => { AREA[m.id] = m.title; });
     const li = r => `<li><a href="#/assembly/${esc(r.area)}">${swatch(pcols(r))}<b>${esc(r.name)}</b></a> <span class="pst ${pstC(r, plateSt(r))}">${pstL(r, plateSt(r))}</span> <span class="muted">${esc(AREA[r.area] || r.area)}${r.min != null ? " · " + hm(r.min) : ""}</span></li>`;
@@ -1597,15 +1594,22 @@ function BBApp(D) {                                    // live1: a function, so 
   }
   // v149t: a module's page shows only what is used now: the 3D view with its plate checklist, the plates to print and the
   // parts to buy; everything else (steps, drawings, notes, studies, history, replaced rows) is on its Notes page
-  const ORDERST = { printing: 0, now: 1, wait: 2, hold: 3, printed: 4 };
+  const ORDERST = { failed: 0, printing: 0, now: 1, wait: 2, hold: 3, printed: 4 };
   // link1: ONE plate list per module, read by 'What to print now' and by the Assembly's 'Print files' alike
   const modPlates = id => ((D.prints || {}).prints || []).filter(r => r.area === id && plateSt(r) !== "replaced" && !/^(fb|fs)-/.test(r.id)).sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+  // status1: ONE control per plate. The shared print status (live/print_status.json) is the only state; with a token the
+  // select writes a new event, without one the status is read-only and a hint points to the settings page.
+  function statusCtl(r) {
+    if (!r || /^fs-/.test(r.id) || fixedSt(r)) return "";
+    const tok = psTok(), mk = PSMARK[r.id];
+    if (!tok) return `<div class="psctl psro muted">Status is shared: set a token in <a href="#/settings">&#9881;</a> to mark it.</div>`;
+    return `<div class="psctl" data-ps="${esc(r.id)}"><input type="text" class="psnote" maxlength="200" placeholder="note (optional)" aria-label="Note for ${esc(r.name)}">
+      <select class="pssel" data-pss aria-label="Mark ${esc(r.name)}"><option value="">Mark as&hellip;</option><option value="printing">Printing</option><option value="printed">&#10003; Printed</option><option value="failed">Failed</option><option value="reset">Clear mark</option></select>${mk ? ` <span class="psmark ${mk}">${mk === "saving" ? "saving…" : mk}</span>` : ""}</div>`;
+  }
   function psBlock(r) {
-    const ev = psLast(r.id), tok = psTok(), mk = PSMARK[r.id];
-    const line = ev ? `<div class="psline ps-${esc(ev.status)}">Marked <b>${esc(ev.status)}</b>${ev.note ? ": " + esc(ev.note) : ""} <span class="muted">(${esc(String(ev.time).slice(0, 16).replace("T", " "))}${ev.device ? ", " + esc(ev.device) : ""})</span></div>` : "";
-    const ctl = tok ? `<div class="psctl" data-ps="${esc(r.id)}"><button type="button" class="btn sm" data-psb="printing">printing</button> <button type="button" class="btn sm" data-psb="printed">printed</button> <button type="button" class="btn sm" data-psb="failed">failed</button>
-      <input type="text" class="psnote" maxlength="200" placeholder="note (optional)" aria-label="Note for ${esc(r.name)}">${mk ? ` <span class="psmark ${mk}">${mk === "saving" ? "saving…" : mk}</span>` : ""}</div>` : "";
-    return line + ctl;
+    const ev = psLast(r.id);
+    const line = ev ? `<div class="psline ps-${esc(ev.status)}">${ev.status === "reset" ? "Mark cleared" : "Marked <b>" + esc(ev.status) + "</b>"}${ev.note ? ": " + esc(ev.note) : ""} <span class="muted">(${esc(String(ev.time).slice(0, 16).replace("T", " "))}${ev.device ? ", " + esc(ev.device) : ""})</span></div>` : "";
+    return line + statusCtl(r);
   }
   function plateRow(r) {
     const st = plateSt(r), pic = (r.pics || [])[0], why = (st === "hold" || st === "wait") ? waitWhy(r) : r.standby ? (r.why || "") : "";
@@ -1615,7 +1619,7 @@ function BBApp(D) {                                    // live1: a function, so 
         <div class="mfacts"><span class="pst ${pstC(r, st)}">${pstL(r, st)}</span> ${swatch(pcols(r))}${facts}</div>
         ${why ? `<div class="mwhy">${esc(why)}</div>` : ""}${mfLinks(r)}${mfSettings(r)}
         ${r.note ? `<details class="mnote"><summary>Notes</summary><p>${esc(r.note)}</p></details>` : ""}${psBlock(r)}</div>
-      ${fixedSt(r) || /^fs-/.test(r.id) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
+      </div>`;
   }
   function renderModule(M, rows, tabs) {
     const allMine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced"), altR = allMine.filter(r => /^fb-/.test(r.id)), fsR = allMine.filter(r => /^fs-/.test(r.id)).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })), mine = modPlates(M.id);
@@ -1627,7 +1631,7 @@ function BBApp(D) {                                    // live1: a function, so 
       ${tabs}
       ${M.line ? `<p class="modline">${esc(M.line)}</p>` : ""}
       ${QS().filter(q => q.status === "open" && (q.modules || []).indexOf(M.id) >= 0).map(q => `<p class="modq"><a href="#/questions/${esc(q.id)}"><b>Open question ${esc(q.id)}:</b> ${esc(q.question)} &rarr;</a></p>`).join("")}
-      ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="aorange">orange</b> print now · <b class="ablue">blue</b> printing · <b class="agrey">grey</b> printed · very light grey not yet · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
+      ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="aorange">orange</b> print now · <b class="ablue">blue</b> printing · <b class="agrey">grey</b> printed · <b class="ared">red</b> failed · very light grey not yet · <b class="agrey">dark grey</b> on hold; mark a plate in its card (shared with everyone)</p></section>` : ""}
       <section class="sec" id="hub-plates"><h2>What to print now</h2>${fsR.length ? `<p class="muted">The parts still missing from what is already printed, with the test plate first. A second list further down gives the full set if the whole drive were printed again from nothing.</p>` : ""}${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}${altR.length ? `<details class="altplates" id="hub-alt"><summary>Only if the pitch gauge binds (${altR.length})</summary><p class="muted">The same parts with bosses narrowed at the far fixings. Use them only if the pitch gauge strip does not drop into one row of the board.</p><div class="mplates">${altR.map(plateRow).join("")}</div></details>` : ""}</section>
       ${fsR.length ? (() => { const tot = {}; fsR.forEach(r => { const c = (r.colors || ["any"])[0]; tot[c] = (tot[c] || 0) + (r.min || 0); }); const all = fsR.reduce((s, r) => s + (r.min || 0), 0);
         return `<section class="sec fullset" id="hub-fullset"><h2>Full set from scratch</h2><p class="muted">If the whole drive were printed again from nothing: every current drive part once, on ${fsR.length} plates (${Object.keys(tot).map(c => `${c} ${tot[c] >= 60 ? hm(tot[c]) : tot[c] + " min"}`).join(", ")}; ${hm(all)} in all, Bambu estimates). Same gates as the list above: the test plate first, the frame only after the pitch gauge and D1, the cover after the frame. It is a separate list: do not print plates from both lists.</p><div class="mplates">${fsR.map(plateRow).join("")}</div></section>`; })() : ""}
@@ -1639,9 +1643,7 @@ function BBApp(D) {                                    // live1: a function, so 
       $$('.hubbox[data-box="asm"] .ointro, .hubbox[data-box="asm"] .imaynote', main).forEach(e => e.remove());
     }
     const PRI = {}; mine.forEach(r => { PRI[r.id] = r; });
-    const bind = () => $$("#hub-plates input[data-tick]", main).forEach(c => c.addEventListener("change", () => setTick(PRI[c.dataset.tick], c.checked)));
-    HUB.refresh = () => { const sec = $("#hub-plates .mplates"); if (sec) { sec.innerHTML = mine.map(plateRow).join(""); bind(); } };
-    bind();
+    HUB.refresh = () => { const sec = $("#hub-plates .mplates"); if (sec) sec.innerHTML = mine.map(plateRow).join(""); };
   }
   function renderNotes(mod) {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }
@@ -1854,20 +1856,40 @@ function BBApp(D) {                                    // live1: a function, so 
     const el = document.getElementById("p-" + id), r = (((D.prints || {}).prints) || []).filter(x => x.id === id)[0];
     if (el && r && el.classList.contains("mrow")) { const t = document.createElement("div"); t.innerHTML = plateRow(r); el.replaceWith(t.firstElementChild); }
   };
-  on(document, "click", e => {
-    const b = e.target.closest && e.target.closest("button[data-psb]");
-    if (!b) return;
-    const box = b.closest(".psctl"), id = box.dataset.ps, tok = psTok();
-    if (!tok) return;
-    const ev = { plate: id, status: b.dataset.psb, note: ($(".psnote", box).value || "").trim(), time: new Date().toISOString(), device: psDev() || "browser" };
-    PSE().events.push(ev); PSMARK[id] = "saving"; psRepaint(id);
-    psWrite(ev, tok).then(() => { PSMARK[id] = "saved"; }, () => { PSMARK[id] = "failed"; }).then(() => { psRepaint(id); if (HUB.refresh) HUB.refresh(); });
+  const psAfter = id => { psRepaint(id); if (HUB.refresh) HUB.refresh(); if (ASM.sync) ASM.sync(); if (!document.getElementById("p-" + id) && !HUB.refresh && !ASM.sync) { const y = window.scrollY; route(); window.scrollTo(0, y); } };
+  const psMark = (id, status, note) => {
+    const tok = psTok(); if (!tok) return Promise.resolve();
+    const ev = { plate: id, status, note: note || "", time: new Date().toISOString(), device: psDev() || "browser" };
+    PSE().events.push(ev); PSMARK[id] = "saving"; psAfter(id);
+    return psWrite(ev, tok).then(() => { PSMARK[id] = "saved"; }, () => { PSMARK[id] = "failed"; }).then(() => psAfter(id));
+  };
+  on(document, "change", e => {
+    const sel = e.target.closest && e.target.closest("select[data-pss]");
+    if (!sel || !sel.value) return;
+    const box = sel.closest(".psctl");
+    psMark(box.dataset.ps, sel.value, ($(".psnote", box).value || "").trim());
   });
+  // status1: one-time migration of the old browser-only "printed" ticks (localStorage bb-asm-<module>.f) into shared events
+  async function psMigrate() {
+    if (!psTok()) return;
+    const keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (/^bb-asm-/.test(k)) keys.push(k); } } catch (e) { return; }
+    const ids = [], tabs = [];
+    keys.forEach(k => { try { const t = JSON.parse(localStorage.getItem(k) || "{}"), f = Object.keys(t.f || {}); if (f.length) { ids.push.apply(ids, f); tabs.push([k, t]); } } catch (e) { /* skip */ } });
+    if (!tabs.length) return;
+    const known = {}; ((D.prints || {}).prints || []).forEach(r => { known[r.id] = 1; });
+    const todo = ids.filter(id => known[id] && !((psLast(id) || {}).status === "printed"));
+    if (todo.length && window.confirm("This browser has " + todo.length + " plate(s) ticked as printed in the old local list. Save them as shared printed marks now?\n\n" + todo.join(", "))) {
+      for (const id of todo) await psMark(id, "printed", "moved from this browser's old tick");
+    }
+    tabs.forEach(([k, t]) => { delete t.f; try { localStorage.setItem(k, JSON.stringify(t)); } catch (e) { /* ignore */ } });   // the old key is cleared either way
+  }
+  setTimeout(psMigrate, 1500);
   function renderSettings() {
     const tok = psTok();
     main.innerHTML = `<div class="wrap prints"><div class="pagehead"><h1>Settings</h1></div>
       <section class="sec"><h2>Print progress token</h2>
-      <p>${tok ? "A token is stored in this browser. The plate cards in the Assembly tab show the buttons printing, printed and failed." : "No token in this browser. Without one the site is read-only."}</p>
+      <p>${tok ? "A token is stored in this browser. Every plate in the Assembly tab has a Mark as menu (printing, printed, failed, clear mark) that saves for everyone." : "No token in this browser. Without one the site is read-only."}</p>
       <p><label>Token <input type="password" id="ps-tok" autocomplete="off" placeholder="github_pat_..." size="40"></label> <button class="btn" id="ps-save" type="button">Save token</button> <button class="btn" id="ps-forget" type="button">Forget token</button></p>
       <p><label>Device label <input type="text" id="ps-dev" maxlength="30" placeholder="e.g. phone" value="${esc(psDev())}"></label></p>
       <p class="muted" id="ps-msg"></p>
@@ -1875,7 +1897,7 @@ function BBApp(D) {                                    // live1: a function, so 
       <p>On GitHub open Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Give it a name and a short expiry (for example 90 days). Under Repository access choose "Only select repositories" and pick <b>jellyho/busybox-viewer</b> alone. Under Repository permissions set <b>Contents</b> to "Read and write" and leave everything else at no access. Generate it, copy it once, and paste it in the box above, in this browser only. It is kept in this browser's local storage, is sent only to api.github.com, and is never part of the site. Use "Forget token" when you are done on a shared device; revoke it on GitHub if it is ever exposed.</p></section></div>`;
     $("#ps-save").addEventListener("click", () => {
       const v = $("#ps-tok").value.trim(), d = $("#ps-dev").value.trim();
-      try { if (v) localStorage.setItem("bbTok1", v); localStorage.setItem("bbDev1", d); $("#ps-msg").textContent = v ? "Saved in this browser." : "Device label saved."; if (v) $("#ps-tok").value = ""; } catch (x) { $("#ps-msg").textContent = "This browser blocks local storage."; }
+      try { if (v) localStorage.setItem("bbTok1", v); localStorage.setItem("bbDev1", d); $("#ps-msg").textContent = v ? "Saved in this browser." : "Device label saved."; if (v) { $("#ps-tok").value = ""; setTimeout(psMigrate, 200); } } catch (x) { $("#ps-msg").textContent = "This browser blocks local storage."; }
     });
     $("#ps-forget").addEventListener("click", () => { try { localStorage.removeItem("bbTok1"); } catch (x) { /* nothing stored */ } $("#ps-msg").textContent = "Token forgotten."; });
   }

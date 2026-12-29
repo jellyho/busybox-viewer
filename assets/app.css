@@ -1020,3 +1020,12 @@ nav.nav a[data-nav="settings"]{font-size:16px}
 .aorange{color:#b25000}.ablue{color:#1565c0}.agrey{color:#5b6370}
 .hublist .pst{margin:0 4px;font-size:11px;padding:0 7px}
 .hubc .now{border-color:#c2570a;color:#b25000}.hubc .wait{border-color:#c3c7ce;color:#6b7280}
+/* status1: one status menu per plate */
+.psctl .pssel{font:inherit;font-size:13px;padding:3px 6px;border:1.5px solid #9aa0a8;border-radius:8px;background:#fff;color:#1d2330;min-height:30px}
+.psctl.psro{font-size:12.5px;margin-top:6px}
+.mrow .psctl{margin-top:6px}
+.mrow.st-failed{border-left-color:#b3261e}.pst.failed{color:#fff;background:#b3261e;border-color:#b3261e}
+.ared{color:#b3261e}.aplate{display:inline-block;width:2px}
+.psline.ps-failed b{color:#b3261e}
+.mrow .psctl .psnote{flex:0 1 320px}.psctl{justify-content:flex-start}
+.atick.aplate{display:none}
