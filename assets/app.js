@@ -796,7 +796,7 @@
   }
   function printPlan(rows) {
     const AREA = {}; ((D.prints || {}).areas || []).forEach(a => { AREA[a[0]] = a[1]; });
-    const alt = rows.filter(r => /^fb-/.test(r.id)); rows = rows.filter(r => !/^fb-/.test(r.id));
+    const alt = rows.filter(r => /^fb-/.test(r.id)); rows = rows.filter(r => !/^(fb|fs)-/.test(r.id));   // v157fs: the full set from scratch is listed on the module page only
     const done = rows.filter(r => printState(r) === "done"), wait = rows.filter(r => printState(r) !== "done" && waitWhy(r));
     const now = rows.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r));
     const onp = rows.filter(r => printState(r) === "printing");     // v148b: on the printer (purchase/print_log.md)
@@ -1561,7 +1561,7 @@
     HUB.refresh = null;
     const P = D.prints || { prints: [], areas: [] }, rows = P.prints, K = D.kitdata || { modules: (P.areas || []).map(a => ({ id: a[0], title: a[1], sub: a[2] })) };
     const mods = K.modules, M = mods.filter(m => m.id === mod)[0];
-    const count = id => { const rr = rows.filter(r => r.area === id); return [rr.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready").length, rr.filter(r => printState(r) !== "done" && waitWhy(r)).length, rr.length]; };
+    const count = id => { const rr = rows.filter(r => r.area === id && !/^fs-/.test(r.id)); return [rr.filter(r => printState(r) !== "done" && printState(r) !== "printing" && !waitWhy(r) && r.state === "ready").length, rr.filter(r => printState(r) !== "done" && waitWhy(r)).length, rr.length]; };
     const tabs = `<nav class="hubtabs" aria-label="Modules"><a href="#/assembly" class="${M ? "" : "on"}">All modules</a>${mods.map(m => `<a href="#/assembly/${esc(m.id)}" class="${M && M.id === m.id ? "on" : ""}">${esc(m.title)}</a>`).join("")}</nav>`;
     if (!M) {
       HUB.area = ""; HUB.page = "";
@@ -1588,10 +1588,10 @@
         <div class="mfacts"><span class="pst ${pstC(r, st)}">${pstL(r, st)}</span> ${swatch(pcols(r))}${facts}</div>
         ${why ? `<div class="mwhy">${esc(why)}</div>` : ""}${mfLinks(r)}${mfSettings(r)}
         ${r.note ? `<details class="mnote"><summary>Notes</summary><p>${esc(r.note)}</p></details>` : ""}</div>
-      ${fixedSt(r) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
+      ${fixedSt(r) || /^fs-/.test(r.id) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
   }
   function renderModule(M, rows, tabs) {
-    const allMine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced"), altR = allMine.filter(r => /^fb-/.test(r.id)), mine = allMine.filter(r => !/^fb-/.test(r.id)).sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+    const allMine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced"), altR = allMine.filter(r => /^fb-/.test(r.id)), fsR = allMine.filter(r => /^fs-/.test(r.id)).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })), mine = allMine.filter(r => !/^(fb|fs)-/.test(r.id)).sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
     const KP = (D.kitdata || {}).purchases || [], mods = x => ((KP.filter(k => k.id === x.id)[0] || {}).modules || []);
     const buy = ((D.prints || {}).supplies || []).filter(x => ["need", "have", "check", "ordered"].indexOf(x.state) >= 0 && mods(x).indexOf(M.id) >= 0);
     const hasAsm = !!(D.asm || {})[M.id], nNow = mine.filter(r => plateSt(r) === "now").length;
@@ -1601,7 +1601,9 @@
       ${M.line ? `<p class="modline">${esc(M.line)}</p>` : ""}
       ${QS().filter(q => q.status === "open" && (q.modules || []).indexOf(M.id) >= 0).map(q => `<p class="modq"><a href="#/questions/${esc(q.id)}"><b>Open question ${esc(q.id)}:</b> ${esc(q.question)} &rarr;</a></p>`).join("")}
       ${hasAsm ? `<section class="sec" id="hub-3d"><div class="hubbox" data-box="asm"></div><p class="mlegend"><b class="agreen">green</b> printed · <b class="aamber">amber</b> printing · light grey to print · <b class="agrey">dark grey</b> on hold; tick a plate here or below (the same tick, kept in this browser)</p></section>` : ""}
-      <section class="sec" id="hub-plates"><h2>Plates to print</h2>${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}${altR.length ? `<details class="altplates" id="hub-alt"><summary>Only if the pitch gauge binds (${altR.length})</summary><p class="muted">The same parts with bosses narrowed at the far fixings. Use them only if the pitch gauge strip does not drop into one row of the board.</p><div class="mplates">${altR.map(plateRow).join("")}</div></details>` : ""}</section>
+      <section class="sec" id="hub-plates"><h2>What to print now</h2>${fsR.length ? `<p class="muted">The parts still missing from what is already printed, with the test plate first. A second list further down gives the full set if the whole drive were printed again from nothing.</p>` : ""}${mine.length ? `<div class="mplates">${mine.map(plateRow).join("")}</div>` : `<p class="muted">Nothing to print for this module.</p>`}${altR.length ? `<details class="altplates" id="hub-alt"><summary>Only if the pitch gauge binds (${altR.length})</summary><p class="muted">The same parts with bosses narrowed at the far fixings. Use them only if the pitch gauge strip does not drop into one row of the board.</p><div class="mplates">${altR.map(plateRow).join("")}</div></details>` : ""}</section>
+      ${fsR.length ? (() => { const tot = {}; fsR.forEach(r => { const c = (r.colors || ["any"])[0]; tot[c] = (tot[c] || 0) + (r.min || 0); }); const all = fsR.reduce((s, r) => s + (r.min || 0), 0);
+        return `<section class="sec fullset" id="hub-fullset"><h2>Full set from scratch</h2><p class="muted">If the whole drive were printed again from nothing: every current drive part once, on ${fsR.length} plates (${Object.keys(tot).map(c => `${c} ${tot[c] >= 60 ? hm(tot[c]) : tot[c] + " min"}`).join(", ")}; ${hm(all)} in all, Bambu estimates). Same gates as the list above: the test plate first, the frame only after the pitch gauge and D1, the cover after the frame. It is a separate list: do not print plates from both lists.</p><div class="mplates">${fsR.map(plateRow).join("")}</div></section>`; })() : ""}
       <section class="sec" id="hub-buy"><h2>To buy</h2>${buy.length ? `<div class="mxwrap"><table class="deck mbuy"><thead><tr><th>Item</th><th>Qty</th><th></th></tr></thead><tbody>${buy.map(x => `<tr><td>${x.link ? `<a href="${esc(x.link)}" target="_blank" rel="noopener">${esc(x.name)}</a>` : esc(x.name)}</td><td class="no">${esc(x.qty)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Nothing to buy for this module.</p>`}</section>
       <p class="modmore">${guides.map(g => `<a href="#/instructions/guide/${esc(g.id)}">Guide: ${esc(g.title)}</a>`).join(" · ")}${guides.length ? " · " : ""}<a href="#/notes/${esc(M.id)}">Steps, drawings, notes and history &rarr;</a></p>
     </div>`;
@@ -1619,7 +1621,7 @@
     const P = D.prints || { prints: [], areas: [] }, rows = P.prints, K = D.kitdata || { modules: [] };
     const mods = K.modules, M = mods.filter(m => m.id === mod)[0];
     if (!M) { location.hash = "#/assembly"; return; }
-    const count = id => { const rr = rows.filter(r => r.area === id); return [rr.filter(r => plateSt(r) === "now").length, rr.filter(r => plateSt(r) === "wait" || plateSt(r) === "hold").length, rr.length]; };
+    const count = id => { const rr = rows.filter(r => r.area === id && !/^fs-/.test(r.id)); return [rr.filter(r => plateSt(r) === "now").length, rr.filter(r => plateSt(r) === "wait" || plateSt(r) === "hold").length, rr.length]; };
     const tabs = `<nav class="hubtabs" aria-label="Modules"><a href="#/assembly">All modules</a>${mods.map(m => `<a href="#/notes/${esc(m.id)}" class="${m.id === M.id ? "on" : ""}">${esc(m.title)}</a>`).join("")}</nav>`;
     HUB.area = M.id; HUB.page = M.id;
     const hasAsm = !!(D.asm || {})[M.id], hasOrder = !!(((D.order || {}).areas) || {})[M.id], hasInstr = !!(D.instr || {})[M.id];

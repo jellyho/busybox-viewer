@@ -972,3 +972,7 @@ details.hubwait{display:block}
 .guide table.gtab { min-width: 560px; }
 .guide table.gtab th, .guide table.gtab td { min-width: 110px; }
 .altplates { margin-top: 14px; } .altplates > summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+
+/* v157fs: the full set from scratch is a separate, boxed list */
+.fullset { margin-top: 28px; padding: 14px 14px 10px; border: 2px solid var(--muted, #888); border-radius: 10px; }
+.fullset > h2 { margin-top: 0; }
