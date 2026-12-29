@@ -632,10 +632,9 @@ function BBApp(D) {                                    // live1: a function, so 
       <td class="no">${esc(supPrice(x))}</td><td>${esc(x.vendor || "")}</td><td>${esc(x.used)}</td><td><span class="psup ${esc(x.state)}">${esc(SUP[x.state] || x.state)}</span></td></tr>`).join("");
   const SUPHEAD = `<thead><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Vendor</th><th>For</th><th>State</th></tr></thead>`;
   function printState(r) {
-    if (r.qty > 0 && (r.done >= r.qty || ticked(r))) return "done";
-    if (r.printing) return "printing";
+    const o = ovSt(r); if (o) return o === "printed" ? "done" : "printing";    // link1
     if (r.state === "missing" || r.state === "stale") return r.state;
-    return r.done > 0 ? "partial" : "ready";
+    return r.done > 0 && !(psLast(r.id) || {}).status ? "partial" : "ready";
   }
   const hm = m => { m = Math.round(m); return m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + (m % 60) + " min" : ""); };
   // v146p: each print's filament colours (prints.json 'colors', 'pieces'): a swatch per print, split for several colours,
@@ -1334,16 +1333,21 @@ function BBApp(D) {                                    // live1: a function, so 
   const psTok = () => { try { return localStorage.getItem("bbTok1") || ""; } catch (e) { return ""; } };
   const psDev = () => { try { return localStorage.getItem("bbDev1") || ""; } catch (e) { return ""; } };
   const PSMARK = {};                                                 // plate id -> "saving" | "saved" | "failed"
-  function plateSt(r) {
-    if (!r) return "now";
+  // link1: the print-state overlay (live events, ticks, kit.json) is read by plateSt AND printState, so every plate list agrees
+  function ovSt(r) {
     const ev = psLast(r.id), evs = ev && ev.status;
     if (evs === "printed") return "printed";
     if (evs === "printing") return "printing";
     if (evs !== "failed") {
-    if (r.qty > 0 && r.done >= r.qty) return "printed";
-    if (ticked(r)) return "printed";
-    if (r.printing) return "printing";
+      if (r.qty > 0 && r.done >= r.qty) return "printed";
+      if (ticked(r)) return "printed";
+      if (r.printing) return "printing";
     }
+    return null;
+  }
+  function plateSt(r) {
+    if (!r) return "now";
+    const o = ovSt(r); if (o) return o;
     const t = (D.tiers || {})[r.id];
     if (t && t.t === "superseded") return "replaced";                // v148e: replaced by something bought, or by another print
     if (t && ["hold", "pending", "withdrawn"].indexOf(t.t) >= 0) return "hold";   // v150r: withdrawn (failed in print) holds like the others
@@ -1386,9 +1390,11 @@ function BBApp(D) {                                    // live1: a function, so 
       const nm = x.name.replace(/\s*\([^)]*\)\s*$/, "");
       (G[k].items[nm] = G[k].items[nm] || []).push(x.id); G[k].ids.push(x.id); x.g = k; x.nm = nm;
     });
-    const RK = { printing: 0, now: 1, printed: 2, wait: 3, hold: 4, replaced: 5 };
-    const stK = k => plateSt(PR[k.slice(2)]);
-    const files = order.filter(k => G[k].kind === "print").sort((a, b) => RK[stK(a)] - RK[stK(b)] || a.localeCompare(b, "en", { numeric: true }));
+    const stK = k => (PR[k.slice(2)] ? plateSt(PR[k.slice(2)]) : "hold");   // link1: a part whose plate left the site shows grey
+    // link1: the Print files rows ARE the module's plate list (same filter, same order); a plate without 3D parts gets a row too
+    const files = modPlates(mod).map(r => { const k = "f:" + r.id;
+      if (!G[k]) { const m0 = (r.mf || [])[0] || {}; G[k] = { k, kind: "print", x: { print: r.id, file: m0.p, plate: (m0.plates || [1])[0] }, items: {}, ids: [] }; }
+      return k; });
     const sups = order.filter(k => G[k].kind === "supply");
     let T = asmLoad(mod), sel = null;
     const owned = k => (k[0] === "f" ? stK(k) === "printed" : !!T.s[k.slice(2)]);
@@ -1592,6 +1598,8 @@ function BBApp(D) {                                    // live1: a function, so 
   // v149t: a module's page shows only what is used now: the 3D view with its plate checklist, the plates to print and the
   // parts to buy; everything else (steps, drawings, notes, studies, history, replaced rows) is on its Notes page
   const ORDERST = { printing: 0, now: 1, wait: 2, hold: 3, printed: 4 };
+  // link1: ONE plate list per module, read by 'What to print now' and by the Assembly's 'Print files' alike
+  const modPlates = id => ((D.prints || {}).prints || []).filter(r => r.area === id && plateSt(r) !== "replaced" && !/^(fb|fs)-/.test(r.id)).sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
   function psBlock(r) {
     const ev = psLast(r.id), tok = psTok(), mk = PSMARK[r.id];
     const line = ev ? `<div class="psline ps-${esc(ev.status)}">Marked <b>${esc(ev.status)}</b>${ev.note ? ": " + esc(ev.note) : ""} <span class="muted">(${esc(String(ev.time).slice(0, 16).replace("T", " "))}${ev.device ? ", " + esc(ev.device) : ""})</span></div>` : "";
@@ -1610,7 +1618,7 @@ function BBApp(D) {                                    // live1: a function, so 
       ${fixedSt(r) || /^fs-/.test(r.id) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
   }
   function renderModule(M, rows, tabs) {
-    const allMine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced"), altR = allMine.filter(r => /^fb-/.test(r.id)), fsR = allMine.filter(r => /^fs-/.test(r.id)).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })), mine = allMine.filter(r => !/^(fb|fs)-/.test(r.id)).sort((a, b) => (ORDERST[plateSt(a)] ?? 5) - (ORDERST[plateSt(b)] ?? 5));
+    const allMine = rows.filter(r => r.area === M.id && plateSt(r) !== "replaced"), altR = allMine.filter(r => /^fb-/.test(r.id)), fsR = allMine.filter(r => /^fs-/.test(r.id)).sort((a, b) => a.id.localeCompare(b.id, "en", { numeric: true })), mine = modPlates(M.id);
     const KP = (D.kitdata || {}).purchases || [], mods = x => ((KP.filter(k => k.id === x.id)[0] || {}).modules || []);
     const buy = ((D.prints || {}).supplies || []).filter(x => ["need", "have", "check", "ordered"].indexOf(x.state) >= 0 && mods(x).indexOf(M.id) >= 0);
     const hasAsm = !!(D.asm || {})[M.id], nNow = mine.filter(r => plateSt(r) === "now").length;
