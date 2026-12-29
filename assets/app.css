@@ -1019,3 +1019,4 @@ nav.nav a[data-nav="settings"]{font-size:16px}
 .pp.now{border-top-color:#c2570a}.pp.now h2 span{background:#fde6d2;color:#8a3d00}
 .aorange{color:#b25000}.ablue{color:#1565c0}.agrey{color:#5b6370}
 .hublist .pst{margin:0 4px;font-size:11px;padding:0 7px}
+.hubc .now{border-color:#c2570a;color:#b25000}.hubc .wait{border-color:#c3c7ce;color:#6b7280}
