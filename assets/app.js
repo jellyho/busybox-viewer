@@ -1328,11 +1328,22 @@ function BBApp(D) {                                    // live1: a function, so 
   // v148c: ONE state per plate, read by the plate list and the 3D checklist alike: the plate's record (kit.json and
   // purchase/print_log.md, through the build) and this viewer's own tick (localStorage bb-asm-<module>, f[<plate id>])
   const ticked = r => !!(r && r.area && asmLoad(r.area).f[r.id]);
+  // ps1: print progress marked from the site (live/print_status.json, append-only events). The newest event per plate wins.
+  const PSE = () => window.BBPS || (window.BBPS = { events: [] });
+  const psLast = id => { let b = null; PSE().events.forEach(e => { if (e && e.plate === id && (!b || String(e.time) >= String(b.time))) b = e; }); return b; };
+  const psTok = () => { try { return localStorage.getItem("bbTok1") || ""; } catch (e) { return ""; } };
+  const psDev = () => { try { return localStorage.getItem("bbDev1") || ""; } catch (e) { return ""; } };
+  const PSMARK = {};                                                 // plate id -> "saving" | "saved" | "failed"
   function plateSt(r) {
     if (!r) return "now";
+    const ev = psLast(r.id), evs = ev && ev.status;
+    if (evs === "printed") return "printed";
+    if (evs === "printing") return "printing";
+    if (evs !== "failed") {
     if (r.qty > 0 && r.done >= r.qty) return "printed";
     if (ticked(r)) return "printed";
     if (r.printing) return "printing";
+    }
     const t = (D.tiers || {})[r.id];
     if (t && t.t === "superseded") return "replaced";                // v148e: replaced by something bought, or by another print
     if (t && ["hold", "pending", "withdrawn"].indexOf(t.t) >= 0) return "hold";   // v150r: withdrawn (failed in print) holds like the others
@@ -1581,6 +1592,13 @@ function BBApp(D) {                                    // live1: a function, so 
   // v149t: a module's page shows only what is used now: the 3D view with its plate checklist, the plates to print and the
   // parts to buy; everything else (steps, drawings, notes, studies, history, replaced rows) is on its Notes page
   const ORDERST = { printing: 0, now: 1, wait: 2, hold: 3, printed: 4 };
+  function psBlock(r) {
+    const ev = psLast(r.id), tok = psTok(), mk = PSMARK[r.id];
+    const line = ev ? `<div class="psline ps-${esc(ev.status)}">Marked <b>${esc(ev.status)}</b>${ev.note ? ": " + esc(ev.note) : ""} <span class="muted">(${esc(String(ev.time).slice(0, 16).replace("T", " "))}${ev.device ? ", " + esc(ev.device) : ""})</span></div>` : "";
+    const ctl = tok ? `<div class="psctl" data-ps="${esc(r.id)}"><button type="button" class="btn sm" data-psb="printing">printing</button> <button type="button" class="btn sm" data-psb="printed">printed</button> <button type="button" class="btn sm" data-psb="failed">failed</button>
+      <input type="text" class="psnote" maxlength="200" placeholder="note (optional)" aria-label="Note for ${esc(r.name)}">${mk ? ` <span class="psmark ${mk}">${mk === "saving" ? "saving…" : mk}</span>` : ""}</div>` : "";
+    return line + ctl;
+  }
   function plateRow(r) {
     const st = plateSt(r), pic = (r.pics || [])[0], why = (st === "hold" || st === "wait") ? waitWhy(r) : r.standby ? (r.why || "") : "";
     const facts = [r.min != null ? hm(r.min * Math.max(1, r.qty || 1)) : "", r.g != null ? `${Math.round(r.g * Math.max(1, r.qty || 1) * 10) / 10} g` : "", colWords(r), (r.qty || 1) > 1 ? `× ${r.qty}` : ""].filter(Boolean).map(esc).join(" · ");
@@ -1588,7 +1606,7 @@ function BBApp(D) {                                    // live1: a function, so 
       <div class="mbody"><div class="mname">${esc(r.name)}</div>
         <div class="mfacts"><span class="pst ${pstC(r, st)}">${pstL(r, st)}</span> ${swatch(pcols(r))}${facts}</div>
         ${why ? `<div class="mwhy">${esc(why)}</div>` : ""}${mfLinks(r)}${mfSettings(r)}
-        ${r.note ? `<details class="mnote"><summary>Notes</summary><p>${esc(r.note)}</p></details>` : ""}</div>
+        ${r.note ? `<details class="mnote"><summary>Notes</summary><p>${esc(r.note)}</p></details>` : ""}${psBlock(r)}</div>
       ${fixedSt(r) || /^fs-/.test(r.id) ? "" : `<label class="ptick"><input type="checkbox" data-tick="${esc(r.id)}"${ticked(r) ? " checked" : ""}> printed</label>`}</div>`;
   }
   function renderModule(M, rows, tabs) {
@@ -1805,6 +1823,55 @@ function BBApp(D) {                                    // live1: a function, so 
     main.innerHTML = `<div class="wrap prints hub buy"><div class="pagehead"><h1>Purchases</h1><span class="count">${kit.length} lines to buy, ${B.tools.length + toolRows.filter(r => r.qty).length} tools to bring, ${gone.length} removed. List of ${esc(B.date)}. Nothing is bought yet.</span></div>
       ${cartLine()}${tabs}${body}${tools}${removed}</div>`;
   }
+  // ---- ps1: write one event to live/print_status.json through the GitHub contents API (token only ever goes to the API host)
+  const PS_API = () => window.BB_API || "https://api.github.com", PS_REPO = "jellyho/busybox-viewer", PS_PATH = "live/print_status.json";
+  const b64d = t => new TextDecoder().decode(Uint8Array.from(atob(t.replace(/\s/g, "")), c => c.charCodeAt(0)));
+  const b64e = t => { const u = new TextEncoder().encode(t); let s = ""; u.forEach(c => { s += String.fromCharCode(c); }); return btoa(s); };
+  async function psWrite(ev, tok) {
+    const url = PS_API() + "/repos/" + PS_REPO + "/contents/" + PS_PATH, H = { Authorization: "Bearer " + tok, Accept: "application/vnd.github+json" };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const g = await fetch(url + "?ref=main&_=" + Date.now(), { headers: H });
+      if (!g.ok) throw new Error("read " + g.status);
+      const cur = await g.json();
+      let doc; try { doc = JSON.parse(b64d(cur.content)); } catch (e) { doc = { events: [] }; }
+      if (!doc || !Array.isArray(doc.events)) doc = { events: [] };
+      doc.events.push(ev);
+      const put = await fetch(url, { method: "PUT", headers: Object.assign({ "Content-Type": "application/json" }, H),
+        body: JSON.stringify({ message: "print status: " + ev.plate + " " + ev.status, content: b64e(JSON.stringify(doc, null, 1) + "\n"), sha: cur.sha, branch: "main" }) });
+      if (put.ok) return;
+      if (put.status !== 409 && put.status !== 422 || attempt) throw new Error("write " + put.status);
+    }
+  }
+  const psRepaint = id => {
+    const el = document.getElementById("p-" + id), r = (((D.prints || {}).prints) || []).filter(x => x.id === id)[0];
+    if (el && r && el.classList.contains("mrow")) { const t = document.createElement("div"); t.innerHTML = plateRow(r); el.replaceWith(t.firstElementChild); }
+  };
+  on(document, "click", e => {
+    const b = e.target.closest && e.target.closest("button[data-psb]");
+    if (!b) return;
+    const box = b.closest(".psctl"), id = box.dataset.ps, tok = psTok();
+    if (!tok) return;
+    const ev = { plate: id, status: b.dataset.psb, note: ($(".psnote", box).value || "").trim(), time: new Date().toISOString(), device: psDev() || "browser" };
+    PSE().events.push(ev); PSMARK[id] = "saving"; psRepaint(id);
+    psWrite(ev, tok).then(() => { PSMARK[id] = "saved"; }, () => { PSMARK[id] = "failed"; }).then(() => { psRepaint(id); if (HUB.refresh) HUB.refresh(); });
+  });
+  function renderSettings() {
+    const tok = psTok();
+    main.innerHTML = `<div class="wrap prints"><div class="pagehead"><h1>Settings</h1></div>
+      <section class="sec"><h2>Print progress token</h2>
+      <p>${tok ? "A token is stored in this browser. The plate cards in the Assembly tab show the buttons printing, printed and failed." : "No token in this browser. Without one the site is read-only."}</p>
+      <p><label>Token <input type="password" id="ps-tok" autocomplete="off" placeholder="github_pat_..." size="40"></label> <button class="btn" id="ps-save" type="button">Save token</button> <button class="btn" id="ps-forget" type="button">Forget token</button></p>
+      <p><label>Device label <input type="text" id="ps-dev" maxlength="30" placeholder="e.g. phone" value="${esc(psDev())}"></label></p>
+      <p class="muted" id="ps-msg"></p>
+      <h3>How to create the token</h3>
+      <p>On GitHub open Settings, Developer settings, Personal access tokens, Fine-grained tokens, Generate new token. Give it a name and a short expiry (for example 90 days). Under Repository access choose "Only select repositories" and pick <b>jellyho/busybox-viewer</b> alone. Under Repository permissions set <b>Contents</b> to "Read and write" and leave everything else at no access. Generate it, copy it once, and paste it in the box above, in this browser only. It is kept in this browser's local storage, is sent only to api.github.com, and is never part of the site. Use "Forget token" when you are done on a shared device; revoke it on GitHub if it is ever exposed.</p></section></div>`;
+    $("#ps-save").addEventListener("click", () => {
+      const v = $("#ps-tok").value.trim(), d = $("#ps-dev").value.trim();
+      try { if (v) localStorage.setItem("bbTok1", v); localStorage.setItem("bbDev1", d); $("#ps-msg").textContent = v ? "Saved in this browser." : "Device label saved."; if (v) $("#ps-tok").value = ""; } catch (x) { $("#ps-msg").textContent = "This browser blocks local storage."; }
+    });
+    $("#ps-forget").addEventListener("click", () => { try { localStorage.removeItem("bbTok1"); } catch (x) { /* nothing stored */ } $("#ps-msg").textContent = "Token forgotten."; });
+  }
+  (() => { const n = $("nav.nav"); if (n && !$('nav.nav a[data-nav="settings"]')) n.insertAdjacentHTML("beforeend", '<a href="#/settings" data-nav="settings" title="Settings" aria-label="Settings">&#9881;</a>'); })();
   function route() {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }                    // v146v: the Assembly tab's viewer, when leaving it
     const parts = decodeURIComponent(location.hash.replace(/^#\/?/, "")).split("/");
@@ -1830,6 +1897,7 @@ function BBApp(D) {                                    // live1: a function, so 
     else if (page === "questions") { renderQuestions(); document.title = "Open questions · BusyBox"; }
     else if (page === "survey") { renderSurvey(); document.title = "Humanoid benchmarks · BusyBox"; }
     else if (page === "places") { renderPlaces(parts[1] || ""); document.title = "Places · BusyBox"; }      // v157places: #/places[/<item code>]
+    else if (page === "settings") { renderSettings(); document.title = "Settings · BusyBox"; }
     else if (page === "lab") { renderLab(); document.title = "Lab · BusyBox"; }                    // b11: #/lab[/<part id> | /src-<n>]
     else { renderStory(); nav = "story"; document.title = "BusyBox: House and Factory"; }
     applyRack();                                                       // v145e: the switch's state on the new page
@@ -1877,11 +1945,15 @@ function BBApp(D) {                                    // live1: a function, so 
   const pages = window.BB;
   if (!pages || !window.fetch) return;
   const pagesJson = JSON.stringify(pages);
+  let psShown = "[]";
   const getText = async (url, h) => { const r = await fetch(url, h ? { headers: h } : undefined); if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); };
   const toData = txt => JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));   // "window.BB = {...};"
-  function apply(sha, txt) {
+  const setPS = t => { try { const d = JSON.parse(t); if (d && Array.isArray(d.events)) { const mine = (window.BBPS && window.BBPS.events || []).filter(e => d.events.every(x => x.time !== e.time || x.plate !== e.plate)); window.BBPS = { events: d.events.concat(mine) }; return true; } } catch (e) { /* bad file: ignore */ } return false; };
+  function apply(sha, txt, ps) {
     const data = toData(txt);
-    if (JSON.stringify(data) === pagesJson) return;                  // Pages is already current
+    const psNew = ps != null && setPS(ps) && JSON.stringify(window.BBPS.events) !== psShown;
+    if (psNew) psShown = JSON.stringify(window.BBPS.events);
+    if (JSON.stringify(data) === pagesJson) { if (psNew) { const x = window.scrollX, y = window.scrollY; if (off) off(); off = BBApp(window.BB); window.scrollTo(x, y); } return; }   // Pages is already current
     const old = new Set(), re = /(^|[^\w/])(media\/[^"'\s)<>\\]+)/g;     // no lookbehind: older Safari
     pagesJson.replace(re, (all, p, m) => { old.add(m); return all; });
     const fixed = txt.replace(re, (all, p, m) => old.has(m) ? all : p + RAW + sha + "/" + m);
@@ -1895,15 +1967,20 @@ function BBApp(D) {                                    // live1: a function, so 
     try {
       let c = null;
       try { c = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) { c = null; }
-      const sha = (await getText("https://api.github.com/repos/" + REPO + "/commits/main", { Accept: "application/vnd.github.sha" })).trim();
+      const sha = (await getText((window.BB_API || "https://api.github.com") + "/repos/" + REPO + "/commits/main", { Accept: "application/vnd.github.sha" })).trim();
       if (!/^[0-9a-f]{40}$/.test(sha)) return;
       let txt = c && c.sha === sha && c.txt;
       if (!txt) {
-        try { txt = await getText(RAW + sha + "/assets/data.js"); }
+        try { txt = await getText((window.BB_RAW || RAW) + sha + "/assets/data.js"); }
         catch (e) { txt = await getText("https://api.github.com/repos/" + REPO + "/contents/assets/data.js?ref=" + sha, { Accept: "application/vnd.github.raw" }); }
         try { localStorage.setItem(KEY, JSON.stringify({ sha, txt })); } catch (e) { /* full or blocked: just not cached */ }
       }
-      apply(sha, txt);
+      let ps = c && c.sha === sha && c.ps;                           // ps1: the print-status events at the same sha (missing file = none yet)
+      if (!ps) {
+        try { ps = await getText((window.BB_RAW || RAW) + sha + "/live/print_status.json"); } catch (e) { ps = null; }
+        try { localStorage.setItem(KEY, JSON.stringify({ sha, txt, ps })); } catch (e) { /* not cached */ }
+      }
+      apply(sha, txt, ps);
     } catch (e) { /* offline, rate-limited or blocked: keep the Pages copy */ }
   })();
   // downloads: the download attribute is ignored on a cross-origin link, so a raw URL is fetched and saved under its own name

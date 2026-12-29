@@ -999,3 +999,10 @@ details.hubwait{display:block}
 .places .plnote { margin: 6px 0 10px; max-width: 80ch; }
 .lab3d.kitmap iframe { height: min(86vh, 820px); min-height: 560px; }
 @media (max-width: 899px) { .lab3d.kitmap iframe { height: 1500px; min-height: 0; } }
+
+/* ps1: print progress marked from the site */
+.psline{font-size:13px;margin-top:4px}.psline.ps-failed b{color:#b3261e}.psline.ps-printed b{color:#1f7a3a}
+.psctl{margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.psctl .btn.sm{padding:3px 10px;font-size:13px}.psnote{flex:1 1 140px;min-width:0;font-size:13px;padding:3px 6px}
+.psmark{font-size:12px}.psmark.saved{color:#1f7a3a}.psmark.failed{color:#b3261e}.psmark.saving{color:var(--muted)}
+nav.nav a[data-nav="settings"]{font-size:16px}
