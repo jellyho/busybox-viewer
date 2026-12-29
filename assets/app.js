@@ -1387,18 +1387,20 @@ function BBApp(D) {                                    // live1: a function, so 
       const nm = x.name.replace(/\s*\([^)]*\)\s*$/, "");
       (G[k].items[nm] = G[k].items[nm] || []).push(x.id); G[k].ids.push(x.id); x.g = k; x.nm = nm;
     });
-    const stK = k => (PR[k.slice(2)] ? plateSt(PR[k.slice(2)]) : "hold");   // link1: a part whose plate left the site shows grey
+    const stK = k => (k === "f:kept" ? "printed" : PR[k.slice(2)] ? plateSt(PR[k.slice(2)]) : "hold");   // link1: a part whose plate left the site shows grey
     // link1: the Print files rows ARE the module's plate list (same filter, same order); a plate without 3D parts gets a row too
     const files = modPlates(mod).map(r => { const k = "f:" + r.id;
       if (!G[k]) { const m0 = (r.mf || [])[0] || {}; G[k] = { k, kind: "print", x: { print: r.id, file: m0.p, plate: (m0.plates || [1])[0] }, items: {}, ids: [] }; }
       return k; });
+    if (G["f:"]) files.push("f:");               // parts whose plate is not published yet
+    if (G["f:kept"]) files.push("f:kept");               // asm159: parts printed earlier and still used, no plate of their own
     const sups = order.filter(k => G[k].kind === "supply");
     let T = asmLoad(mod), sel = null;
     const owned = k => (k[0] === "f" ? stK(k) === "printed" : !!T.s[k.slice(2)]);
     const pid = id => M.parts[id];
     const row = k => {
       const g = G[k], x = g.x, isF = g.kind === "print", r = isF ? PR[x.print] : null, st = isF ? stK(k) : "";
-      const ttl = isF ? (r ? r.name : x.file) : ((SU[x.supply] || {}).name || x.supply);
+      const kept = k === "f:kept", ttl = kept ? "Already printed and kept" : isF && !x.print ? "Not on a plate yet" : isF ? (r ? r.name : x.file) : ((SU[x.supply] || {}).name || x.supply);
       const P = isF ? (D.mf || {})[x.file] : null, hold = st === "hold" || st === "replaced";
       const its = Object.keys(g.items).map(nm => { const ids = g.items[nm];
         return `<li><button type="button" class="aitem" data-ids="${ids.join(",")}">${isF ? swatch([pid(ids[0]).colour]) : ""}${esc(nm)}${ids.length > 1 ? ` <b>× ${ids.length}</b>` : ""}</button></li>`; }).join("");
@@ -1406,7 +1408,7 @@ function BBApp(D) {                                    // live1: a function, so 
         ${isF ? '<span class="atick aplate" aria-hidden="true"></span>' : `<label class="atick"><input type="checkbox" data-k="${esc(k)}"${owned(k) ? " checked" : ""}><span>have</span></label>`}
         <div class="abody"><button type="button" class="aname" data-k="${esc(k)}">${esc(ttl)}</button>
           <span class="acount" data-c="${esc(k)}"></span>
-          ${isF ? `<span class="pst ast ${pstC(r, st)}" data-st="${esc(k)}">${pstL(r, st)}</span> <a class="muted sm" href="#/assembly/${esc(mod)}" data-plate="${esc(x.print)}">plate card &darr;</a>` : ""}
+          ${isF ? `<span class="pst ast ${pstC(r, st)}" data-st="${esc(k)}">${pstL(r, st)}</span>${kept || !x.print ? "" : ` <a class="muted sm" href="#/assembly/${esc(mod)}" data-plate="${esc(x.print)}">plate card &darr;</a>`}` : ""}
           ${isF && P && !hold ? `<a class="mfdl sm" href="${esc(P.src)}" download="${esc(P.name)}">&darr; .3mf · ${nfmt(P.size)}</a><button type="button" class="mfpv sm" data-p="${esc(x.file)}" data-r="${esc(x.print)}" data-n="${x.plate}">Preview</button>` : ""}
           ${isF && hold ? `<span class="mfdl sm dis" title="Don't print yet">no download: ${(tierOf({ id: x.print }) || {}).t === "withdrawn" ? "withdrawn" : "don't print yet"}</span><div class="aholdn">${esc((tierOf({ id: x.print }) || {}).note || "")}</div>` : ""}
           <ul class="aitems">${its}</ul></div></div>`;
@@ -1500,7 +1502,7 @@ function BBApp(D) {                                    // live1: a function, so 
           const e = new THREE.LineSegments(new THREE.EdgesGeometry(g, 35), new THREE.LineBasicMaterial({ color: 0x2a2f36 })); o.add(e); o.userData.edge = e; }
         if (!brd) box.expandByObject(o);
       });
-      const cover = M.parts.filter(x => x.mat === "acrylic" || /cover_bar/.test(x.stem || "") || /^Front quadrant/.test(x.name || "")).map(x => meshes[x.id]);
+      const cover = M.parts.filter(x => x.mat === "acrylic" || /cover_bar|_cover$/.test(x.stem || "") || /^Front quadrant/.test(x.name || "")).map(x => meshes[x.id]);
       const board = M.parts.filter(x => x.kind === "board").map(x => meshes[x.id]);
       $(".acover").addEventListener("change", e => { cover.forEach(o => { o.visible = e.target.checked; }); });
       $(".aboard").addEventListener("change", e => { board.forEach(o => { o.visible = e.target.checked; }); });
