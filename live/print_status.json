@@ -1,1 +1,11 @@
-{"events":[]}
+{
+ "events": [
+  {
+   "plate": "d-v158-hole-L2",
+   "status": "failed",
+   "note": "",
+   "time": "2026-12-29T12:35:47.009Z",
+   "device": "laptop"
+  }
+ ]
+}
