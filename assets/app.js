@@ -1573,6 +1573,21 @@ function BBApp(D) {                                    // live1: a function, so 
     const w = n => "₩" + n.toLocaleString("en-US"), all = C.priced + C.est;
     return `<p class="hubtot hubcart"><b>To buy:</b> the cart of ${esc(C.date)} (${C.lines} lines) is priced at ${w(C.priced)} + estimated ${w(C.est)} ≈ <b>₩${(all / 1e6).toFixed(2)} M</b>, a lower bound (${C.unpriced} lines have no price yet); IKEA ${w(C.ikea)} of it.</p>`;
   }
+  // fullkit1: "Full kit from scratch": the plates a lab prints to make the WHOLE kit from zero (D.full_kit, written by
+  // viewer/publish_plate.py --full-kit from concepts/full_kit_v159/). A separate list: it is not part of What to print now.
+  function fullKitSection() {
+    const F = D.full_kit; if (!F || !(F.plates || []).length) return "";
+    const T = F.totals || {}, gsum = Object.keys(T.grams || {}).map(c => `<span class="fkc">${swatch([c])}${esc(PCOLN[c] || c)} ${T.grams[c]} g &middot; ${T.spools[c]} &times; 1 kg</span>`).join("");
+    return `<section class="sec fullkit" id="hub-fullkit"><h2>Full kit from scratch</h2>
+      <p class="muted">Every plate a lab prints to make the whole kit from zero, packed best on the H2D (290 &times; 310 mm, 0.24 mm layers, no brim, no supports). This list is separate from What to print now: it also holds parts already printed and kept. ${F.plates.length} plates, about ${T.hours} h of printing, ${T.grams_all} g (Bambu Studio estimates).</p>
+      <div class="fkgs">${gsum}</div>
+      <div class="fkgrid">${F.plates.map((p, i) => `<div class="fkcard"><div class="fkh"><span class="fkn">${i + 1}</span>${swatch(p.colours)}<b>${esc(p.name.replace(/^fk\d+_/, ""))}</b></div>
+        <div class="fkf">${p.min != null ? hm(p.min) : ""} &middot; ${p.g != null ? Math.round(p.g) + " g" : ""} &middot; ${esc(p.colours.join(" + "))}</div>
+        <div class="fkp">${esc(p.contents.join(", "))}</div>
+        ${(p.gate_fail || []).length ? `<div class="fkw">Layer gate not clean: ${esc(p.gate_fail.join("; "))} (a design issue of that part, not fixed yet)</div>` : ""}
+        <a class="mfdl" href="${esc(p.src)}" download="${esc(p.name)}.3mf" title="Download the project">&darr; .3mf<span>${esc(p.name)}</span></a></div>`).join("")}</div>
+      <p class="muted sm">Generated ${esc(String(F.generated || "").slice(0, 16).replace("T", " "))} from the kit's current STL files.</p></section>`;
+  }
   function renderHub(mod) {
     if (ASM.stop) { ASM.stop(); ASM.stop = null; }
     HUB.refresh = null;
@@ -1588,6 +1603,7 @@ function BBApp(D) {                                    // live1: a function, so 
           return kw.length ? `<details class="sec hubwait" id="hub-kitbuy"><summary>Kit-wide purchases (${kw.length}): frame, fixings and shared materials</summary><div class="mxwrap"><table class="deck psupt">${SUPHEAD}<tbody>${supRows(kw)}</tbody></table></div></details>` : ""; })()}
         <section class="sec"><h2>Modules</h2><div class="icards">${mods.map(m => { const c = count(m.id);
           return `<a class="icard" href="#/assembly/${esc(m.id)}"><span><b>${esc(m.title)}</b><span class="muted">${esc(m.sub || "")}</span><span class="hubc"><span class="now">${c[0]} to print now</span>${c[1] ? `<span class="wait">${c[1]} wait</span>` : ""}<span>${c[2]} lines</span>${(D.asm || {})[m.id] ? "<span>3D</span>" : ""}${(((D.order || {}).areas) || {})[m.id] ? "<span>steps</span>" : ""}</span></span></a>`; }).join("")}</div></section>
+        ${fullKitSection()}
       </div>`;
       return;
     }

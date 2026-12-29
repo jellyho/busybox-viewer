@@ -1029,3 +1029,13 @@ nav.nav a[data-nav="settings"]{font-size:16px}
 .psline.ps-failed b{color:#b3261e}
 .mrow .psctl .psnote{flex:0 1 320px}.psctl{justify-content:flex-start}
 .atick.aplate{display:none}
+
+/* fullkit1: Full kit from scratch (Assembly main page) */
+.fullkit .fkgs{display:flex;flex-wrap:wrap;gap:8px 18px;margin:8px 0 12px}.fullkit .fkc{font-size:14px;display:inline-flex;align-items:center;gap:6px}
+.fkgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.fkcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:grid;gap:4px;min-width:0}
+.fkh{display:flex;align-items:center;gap:8px;min-width:0}.fkh b{overflow-wrap:anywhere;font-size:14px}.fkn{font:700 12px var(--mono);color:var(--muted)}
+.fkf{font-size:13px;color:var(--muted)}.fkp{font-size:13px;overflow-wrap:anywhere}
+@media(max-width:480px){.fkgrid{grid-template-columns:1fr}}
+.fkw{font-size:12.5px;color:#b3261e}
+.fkcard{align-content:start}
