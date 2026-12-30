@@ -1115,7 +1115,7 @@ function BBApp(D) {                                    // live1: a function, so 
     const srcs = st => (st.sources || []).map(q => q.design ? `<a href="#/build/${esc(q.design)}">Build page: ${esc(q.design)}${q.step ? ", step " + q.step : q.check ? ", check " + q.check : ""}</a>` : `<span>${esc(q.doc || "")}${q.section ? ", " + esc(q.section) : ""}</span>`).join(" · ");
     let sec = "";
     const body = A.steps.map(st => {
-      const head = st.section !== sec ? `<h2 class="isec">${esc(st.section)}</h2>` : ""; sec = st.section;
+      const head = st.section !== sec ? `</div><h2 class="isec">${esc(st.section)}</h2><div class="igrid">` : ""; sec = st.section;   // grid1: each section is its own card grid
       const bo = (st.build_order || []).filter(b => BO[b]).map(b => `<a href="#/prints/order/${esc(area)}/${esc(b)}">${BO[b].n}. ${esc(BO[b].name)}</a>`).join(", ");
       if (st.line !== undefined) {                                     // ikea1: picture-first step (one line of words, the figure carries the rest)
         return `${head}<article class="istep ikea" id="i-${st.n}"><div class="ihead"><span class="inum">${st.n}</span><h3>${esc(st.title)}</h3></div>
@@ -1146,7 +1146,7 @@ function BBApp(D) {                                    // live1: a function, so 
       ${mc.steps && mc.steps.length ? `<p class="imaynote"><span class="imay">may change</span> steps ${runs(mc.steps)}: ${esc(mc.note || "")}</p>` : ""}
       <nav class="itoc" aria-label="Steps">${toc}</nav>
       ${A.hardware ? `<details class="ihw"><summary>The bought parts, as the pictures draw them</summary><a href="${A.hardware.src}" target="_blank" rel="noopener"><img src="${A.hardware.src}" alt="${esc(A.hardware.cap)}" loading="lazy"></a></details>` : ""}
-      ${body}
+      <div class="igrid">${body}</div>
       ${(A.additions || []).length ? `<section class="sec iblk ours"><h4>Our additions, in full (the instruction pictures' own choices, not from the sources)</h4><ul>${A.additions.map(x => `<li>${esc(x)}</li>`).join("")}</ul></section>` : ""}
     </div>`;
   }

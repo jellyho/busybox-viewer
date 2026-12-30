@@ -593,7 +593,7 @@ body.mfopen { overflow: hidden; }
 .pcap { overflow-wrap: anywhere; }
 
 /* v146u: the Instructions tab */
-.wrap.instr { gap: 16px; max-width: 1100px; }
+.wrap.instr { gap: 16px; max-width: 1280px; }
 .itoc { display: flex; flex-wrap: wrap; gap: 4px; }
 .itoc a { min-width: 30px; text-align: center; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; font: 600 12.5px var(--mono); background: var(--panel); }
 h2.isec { margin: 18px 0 0; font-size: 19px; }
@@ -624,7 +624,14 @@ a.oinstr { font-size: 13px; font-weight: 600; }
 .ihw summary { cursor: pointer; font-weight: 600; }
 .ihw img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
 /* ikea1: picture-first instruction steps */
-.istep.ikea { gap: 8px; max-width: 760px; }
+.istep.ikea { gap: 8px; }
+/* grid1: Instructions page = card grid, 1 column on phones, 2 on desktop, 3 on wide screens */
+.igrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.igrid:empty { display: none; }
+.igrid .istep { min-width: 0; height: 100%; align-content: start; }
+.igrid .icols { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 701px) { .igrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1500px) { .wrap.instr { max-width: 1840px; } .igrid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .istep.ikea .ipic { border-radius: 8px; }
 p.iline { margin: 0; font: 600 16px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
 p.iwarn { margin: 0; font: 700 14px system-ui, -apple-system, "Segoe UI", sans-serif; color: #b00020; }
