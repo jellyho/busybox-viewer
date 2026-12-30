@@ -76,6 +76,13 @@
    "note": "",
    "time": "2026-12-30T10:25:25.951Z",
    "device": "laptop"
+  },
+  {
+   "plate": "gc_black_test",
+   "status": "printing",
+   "note": "",
+   "time": "2026-12-30T10:25:36.193Z",
+   "device": "laptop"
   }
  ]
 }
