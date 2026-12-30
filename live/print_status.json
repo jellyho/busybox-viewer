@@ -118,6 +118,13 @@
    "note": "",
    "time": "2026-12-30T13:21:14.880Z",
    "device": "laptop"
+  },
+  {
+   "plate": "gc_white_arm_bolts",
+   "status": "printed",
+   "note": "",
+   "time": "2026-12-30T15:51:49.415Z",
+   "device": "laptop"
   }
  ]
 }
