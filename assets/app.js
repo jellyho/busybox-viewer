@@ -1117,6 +1117,11 @@ function BBApp(D) {                                    // live1: a function, so 
     const body = A.steps.map(st => {
       const head = st.section !== sec ? `<h2 class="isec">${esc(st.section)}</h2>` : ""; sec = st.section;
       const bo = (st.build_order || []).filter(b => BO[b]).map(b => `<a href="#/prints/order/${esc(area)}/${esc(b)}">${BO[b].n}. ${esc(BO[b].name)}</a>`).join(", ");
+      if (st.line !== undefined) {                                     // ikea1: picture-first step (one line of words, the figure carries the rest)
+        return `${head}<article class="istep ikea" id="i-${st.n}"><div class="ihead"><span class="inum">${st.n}</span><h3>${esc(st.title)}</h3></div>
+          ${st.pic ? `<a class="ipic" href="${st.pic.src}" target="_blank" rel="noopener"><img src="${st.pic.src}" width="${st.pic.w}" height="${st.pic.h}" alt="${esc(st.pic.cap)}" loading="lazy"></a>` : ""}
+          ${st.line ? `<p class="iline">${esc(st.line)}</p>` : ""}${st.warn ? `<p class="iwarn">${esc(st.warn)}</p>` : ""}</article>`;
+      }
       return `${head}<article class="istep" id="i-${st.n}"><div class="ihead"><span class="inum">${st.n}</span><h3>${esc(st.title)}</h3>
           ${mcs.has(st.n) ? `<span class="imay" title="${esc(mc.note || "")}">may change</span>` : ""}</div>
         ${st.pic ? `<a class="ipic" href="${st.pic.src}" target="_blank" rel="noopener"><img src="${st.pic.src}" width="${st.pic.w}" height="${st.pic.h}" alt="${esc(st.pic.cap)}" loading="lazy"></a>` : ""}

@@ -623,6 +623,11 @@ ul.iparts .psup { font-size: 11px; padding: 0 7px; }
 a.oinstr { font-size: 13px; font-weight: 600; }
 .ihw summary { cursor: pointer; font-weight: 600; }
 .ihw img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; margin-top: 8px; }
+/* ikea1: picture-first instruction steps */
+.istep.ikea { gap: 8px; max-width: 760px; }
+.istep.ikea .ipic { border-radius: 8px; }
+p.iline { margin: 0; font: 600 16px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
+p.iwarn { margin: 0; font: 700 14px system-ui, -apple-system, "Segoe UI", sans-serif; color: #b00020; }
 @media (max-width: 720px) {
   .icols { grid-template-columns: minmax(0, 1fr); }
   .istep { padding: 12px; }
