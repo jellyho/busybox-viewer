@@ -146,6 +146,13 @@
    "note": "",
    "time": "2026-12-31T07:36:50.459Z",
    "device": "laptop"
+  },
+  {
+   "plate": "gc_scale_fit",
+   "status": "printed",
+   "note": "",
+   "time": "2026-12-31T09:16:26.471Z",
+   "device": "laptop"
   }
  ]
 }
