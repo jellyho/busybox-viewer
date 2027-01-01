@@ -153,6 +153,13 @@
    "note": "",
    "time": "2026-12-31T09:16:26.471Z",
    "device": "laptop"
+  },
+  {
+   "plate": "gc_black_cover3f",
+   "status": "printing",
+   "note": "",
+   "time": "2027-01-01T08:23:05.463Z",
+   "device": "laptop"
   }
  ]
 }
