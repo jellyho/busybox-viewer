@@ -1810,7 +1810,7 @@ function BBApp(D) {                                    // live1: a function, so 
   const BUYAREA = { factory: "Factory", house: "House", shared: "Shared", roof: "Roof: not reviewed" };
   function renderBuy(view) {
     const B = (D.kitdata || {}).buy || { rows: [], tools: [], rates: {} };
-    view = ["area", "module", "vendor"].indexOf(view) >= 0 ? view : "area";
+    view = ["area", "module", "vendor", "category"].indexOf(view) >= 0 ? view : "area";
     const rate = c => c === "KRW" || !c ? 1 : (B.rates || {})[c] || 1;
     const unitKrw = r => r.price != null ? { v: r.price * rate(r.cur), est: false } : r.est != null ? { v: r.est, est: true } : null;
     const modTitle = id => BUYMOD[id] || (((D.kitdata || {}).modules || []).filter(m => m.id === id)[0] || {}).title || id;
@@ -1840,11 +1840,22 @@ function BBApp(D) {                                    // live1: a function, so 
       ["factory", "house", "shared"].forEach(a => { const es = notRoof.filter(e => e.area === a); if (!es.length) return;
         body += `<h2 class="buyarea">${esc(BUYAREA[a])}</h2><p class="muted buytot">${sum(es)}</p>`;
         [...new Set(es.map(e => e.module))].forEach(m => { body += grp(modTitle(m), es.filter(e => e.module === m), false, 3); }); });
+    } else if (view === "category") {
+      // cat1: two levels, category > sub; every kit row once with its whole quantity (roof rows included and marked); a category bar with counts and subtotals first
+      const ORD = ["Lamp system", "House furniture", "Factory furniture", "Shared furniture", "Pegboards", "Swap boards", "Instrument boards", "Wire Station", "Drive and twister", "Roof and eave", "Frame", "Electronics and power", "Props", "Floor and cable", "Fasteners shared", "Filament and printing"];
+      const live = B.rows.filter(r => r.kind !== "tool" && r.qty > 0 && r.category), byc = {};
+      live.forEach(r => { ((byc[r.category] = byc[r.category] || {})[r.sub] = byc[r.category][r.sub] || []).push(r); });
+      const cats = ORD.filter(c => byc[c]).concat(Object.keys(byc).filter(c => ORD.indexOf(c) < 0));
+      const ents = rs => rs.map(r => ({ r, share: r.qty, note: "" })), cid = c => "cat-" + c.replace(/[^a-z0-9]+/gi, "-").toLowerCase();
+      body += `<nav class="muted buycats">${cats.map(c => { const rs = [].concat(...Object.values(byc[c])); return `<a href="#/purchases/category" onclick="document.getElementById('${cid(c)}').scrollIntoView();return false">${esc(c)}</a> (${new Set(rs.map(r => r.no)).size})`; }).join(" · ")}</nav>`;
+      cats.forEach(c => { const rs = [].concat(...Object.values(byc[c]));
+        body += `<h2 class="buyarea" id="${cid(c)}">${esc(c)}</h2><p class="muted buytot">${sum(ents(rs))}</p>`;
+        Object.keys(byc[c]).forEach(sb => { body += grp(sb, ents(byc[c][sb]), true, 3); }); });
     } else {
       const byv = {}; B.rows.filter(r => r.kind !== "tool" && r.qty > 0 && !r.roof).forEach(r => { (byv[r.vendor] = byv[r.vendor] || []).push(r); });
       Object.keys(byv).sort((a, b) => byv[b].length - byv[a].length).forEach(v => { const es = byv[v].map(r => ({ r, share: r.qty, note: "" })); body += grp(v, es, true, 2); });
     }
-    if (roof.length) body += `<section class="sec buygrp"><h2>Roof: not reviewed</h2><p class="muted">These rows belong to the roof, which has not been checked against the current frame. They are listed, not counted in the groups above.</p><p class="muted buytot">${sum(roof)}</p>${tbl(roof, false)}</section>`;
+    if (roof.length && view !== "category") body += `<section class="sec buygrp"><h2>Roof: not reviewed</h2><p class="muted">These rows belong to the roof, which has not been checked against the current frame. They are listed, not counted in the groups above.</p><p class="muted buytot">${sum(roof)}</p>${tbl(roof, false)}</section>`;
     const toolRows = B.rows.filter(r => r.kind === "tool");
     const tools = `<section class="sec buygrp" id="buy-tools"><h2>Tools you need (not part of the kit)</h2><p class="muted">A lab is expected to own these. The benchmark does not include them, the build uses them. They are not in any group or total above.</p>
       <div class="mxwrap"><table class="deck psupt buyt"><thead><tr><th>Tool</th><th>Used for</th><th>Guide step</th><th>Status</th></tr></thead><tbody>${
@@ -1852,7 +1863,7 @@ function BBApp(D) {                                    // live1: a function, so 
         toolRows.map(r => `<tr><td data-l="Tool"><span class="buyno">${r.no}</span> <b>${esc(r.name)}</b></td><td data-l="Used for">${esc(r.used)}${r.note ? `<div class="muted">${esc(r.note.slice(0, 160))}</div>` : ""}</td><td data-l="Guide step">row ${r.no}${(r.uses || []).length ? "" : ""}</td><td data-l="Status">${r.qty ? '<span class="psup check">own or check</span>' : '<span class="psup">not needed now</span>'}</td></tr>`).join("")}</tbody></table></div></section>`;
     const goneBy = {}; gone.forEach(r => { const k = r.no >= 30 && r.no <= 46 ? "Penn Elcom rack rows 30 to 46" : "Other rows now at 0"; (goneBy[k] = goneBy[k] || []).push(r); });
     const removed = `<details class="sec buygrp" id="buy-removed" open><summary><b>Removed from the list (${gone.length} rows at quantity 0)</b></summary>${Object.keys(goneBy).map(k => `<h3>${esc(k)}</h3><div class="mxwrap"><table class="deck psupt buyt"><thead><tr><th>Item</th><th>Qty</th><th>Why it is out</th></tr></thead><tbody>${goneBy[k].map(r => `<tr id="r${r.no}"><td data-l="Item"><span class="buyno">${r.no}</span> ${esc(r.name)}</td><td class="no" data-l="Qty">0</td><td data-l="Why">${esc((r.used || "").slice(0, 160))}${r.note ? `<div class="muted">${esc(r.note.slice(0, 200))}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>`).join("")}</details>`;
-    const tabs = `<nav class="hubtabs buyviews" aria-label="Group the list by">${[["area", "By area"], ["module", "By module"], ["vendor", "By vendor"]].map(v => `<a href="#/purchases/${v[0]}" class="${view === v[0] ? "on" : ""}">${v[1]}</a>`).join("")}<a href="#/purchases/${view}" onclick="document.getElementById('buy-tools').scrollIntoView();return false">Tools</a></nav>`;
+    const tabs = `<nav class="hubtabs buyviews" aria-label="Group the list by">${[["area", "By area"], ["module", "By module"], ["vendor", "By vendor"], ["category", "By category"]].map(v => `<a href="#/purchases/${v[0]}" class="${view === v[0] ? "on" : ""}">${v[1]}</a>`).join("")}<a href="#/purchases/${view}" onclick="document.getElementById('buy-tools').scrollIntoView();return false">Tools</a></nav>`;
     main.innerHTML = `<div class="wrap prints hub buy"><div class="pagehead"><h1>Purchases</h1><span class="count">${kit.length} lines to buy, ${B.tools.length + toolRows.filter(r => r.qty).length} tools to bring, ${gone.length} removed. List of ${esc(B.date)}. Nothing is bought yet.</span></div>
       ${cartLine()}${tabs}${body}${tools}${removed}</div>`;
   }
